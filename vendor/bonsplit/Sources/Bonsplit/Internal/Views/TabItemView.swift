@@ -367,6 +367,12 @@ struct TabItemView: View {
     @AppStorage(TabControlShortcutHintDebugSettings.yKey) private var controlShortcutHintYOffset = TabControlShortcutHintDebugSettings.defaultY
     @AppStorage(TabControlShortcutHintDebugSettings.alwaysShowKey) private var alwaysShowShortcutHints = TabControlShortcutHintDebugSettings.defaultAlwaysShow
 
+    private var hitSlop: CGFloat {
+        appearance.wrapsTabsIntoRows
+            ? min(TabBarMetrics.pillSpacing, TabBarMetrics.pillRowSpacing) / 2
+            : BonsplitTabItemHitTesting.horizontalSlop
+    }
+
     var body: some View {
         tabContent
         .padding(.horizontal, appearance.wrapsTabsIntoRows ? TabBarMetrics.pillHorizontalPadding : TabBarMetrics.tabHorizontalPadding)
@@ -392,7 +398,7 @@ struct TabItemView: View {
         // The hint crossfade is animated where it happens (`trailingAccessory`,
         // `iconOnlyContent`). An animation here would wrap the whole tab and
         // copy its entire view value on every render.
-        .contentShape(Rectangle().inset(by: -BonsplitTabItemHitTesting.horizontalSlop))
+        .contentShape(Rectangle().inset(by: -hitSlop))
         // Middle click to close (macOS convention).
         // The host capture view intercepts mouse-down on this tab without
         // interfering with left-click selection or drag/reorder.
