@@ -655,7 +655,7 @@ struct TabItemView: View {
                 leadingIcon
 
                 Text(tab.title)
-                    .font(.system(size: appearance.tabTitleFontSize))
+                    .font(TabTitleFont.font(sizePt: appearance.tabTitleFontSize))
                     .lineLimit(1)
                     .foregroundStyle(
                         isSelected
