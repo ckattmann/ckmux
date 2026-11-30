@@ -45,7 +45,19 @@ enum TerminalSessionLinkExtractor {
         return false
     }
 
+    static func githubReference(_ url: URL) -> String? {
+        guard normalizedHost(url) == "github.com" else { return nil }
+        let components = url.path.split(separator: "/")
+        guard components.count >= 4, ["pull", "issues"].contains(components[2]), Int(components[3]) != nil else {
+            return nil
+        }
+        return "\(components[1])#\(components[3])"
+    }
+
     static func dedupeKey(_ url: URL) -> String {
+        if let reference = githubReference(url) {
+            return "github.com/" + url.path.split(separator: "/")[0] + "/" + reference
+        }
         let port = url.port.map { ":\($0)" } ?? ""
         var path = url.path
         while path.hasSuffix("/") { path.removeLast() }
@@ -181,6 +193,7 @@ struct TerminalSessionLinksBar: View {
     }
 
     private static func label(for url: URL) -> String {
+        if let reference = TerminalSessionLinkExtractor.githubReference(url) { return reference }
         let host = TerminalSessionLinkExtractor.normalizedHost(url)
         let port = url.port.map { ":\($0)" } ?? ""
         let path = url.path == "/" ? "" : url.path
