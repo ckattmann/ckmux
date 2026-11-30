@@ -13,7 +13,43 @@ enum TerminalSessionLinkExtractor {
         return pattern.matches(in: text, range: range).compactMap { match in
             guard let matchRange = Range(match.range, in: text) else { return nil }
             return URL(string: trimmed(String(text[matchRange])))
-        }.filter { $0.host?.contains(where: { $0.isLetter || $0.isNumber }) == true }
+        }.filter { $0.host?.contains(where: { $0.isLetter || $0.isNumber }) == true && !isGeneric($0) }
+    }
+
+    private static let blockedHosts: Set<String> = [
+        "example.com", "example.org", "w3.org", "schemas.xmlsoap.org", "schemas.microsoft.com",
+        "json-schema.org", "purl.org", "xmlns.com", "apache.org",
+    ]
+    private static let blockedBareHosts: Set<String> = [
+        "github.com", "gitlab.com", "bitbucket.org", "google.com", "youtube.com", "x.com", "twitter.com",
+        "anthropic.com", "claude.ai", "claude.com", "openai.com", "npmjs.com", "pypi.org",
+        "stackoverflow.com", "developer.apple.com", "apple.com", "brew.sh",
+    ]
+    private static let minPathComponentsByHost: [String: Int] = [
+        "github.com": 2, "gitlab.com": 2, "bitbucket.org": 2,
+    ]
+
+    static func normalizedHost(_ url: URL) -> String {
+        let host = (url.host ?? "").lowercased()
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    static func isGeneric(_ url: URL) -> Bool {
+        let host = normalizedHost(url)
+        if blockedHosts.contains(host) || blockedHosts.contains(where: { host.hasSuffix(".\($0)") }) {
+            return true
+        }
+        let components = url.path.split(separator: "/")
+        if components.isEmpty, url.query == nil, blockedBareHosts.contains(host) { return true }
+        if let minimum = minPathComponentsByHost[host], components.count < minimum { return true }
+        return false
+    }
+
+    static func dedupeKey(_ url: URL) -> String {
+        let port = url.port.map { ":\($0)" } ?? ""
+        var path = url.path
+        while path.hasSuffix("/") { path.removeLast() }
+        return normalizedHost(url) + port + path
     }
 
     private static func trimmed(_ candidate: String) -> String {
@@ -45,11 +81,15 @@ final class TerminalSessionLinkStore: ObservableObject {
     }
 
     func ingest(_ text: String, panelId: UUID) {
-        let found = TerminalSessionLinkExtractor.links(in: text)
+        var seen = Set<String>()
+        let found = TerminalSessionLinkExtractor.links(in: text).reversed()
+            .filter { seen.insert(TerminalSessionLinkExtractor.dedupeKey($0)).inserted }
+            .reversed()
         guard !found.isEmpty else { return }
         var links = linksByPanelId[panelId] ?? []
         for url in found {
-            links.removeAll { $0 == url }
+            let key = TerminalSessionLinkExtractor.dedupeKey(url)
+            links.removeAll { TerminalSessionLinkExtractor.dedupeKey($0) == key }
             links.insert(url, at: 0)
         }
         links = Array(links.prefix(Self.storedLinkLimit))
@@ -141,7 +181,7 @@ struct TerminalSessionLinksBar: View {
     }
 
     private static func label(for url: URL) -> String {
-        let host = (url.host ?? "").replacingOccurrences(of: "www.", with: "")
+        let host = TerminalSessionLinkExtractor.normalizedHost(url)
         let port = url.port.map { ":\($0)" } ?? ""
         let path = url.path == "/" ? "" : url.path
         return host + port + path
