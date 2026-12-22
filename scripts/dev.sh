@@ -30,7 +30,7 @@ build_configuration() {
     -project "$ROOT/cmux.xcodeproj" \
     -scheme cmux \
     -configuration "$configuration" \
-    -destination 'platform=macOS' \
+    -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath "$DERIVED" \
     CMUX_GHOSTTYKIT_PREPROVISIONED=1 \
     CMUX_SKIP_ZIG_BUILD=1 \
