@@ -54,9 +54,35 @@ enum TerminalSessionLinkExtractor {
         return "\(components[1])#\(components[3])"
     }
 
+    static func isGitHub(_ url: URL) -> Bool {
+        let host = normalizedHost(url)
+        return host == "github.com" || host.hasSuffix(".github.com")
+    }
+
+    static func isJira(_ url: URL) -> Bool {
+        let host = normalizedHost(url)
+        if host.contains("jira") { return true }
+        return host.hasSuffix(".atlassian.net") && !url.path.hasPrefix("/wiki")
+    }
+
+    private static let jiraKeyPattern = try! NSRegularExpression(pattern: #"^[A-Z][A-Z0-9_]+-[0-9]+$"#)
+
+    static func jiraKey(_ url: URL) -> String? {
+        guard isJira(url) else { return nil }
+        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let candidates = queryItems.filter { $0.name == "selectedIssue" }.compactMap(\.value)
+            + url.path.split(separator: "/").reversed().map(String.init)
+        return candidates.first { candidate in
+            jiraKeyPattern.firstMatch(in: candidate, range: NSRange(candidate.startIndex..., in: candidate)) != nil
+        }
+    }
+
     static func dedupeKey(_ url: URL) -> String {
         if let reference = githubReference(url) {
             return "github.com/" + url.path.split(separator: "/")[0] + "/" + reference
+        }
+        if let key = jiraKey(url) {
+            return normalizedHost(url) + "/browse/" + key
         }
         let port = url.port.map { ":\($0)" } ?? ""
         var path = url.path
@@ -162,8 +188,7 @@ struct TerminalSessionLinksBar: View {
             NSWorkspace.shared.open(url)
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "link")
-                    .font(.system(size: 9, weight: .semibold))
+                Self.icon(for: url)
                 Text(Self.label(for: url))
                     .cmuxFont(size: 11)
                     .lineLimit(1)
@@ -192,11 +217,33 @@ struct TerminalSessionLinksBar: View {
         }
     }
 
+    @ViewBuilder
+    private static func icon(for url: URL) -> some View {
+        if let assetName = brandAssetName(for: url) {
+            Image(assetName)
+                .renderingMode(.template)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 10, height: 10)
+        } else {
+            Image(systemName: "link")
+                .font(.system(size: 9, weight: .semibold))
+        }
+    }
+
+    private static func brandAssetName(for url: URL) -> String? {
+        if TerminalSessionLinkExtractor.isGitHub(url) { return "LinkIcons/GitHub" }
+        if TerminalSessionLinkExtractor.isJira(url) { return "LinkIcons/Jira" }
+        return nil
+    }
+
     private static func label(for url: URL) -> String {
         if let reference = TerminalSessionLinkExtractor.githubReference(url) { return reference }
+        if let key = TerminalSessionLinkExtractor.jiraKey(url) { return key }
         let host = TerminalSessionLinkExtractor.normalizedHost(url)
-        let port = url.port.map { ":\($0)" } ?? ""
         let path = url.path == "/" ? "" : url.path
+        if host == "github.com", !path.isEmpty { return String(path.dropFirst()) }
+        let port = url.port.map { ":\($0)" } ?? ""
         return host + port + path
     }
 }
