@@ -9,9 +9,10 @@ public struct DarwinProcessEnumerator {
     /// Creates an enumerator backed by Darwin's PID and public topology APIs.
     public init() {
         let reader = DarwinProcessInfoReader()
+        let bulkTopology = DarwinProcessBulkTopology()
         self.init(
             listPIDs: proc_listallpids,
-            readProcess: reader.readBSDInfo,
+            readProcess: { reader.readBSDInfo($0, bulkTopology: bulkTopology) },
             processHasExited: reader.processHasExited
         )
     }

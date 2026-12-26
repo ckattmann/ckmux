@@ -44,7 +44,10 @@ extension CmuxTopProcessSnapshot {
         return processArgumentsAndEnvironment(fromKernProcArgs: bytes)
     }
 
-    static func processArgumentsAndEnvironment(fromKernProcArgs bytes: [UInt8]) -> CmuxTopProcessArguments? {
+    static func processArgumentsAndEnvironment(
+        fromKernProcArgs bytes: [UInt8],
+        includeEnvironment: Bool = true
+    ) -> CmuxTopProcessArguments? {
         guard bytes.count > MemoryLayout<Int32>.size else { return nil }
 
         var argcRaw: Int32 = 0
@@ -70,7 +73,7 @@ extension CmuxTopProcessSnapshot {
         }
 
         var environment: [String: String] = [:]
-        while index < bytes.count {
+        while includeEnvironment, index < bytes.count {
             skipNulls(in: bytes, index: &index)
             guard index < bytes.count else { break }
             let start = index
@@ -88,20 +91,25 @@ extension CmuxTopProcessSnapshot {
         return CmuxTopProcessArguments(arguments: arguments, environment: environment)
     }
 
-    private static func kernProcArgsBytes(for pid: Int) -> [UInt8]? {
+    private static let kernArgMaxBytes: Int = {
+        var mib: [Int32] = [CTL_KERN, KERN_ARGMAX]
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        guard sysctl(&mib, u_int(mib.count), &value, &size, nil, 0) == 0, value > 0 else { return 1 << 20 }
+        return Int(value)
+    }()
+
+    static func kernProcArgsBytes(for pid: Int) -> [UInt8]? {
+        let capacity = kernArgMaxBytes
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: capacity, alignment: 16)
+        defer { buffer.deallocate() }
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, Int32(pid)]
-        var size: size_t = 0
-        guard sysctl(&mib, u_int(mib.count), nil, &size, nil, 0) == 0,
+        var size: size_t = capacity
+        guard sysctl(&mib, u_int(mib.count), buffer, &size, nil, 0) == 0,
               size > MemoryLayout<Int32>.size else {
             return nil
         }
-
-        var buffer = [UInt8](repeating: 0, count: size)
-        let success = buffer.withUnsafeMutableBytes { rawBuffer in
-            sysctl(&mib, u_int(mib.count), rawBuffer.baseAddress, &size, nil, 0) == 0
-        }
-        guard success else { return nil }
-        return Array(buffer.prefix(Int(size)))
+        return Array(UnsafeRawBufferPointer(start: buffer, count: size))
     }
 
     private static func skipString(in bytes: [UInt8], index: inout Int) {

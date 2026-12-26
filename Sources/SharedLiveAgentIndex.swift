@@ -134,7 +134,7 @@ final class SharedLiveAgentIndex {
     nonisolated private static let maximumOutstandingForkExecutableWatchInstallWork = 8
     // Floor between event-driven reloads so chatty hook stores cannot keep the
     // measured ~350ms-1.8s loader running at near-continuous duty cycle.
-    private static let minEventReloadInterval: TimeInterval = 5.0
+    private static let minEventReloadInterval: TimeInterval = 10.0
     // An ownership-sensitive restore waits for one scan that started after its
     // request. The deadline keeps an uncooperative loader from holding a
     // restored terminal behind admission indefinitely.

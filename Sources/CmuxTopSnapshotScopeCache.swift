@@ -40,26 +40,21 @@ extension CmuxTopProcessSnapshot {
     ) -> CmuxTopProcessScopeProbeResult {
         guard pid > 0, pid <= Int(Int32.max) else { return .unavailable }
 
-        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, Int32(pid)]
-        var size: size_t = 0
-        guard sysctl(&mib, u_int(mib.count), nil, &size, nil, 0) == 0,
-              size > MemoryLayout<Int32>.size else {
-            // Sizing failed: permanent denial if still alive, else exit race.
-            return processMatchesKey(pid, expectedCacheKey) ? .resolved(nil) : .unavailable
-        }
-
-        var buffer = [UInt8](repeating: 0, count: size)
-        let success = buffer.withUnsafeMutableBytes { rawBuffer in
-            sysctl(&mib, u_int(mib.count), rawBuffer.baseAddress, &size, nil, 0) == 0
-        }
-        guard success else {
+        guard let bytes = kernProcArgsBytes(for: pid) else {
+            // Read failed: permanent denial if still alive, else exit race.
             return processMatchesKey(pid, expectedCacheKey) ? .resolved(nil) : .unavailable
         }
         guard processMatchesKey(pid, expectedCacheKey) else {
             return .unavailable
         }
 
-        return .resolved(cmuxScope(fromKernProcArgs: Array(buffer.prefix(Int(size)))))
+        return .resolved(cmuxScope(fromKernProcArgs: bytes))
+    }
+
+    /// Reads scope without an identity check; the caller must verify identity after the read.
+    static func cmuxScopeUnverified(for pid: Int) -> CmuxTopProcessScope? {
+        guard pid > 0, pid <= Int(Int32.max), let bytes = kernProcArgsBytes(for: pid) else { return nil }
+        return cmuxScope(fromKernProcArgs: bytes)
     }
 
     // True when `pid` is still the same process (same start time) as the key.
@@ -67,15 +62,44 @@ extension CmuxTopProcessSnapshot {
         _ pid: Int,
         _ expectedCacheKey: CmuxTopProcessScopeCacheKey
     ) -> Bool {
+        guard pid > 0, pid <= Int(Int32.max) else { return false }
+        var bsdInfo = proc_bsdinfo()
+        let bsdInfoSize = Int32(MemoryLayout<proc_bsdinfo>.stride)
+        if proc_pidinfo(pid_t(pid), PROC_PIDTBSDINFO, 0, &bsdInfo, bsdInfoSize) == bsdInfoSize {
+            return scopeCacheKey(from: bsdInfo) == expectedCacheKey
+        }
         guard let process = kinfoProc(for: pid) else { return false }
         return scopeCacheKey(from: process) == expectedCacheKey
     }
 
     static func cmuxScope(fromKernProcArgs bytes: [UInt8]) -> CmuxTopProcessScope? {
-        guard let process = processArgumentsAndEnvironment(fromKernProcArgs: bytes) else {
+        // Scope needs a "CMUX_" environment key or a "cmux" executable name.
+        guard containsASCIICaseInsensitiveCmux(bytes) else { return nil }
+        let mayHaveScopeEnvironment = bytes.withUnsafeBytes { raw in
+            memmem(raw.baseAddress, raw.count, "CMUX_", 5) != nil
+        }
+        guard let process = processArgumentsAndEnvironment(
+            fromKernProcArgs: bytes, includeEnvironment: mayHaveScopeEnvironment
+        ) else {
             return nil
         }
         return cmuxScope(arguments: process.arguments, environment: process.environment)
+    }
+
+    private static func containsASCIICaseInsensitiveCmux(_ bytes: [UInt8]) -> Bool {
+        bytes.withUnsafeBufferPointer { buffer in
+            guard buffer.count >= 4 else { return false }
+            var index = 0
+            let lastStart = buffer.count - 4
+            while index <= lastStart {
+                if buffer[index] | 0x20 == 0x63, buffer[index + 1] | 0x20 == 0x6D,
+                   buffer[index + 2] | 0x20 == 0x75, buffer[index + 3] | 0x20 == 0x78 {
+                    return true
+                }
+                index += 1
+            }
+            return false
+        }
     }
 
     static func cmuxScope(arguments: [String], environment: [String: String]) -> CmuxTopProcessScope? {
@@ -116,9 +140,7 @@ extension CmuxTopProcessSnapshot {
     private static func containsSubcommandPath(_ path: [String], in arguments: [String]) -> Bool {
         let normalizedPath = path.map { $0.lowercased() }
         guard !normalizedPath.isEmpty, arguments.count >= normalizedPath.count + 1 else { return false }
-        let executableName = URL(fileURLWithPath: arguments[0])
-            .lastPathComponent
-            .lowercased()
+        let executableName = (arguments[0] as NSString).lastPathComponent.lowercased()
         guard executableName == "cmux" else { return false }
         let subcommands = arguments
             .dropFirst()

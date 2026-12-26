@@ -6,6 +6,7 @@ struct VaultObservedAgentProcess: Sendable {
     let processPath: String?
     let arguments: [String]
     let environment: [String: String]
+    let executableBasenames: [String]
 
     init(
         processName: String,
@@ -17,9 +18,18 @@ struct VaultObservedAgentProcess: Sendable {
         self.processPath = processPath
         self.arguments = arguments
         self.environment = environment
+        self.executableBasenames = Self.executableBasenames(
+            processName: processName,
+            processPath: processPath,
+            arguments: arguments
+        )
     }
 
-    var executableBasenames: [String] {
+    private static func executableBasenames(
+        processName: String,
+        processPath: String?,
+        arguments: [String]
+    ) -> [String] {
         var names: [String] = []
         if !processName.isEmpty { names.append(processName) }
         if let processPath, !processPath.isEmpty { names.append((processPath as NSString).lastPathComponent) }

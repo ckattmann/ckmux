@@ -134,7 +134,8 @@ struct CmuxTopProcessSampler: Sendable {
             cpuSampleKey = nil
         }
 
-        guard !includeResources || reader.matches(pid: pid, key: cacheKey) else { return nil }
+        let readResources = taskInfo != nil || resourceUsage != nil
+        guard !readResources || reader.matches(pid: pid, key: cacheKey) else { return nil }
         return (CmuxTopProcessInfo(
             pid: pid,
             processIdentity: AgentPIDProcessIdentity(
