@@ -16,11 +16,12 @@ extension CmuxTopProcessSnapshot {
         includeProcessDetails: Bool = false,
         includeCMUXScope: Bool = true,
         includeResources: Bool = true,
-        service: ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields>? = nil
+        service: ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields>? = nil,
+        caller: StaticString = #fileID
     ) async -> CmuxTopProcessSnapshot {
         await capture(
             fields: CmuxTopProcessFields(details: includeProcessDetails, scope: includeCMUXScope, resources: includeResources),
-            freshness: .afterRequest, service: service ?? defaultProcessSnapshotService()
+            freshness: .afterRequest, service: service ?? defaultProcessSnapshotService(), caller: caller
         )
     }
 
@@ -30,18 +31,24 @@ extension CmuxTopProcessSnapshot {
         includeCMUXScope: Bool = true,
         includeResources: Bool = true,
         maximumAge: TimeInterval,
-        service: ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields>? = nil
+        service: ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields>? = nil,
+        caller: StaticString = #fileID
     ) async -> CmuxTopProcessSnapshot {
         await capture(
             fields: CmuxTopProcessFields(details: includeProcessDetails, scope: includeCMUXScope, resources: includeResources),
-            freshness: .maximumAge(.seconds(max(0, maximumAge))), service: service ?? defaultProcessSnapshotService()
+            freshness: .maximumAge(.seconds(max(0, maximumAge))), service: service ?? defaultProcessSnapshotService(),
+            caller: caller
         )
     }
 
     private static func capture(
         fields: CmuxTopProcessFields, freshness: ProcessSnapshotFreshness,
-        service: ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields>
+        service: ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields>,
+        caller: StaticString
     ) async -> CmuxTopProcessSnapshot {
+#if DEBUG
+        cmuxDebugLog("census.request fields=\(fields.rawValue) freshness=\(freshness) caller=\(caller)")
+#endif
         do {
             return try await service.snapshot(fields: fields, freshness: freshness).snapshot
         } catch {

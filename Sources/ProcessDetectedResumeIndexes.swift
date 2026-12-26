@@ -13,7 +13,7 @@ struct ProcessDetectedResumeIndexes: Sendable {
         await loadOnWorker(
             homeDirectory: homeDirectory,
             fileManager: fileManager,
-            maximumSnapshotAge: 5,
+            maximumSnapshotAge: 10,
             ttyDeviceBindings: ttyDeviceBindings
         )
     }
