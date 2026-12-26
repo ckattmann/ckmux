@@ -45,7 +45,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
     private var notificationItems: [NSMenuItem] = []
     private let cloudSectionSeparator = NSMenuItem.separator()
     private var cloudItems: [NSMenuItem] = []
-    private var cloudItemsSignature: String?
     init(
         notificationStore: TerminalNotificationStore,
         caffeineController: CaffeineController,

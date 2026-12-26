@@ -36,36 +36,6 @@ extension AppDelegate {
             }
         )
     }
-
-    /// `DisableAutoUpdate`: a manual "Check for Updates…" explains the managed
-    /// state instead of silently doing nothing. Returns true when the check
-    /// may proceed.
-    func managedAutoUpdateAllowsCheck() -> Bool {
-        guard ManagedDevicePolicy().isEnforced(.disableAutoUpdate) else { return true }
-        let alert = NSAlert()
-        alert.messageText = String(
-            localized: "managedPolicy.autoUpdate.disabled",
-            defaultValue: "Software updates are managed by your organization."
-        )
-        alert.informativeText = String(
-            localized: "managedPolicy.autoUpdate.disabledDetail",
-            defaultValue: "cmux does not check for or install updates on this Mac. Your organization deploys new versions."
-        )
-        alert.alertStyle = .informational
-        alert.runModal()
-        return false
-    }
-
-    private func allTabManagersForManagedPolicyEnforcement() -> [TabManager] {
-        var managers: [TabManager] = []
-        for context in mainWindowContexts.values {
-            managers.append(context.tabManager)
-        }
-        if let tabManager, !managers.contains(where: { $0 === tabManager }) {
-            managers.append(tabManager)
-        }
-        return managers
-    }
 }
 
 extension AppDelegate {

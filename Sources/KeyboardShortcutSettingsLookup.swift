@@ -128,15 +128,6 @@ extension KeyboardShortcutSettings {
         }
         return clause != .always
     }
-
-    static func unbindShortcut(for action: Action) {
-        setShortcut(.unbound, for: action)
-    }
-
-    static func settingsFileManagedSubtitle(for action: Action) -> String? {
-        guard isManagedBySettingsFile(action) else { return nil }
-        return String(localized: "settings.shortcuts.managedByFile", defaultValue: "Managed in cmux.json")
-    }
 }
 
 extension KeyboardShortcutSettings.Action {

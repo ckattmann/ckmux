@@ -401,43 +401,6 @@ final class TerminalMutationBus: @unchecked Sendable {
         }
     }
 
-#if DEBUG
-    /// Drops every queued mutation for deterministic test fixture teardown.
-    /// Production code never needs to discard non-notification mutations.
-    @MainActor
-    func discardAllMutationsForTesting() {
-        lock.lock()
-        pending.removeAll()
-        drainScheduled = false
-        currentNotificationGeneration &+= 1
-        lock.unlock()
-    }
-
-    nonisolated func setDrainsSuspendedForTesting(_ suspended: Bool) {
-        let shouldScheduleDrain: Bool
-        lock.lock()
-        drainsSuspendedForTesting = suspended
-        shouldScheduleDrain = !suspended && drainScheduled && !pending.isEmpty
-        lock.unlock()
-
-        if shouldScheduleDrain {
-            scheduleDrain()
-        }
-    }
-
-    @MainActor
-    func drainForTesting() {
-        while true {
-            let batch = takeNextBatch()
-            guard !batch.isEmpty else {
-                markDrainCompleteIfEmpty()
-                return
-            }
-            perform(batch)
-        }
-    }
-#endif
-
     @MainActor
     private func drainOnMainActor() {
         let batch = takeNextBatch()

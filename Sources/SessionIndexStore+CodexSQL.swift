@@ -136,29 +136,6 @@ extension SessionIndexStore {
         return entries
     }
 
-    #if DEBUG
-    nonisolated static func loadCodexEntriesForTesting(
-        stateDBPath: String,
-        needle: String,
-        cwdFilter: String? = nil,
-        offset: Int = 0,
-        limit: Int = 100,
-        sessionsRoot: String = defaultCodexSessionsRoot()
-    ) async -> SearchOutcome {
-        let bag = ErrorBag()
-        let entries = await loadCodexEntriesViaSQL(
-            needle: needle.lowercased(),
-            cwdFilter: cwdFilter,
-            offset: offset,
-            limit: limit,
-            errorBag: bag,
-            dbPath: stateDBPath,
-            sessionsRoot: sessionsRoot
-        ) ?? []
-        return SearchOutcome(entries: entries, errors: bag.snapshot())
-    }
-    #endif
-
     nonisolated private static func codexEntry(from record: CodexThreadRecord) -> SessionEntry {
         let sandboxMode = record.sandboxJSON
             .flatMap { $0.data(using: .utf8) }

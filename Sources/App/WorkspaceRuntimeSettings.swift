@@ -3,16 +3,6 @@ import CmuxFoundation
 import CmuxTerminal
 import Foundation
 import CmuxSettings
-enum WorkspaceTitlebarSettings {
-    static let showTitlebarKey = "workspaceTitlebarVisible"
-    static let defaultShowTitlebar = true
-    static func isVisible(defaults: UserDefaults = .standard) -> Bool {
-        if defaults.object(forKey: showTitlebarKey) == nil {
-            return defaultShowTitlebar
-        }
-        return defaults.bool(forKey: showTitlebarKey)
-    }
-}
 enum WorkspacePresentationModeSettings {
     static let modeKey = "workspacePresentationMode"
     enum Mode: String {
@@ -32,54 +22,6 @@ enum WorkspacePresentationModeSettings {
 
     static func isMinimal(defaults: UserDefaults = .standard) -> Bool {
         mode(defaults: defaults) == .minimal
-    }
-}
-
-enum WorkspaceButtonFadeSettings {
-    static let modeKey = "workspaceButtonsFadeMode"
-    static let legacyTitlebarControlsVisibilityModeKey = "titlebarControlsVisibilityMode"
-    static let legacyPaneTabBarControlsVisibilityModeKey = "paneTabBarControlsVisibilityMode"
-
-    enum Mode: String {
-        case enabled
-        case disabled
-    }
-
-    static let defaultMode: Mode = .disabled
-
-    static func mode(for rawValue: String?) -> Mode {
-        Mode(rawValue: rawValue ?? "") ?? defaultMode
-    }
-
-    static func isEnabled(defaults: UserDefaults = .standard) -> Bool {
-        mode(for: defaults.string(forKey: modeKey)) == .enabled
-    }
-
-    static func initializeStoredModeIfNeeded(defaults: UserDefaults = .standard) {
-        guard defaults.string(forKey: modeKey) == nil else { return }
-
-        if let migratedMode = migratedLegacyMode(defaults: defaults) {
-            defaults.set(migratedMode.rawValue, forKey: modeKey)
-            return
-        }
-
-        let initialMode: Mode = WorkspaceTitlebarSettings.isVisible(defaults: defaults) ? .disabled : .enabled
-        defaults.set(initialMode.rawValue, forKey: modeKey)
-    }
-
-    private static func migratedLegacyMode(defaults: UserDefaults) -> Mode? {
-        let legacyValues = [
-            defaults.string(forKey: legacyTitlebarControlsVisibilityModeKey),
-            defaults.string(forKey: legacyPaneTabBarControlsVisibilityModeKey),
-        ]
-
-        if legacyValues.contains(where: { $0 == "onHover" || $0 == "hover" || $0 == "enabled" }) {
-            return .enabled
-        }
-        if legacyValues.contains(where: { $0 == "always" || $0 == "disabled" }) {
-            return .disabled
-        }
-        return nil
     }
 }
 
@@ -142,23 +84,12 @@ enum TerminalTextBoxInputSettings {
         min(max(value, minimumMaxLines), maximumMaxLines)
     }
 
-    static func maxLines(defaults: UserDefaults = .standard) -> Int {
-        guard let value = defaults.object(forKey: maxLinesKey) as? Int else {
-            return defaultMaxLines
-        }
-        return resolvedMaxLines(value)
-    }
-
 }
 
 enum TerminalCopyOnSelectSettings {
     static let copyOnSelectKey = "terminal.copyOnSelect"
     static let defaultCopyOnSelect = false
     static let didChangeNotification = Notification.Name("cmux.terminalCopyOnSelectSettingsDidChange")
-
-    static func isEnabled(defaults: UserDefaults = .standard) -> Bool {
-        storedValue(defaults: defaults) ?? defaultCopyOnSelect
-    }
 
     static func storedValue(defaults: UserDefaults = .standard) -> Bool? {
         defaults.object(forKey: copyOnSelectKey) as? Bool
@@ -172,32 +103,6 @@ enum TerminalCopyOnSelectSettings {
     static func ghosttyConfigContents(defaults: UserDefaults = .standard, emitsFalse: Bool = true) -> String? {
         guard let value = ghosttyCopyOnSelectValue(defaults: defaults, emitsFalse: emitsFalse) else { return nil }
         return "copy-on-select = \(value)"
-    }
-
-    static func setEnabled(
-        _ enabled: Bool,
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default
-    ) {
-        let wasEnabled = isEnabled(defaults: defaults)
-        defaults.set(enabled, forKey: copyOnSelectKey)
-        if wasEnabled != enabled {
-            notifyDidChange(notificationCenter: notificationCenter)
-        }
-    }
-
-    @discardableResult
-    static func reset(
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default
-    ) -> Bool {
-        let wasEnabled = isEnabled(defaults: defaults)
-        defaults.removeObject(forKey: copyOnSelectKey)
-        let didChange = wasEnabled != isEnabled(defaults: defaults)
-        if didChange {
-            notifyDidChange(notificationCenter: notificationCenter)
-        }
-        return didChange
     }
 
     static func notifyDidChange(notificationCenter: NotificationCenter = .default) {
@@ -238,20 +143,6 @@ enum AgentSessionAutoResumeSettings {
         if wasEnabled != enabled {
             notifyDidChange(notificationCenter: notificationCenter)
         }
-    }
-
-    @discardableResult
-    static func reset(
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default
-    ) -> Bool {
-        let wasEnabled = isEnabled(defaults: defaults)
-        defaults.removeObject(forKey: autoResumeAgentSessionsKey)
-        let didChange = wasEnabled != isEnabled(defaults: defaults)
-        if didChange {
-            notifyDidChange(notificationCenter: notificationCenter)
-        }
-        return didChange
     }
 
     static func notifyDidChange(notificationCenter: NotificationCenter = .default) {
@@ -345,23 +236,6 @@ enum AgentHibernationSettings {
         }
     }
 
-    @discardableResult
-    static func reset(
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default
-    ) -> Bool {
-        let oldValues = values(defaults: defaults)
-        defaults.removeObject(forKey: enabledKey)
-        defaults.removeObject(forKey: idleSecondsKey)
-        defaults.removeObject(forKey: maxLiveTerminalsKey)
-        defaults.removeObject(forKey: confirmationSecondsKey)
-        let didChange = oldValues != values(defaults: defaults)
-        if didChange {
-            notifyDidChange(notificationCenter: notificationCenter)
-        }
-        return didChange
-    }
-
     static func notifyDidChange(notificationCenter: NotificationCenter = .default) {
         notificationCenter.post(name: didChangeNotification, object: nil)
     }
@@ -445,22 +319,6 @@ enum RendererRealizationSettings {
         }
     }
 
-    @discardableResult
-    static func reset(
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default
-    ) -> Bool {
-        let oldValues = values(defaults: defaults)
-        defaults.removeObject(forKey: enabledKey)
-        defaults.removeObject(forKey: idleSecondsKey)
-        defaults.removeObject(forKey: maxWarmRenderersKey)
-        let didChange = oldValues != values(defaults: defaults)
-        if didChange {
-            notifyDidChange(notificationCenter: notificationCenter)
-        }
-        return didChange
-    }
-
     static func notifyDidChange(notificationCenter: NotificationCenter = .default) {
         notificationCenter.post(name: didChangeNotification, object: nil)
     }
@@ -480,7 +338,6 @@ enum AgentHibernationTrackingGate {
 
 enum RightSidebarBetaFeatureSettings {
     static let feedEnabledKey = "rightSidebar.beta.feed.enabled"
-    static let cloudMachinesEnabledKey = "cloud.beta.machines.enabled"
 
     static let defaultFeedEnabled = false
     static let defaultCloudMachinesEnabled = BetaFeaturesCatalogSection().cloudMachines.defaultValue
@@ -489,11 +346,6 @@ enum RightSidebarBetaFeatureSettings {
     nonisolated static func isFeedEnabled(defaults: UserDefaults = .standard) -> Bool {
         guard defaults.object(forKey: feedEnabledKey) != nil else { return defaultFeedEnabled }
         return defaults.bool(forKey: feedEnabledKey)
-    }
-
-    nonisolated static func isCloudMachinesEnabled(defaults: UserDefaults = .standard) -> Bool {
-        guard defaults.object(forKey: cloudMachinesEnabledKey) != nil else { return defaultCloudMachinesEnabled }
-        return defaults.bool(forKey: cloudMachinesEnabledKey)
     }
 }
 

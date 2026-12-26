@@ -38,10 +38,6 @@ enum TitlebarControlsStyle: Int, CaseIterable, Identifiable {
         return TitlebarControlsStyle(rawValue: rawValue) ?? defaultStyle
     }
 
-    static func stored(rawValue: Int) -> TitlebarControlsStyle {
-        TitlebarControlsStyle(rawValue: rawValue) ?? defaultStyle
-    }
-
     var menuTitle: String {
         switch self {
         case .classic:
@@ -255,46 +251,12 @@ enum TitlebarControlsVisualMetrics {
     }
 }
 
-func titlebarNotificationBadgeFontSize(for config: TitlebarControlsStyleConfig) -> CGFloat {
-    max(7, config.badgeSize - 6)
-}
-
 func titlebarControlPressedScale(isPressed _: Bool) -> CGFloat {
     1
 }
 
 final class TitlebarControlsViewModel: ObservableObject {
     weak var notificationsAnchorView: NSView?
-}
-
-@MainActor
-final class NotificationsAnchorRegistry {
-    static let shared = NotificationsAnchorRegistry()
-
-    private let anchors = NSHashTable<NSView>.weakObjects()
-
-    private init() {}
-
-    func register(_ view: NSView) {
-        guard !anchors.contains(view) else { return }
-        anchors.add(view)
-    }
-
-    func closestAnchor(in window: NSWindow, to pointInWindow: NSPoint) -> NSView? {
-        anchors.allObjects
-            .compactMap { view -> (view: NSView, distance: CGFloat)? in
-                guard view.window === window else { return nil }
-                guard notificationsPopoverAnchorIsVisible(view) else { return nil }
-                let frameInWindow = view.convert(view.bounds, to: nil)
-                guard !frameInWindow.isEmpty else { return nil }
-                let center = NSPoint(x: frameInWindow.midX, y: frameInWindow.midY)
-                let dx = center.x - pointInWindow.x
-                let dy = center.y - pointInWindow.y
-                return (view, (dx * dx) + (dy * dy))
-            }
-            .min { $0.distance < $1.distance }?
-            .view
-    }
 }
 
 @MainActor
@@ -354,10 +316,6 @@ final class NotificationsPopoverVisibilityState: ObservableObject {
 
     private init() {}
 
-    func setShown(_ newValue: Bool) {
-        setShown(newValue, source: nil, windowNumber: nil)
-    }
-
     func setShown(_ newValue: Bool, source: AnyObject?, windowNumber: Int? = nil) {
         if Thread.isMainThread {
             setShownOnMain(newValue, source: source, windowNumber: windowNumber)
@@ -403,14 +361,6 @@ final class NotificationsPopoverVisibilityState: ObservableObject {
         isShown = newValue
     }
 
-    #if DEBUG
-    func resetForTesting() {
-        shownPopoverIDs.removeAll()
-        shownPopoverWindowNumbers.removeAll()
-        sourceLessShown = false
-        updateShown()
-    }
-    #endif
 }
 
 private func postNotificationsPopoverVisibilityDidChange(isShown: Bool, source: AnyObject? = nil, windowNumber: Int? = nil) {
@@ -425,22 +375,6 @@ private func postNotificationsPopoverVisibilityDidChange(isShown: Bool, source: 
         object: nil,
         userInfo: userInfo
     )
-}
-
-struct NotificationsAnchorView: NSViewRepresentable {
-    let onResolve: (NSView) -> Void
-
-    func makeNSView(context: Context) -> NSView {
-        let view = AnchorNSView()
-        view.onLayout = { [weak view] in
-            guard let view else { return }
-            NotificationsAnchorRegistry.shared.register(view)
-            onResolve(view)
-        }
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 struct TitlebarControlAnchorView: NSViewRepresentable {
@@ -465,72 +399,6 @@ final class AnchorNSView: NSView {
         super.layout()
         onLayout?()
     }
-}
-
-struct ShortcutHintLanePlanner {
-    static func assignLanes(for intervals: [ClosedRange<CGFloat>], minSpacing: CGFloat = 4) -> [Int] {
-        guard !intervals.isEmpty else { return [] }
-
-        var laneMaxX: [CGFloat] = []
-        var lanes: [Int] = []
-        lanes.reserveCapacity(intervals.count)
-
-        for interval in intervals {
-            var lane = 0
-            while lane < laneMaxX.count {
-                let requiredMinX = laneMaxX[lane] + minSpacing
-                if interval.lowerBound >= requiredMinX {
-                    break
-                }
-                lane += 1
-            }
-
-            if lane == laneMaxX.count {
-                laneMaxX.append(interval.upperBound)
-            } else {
-                laneMaxX[lane] = max(laneMaxX[lane], interval.upperBound)
-            }
-            lanes.append(lane)
-        }
-
-        return lanes
-    }
-}
-
-struct ShortcutHintHorizontalPlanner {
-    static func assignRightEdges(
-        for intervals: [ClosedRange<CGFloat>],
-        minSpacing: CGFloat = 6,
-        minLeadingEdge: CGFloat = 0
-    ) -> [CGFloat] {
-        guard !intervals.isEmpty else { return [] }
-
-        var assignedRightEdges = Array(repeating: CGFloat.zero, count: intervals.count)
-        var nextMaxRight = CGFloat.greatestFiniteMagnitude
-
-        for index in stride(from: intervals.count - 1, through: 0, by: -1) {
-            let interval = intervals[index]
-            let width = interval.upperBound - interval.lowerBound
-            let preferredRightEdge = interval.upperBound
-            let adjustedRightEdge = min(preferredRightEdge, nextMaxRight)
-            assignedRightEdges[index] = adjustedRightEdge
-            nextMaxRight = adjustedRightEdge - width - minSpacing
-        }
-
-        let assignedLeftEdges = zip(intervals, assignedRightEdges).map { interval, rightEdge in
-            rightEdge - (interval.upperBound - interval.lowerBound)
-        }
-        if let minAssignedLeftEdge = assignedLeftEdges.min(), minAssignedLeftEdge < minLeadingEdge {
-            let shift = minLeadingEdge - minAssignedLeftEdge
-            assignedRightEdges = assignedRightEdges.map { $0 + shift }
-        }
-
-        return assignedRightEdges
-    }
-}
-
-func titlebarShortcutHintHeight(for config: TitlebarControlsStyleConfig) -> CGFloat {
-    max(14, config.iconSize + 1)
 }
 
 /// Width of a titlebar shortcut-hint pill, measured with the same font `ShortcutHintPill`
@@ -725,26 +593,10 @@ private enum TitlebarControlIconStyle {
     static let weight = HeaderChromeIconStyle.weight
     static let foregroundColor = HeaderChromeIconStyle.foregroundColor
     static let sidebarGlyphStrokeWidth = HeaderChromeIconStyle.sidebarGlyphStrokeWidth
-
-    static func iconFrameSize(for config: TitlebarControlsStyleConfig) -> CGFloat {
-        HeaderChromeIconStyle.iconFrameSize(forIconSize: config.iconSize)
-    }
-}
-
-func titlebarControlForegroundOpacity(isHovering: Bool, isPressed: Bool) -> Double {
-    titlebarControlForegroundOpacity(isHovering: isHovering, isPressed: isPressed, isEnabled: true)
 }
 
 func titlebarControlForegroundOpacity(isHovering: Bool, isPressed: Bool, isEnabled: Bool) -> Double {
     HeaderChromeIconStyle.foregroundOpacity(isHovering: isHovering, isPressed: isPressed, isEnabled: isEnabled)
-}
-
-func titlebarControlBackgroundOpacity(
-    config: TitlebarControlsStyleConfig,
-    isHovering: Bool,
-    isPressed: Bool
-) -> Double {
-    titlebarControlBackgroundOpacity(config: config, isHovering: isHovering, isPressed: isPressed, isEnabled: true)
 }
 
 func titlebarControlBackgroundOpacity(
@@ -759,14 +611,6 @@ func titlebarControlBackgroundOpacity(
         isPressed: isPressed,
         isEnabled: isEnabled
     )
-}
-
-func titlebarControlBorderOpacity(
-    config: TitlebarControlsStyleConfig,
-    isHovering: Bool,
-    isPressed: Bool
-) -> Double {
-    titlebarControlBorderOpacity(config: config, isHovering: isHovering, isPressed: isPressed, isEnabled: true)
 }
 
 func titlebarControlBorderOpacity(
@@ -790,15 +634,6 @@ func titlebarControlActiveHoverBackgroundOpacity(
 ) -> Double {
     guard isEnabled, isHovering, !isPressed else { return 0 }
     return 0.09
-}
-
-func titlebarControlPassiveHoverBackgroundOpacity(
-    isHovering: Bool,
-    isPressed: Bool,
-    isEnabled: Bool
-) -> Double {
-    guard isEnabled, isHovering, !isPressed else { return 0 }
-    return 0.016
 }
 
 struct TitlebarControlButton<Content: View>: View {
@@ -970,29 +805,6 @@ private final class TitlebarControlRightClickNSView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         onRightMouseDown?(self, event)
-    }
-}
-
-private struct TitlebarNotificationBadge: View {
-    let unreadModel: SidebarUnreadModel
-    let config: TitlebarControlsStyleConfig
-    @Environment(\.cmuxGlobalFontMagnificationPercent) private var globalFontPercent
-    @Environment(\.cmuxAccentColor) private var cmuxAccent
-
-    var body: some View {
-        let unreadCount = unreadModel.totalUnreadCount
-        if unreadCount > 0 {
-            Text("\(min(unreadCount, 99))")
-                .cmuxFont(
-                    size: titlebarNotificationBadgeFontSize(for: config)
-                        / max(1, GlobalFontMagnification.scale(for: globalFontPercent)),
-                    weight: .semibold
-                )
-                .foregroundColor(.white)
-                .frame(width: config.badgeSize, height: config.badgeSize)
-                .background(Circle().fill(cmuxAccent.color))
-                .offset(x: config.badgeOffset.width, y: config.badgeOffset.height)
-        }
     }
 }
 
@@ -1277,14 +1089,6 @@ struct TitlebarControlsView: View {
         }
         .shortcutHintVisibilityAnimation(value: shouldShowTitlebarShortcutHints)
         .allowsHitTesting(false)
-    }
-
-    private func titlebarShortcutHintPill(
-        shortcut: StoredShortcut,
-        config: TitlebarControlsStyleConfig
-    ) -> some View {
-        ShortcutHintPill(shortcut: shortcut, fontSize: max(8, config.iconSize - 5))
-            .frame(minHeight: titlebarShortcutHintHeight(for: config))
     }
 
     @ViewBuilder
@@ -2462,7 +2266,6 @@ private struct NotificationsPopoverView: View {
         .padding(.vertical, 10)
     }
 
-
     @ViewBuilder
     private var content: some View {
         if !notificationStore.notificationMenuSnapshot.hasNotifications {
@@ -2560,7 +2363,6 @@ private struct NotificationsPopoverView: View {
         .padding(24)
     }
 
-
     private var jumpToUnreadShortcut: StoredShortcut {
         let _ = keyboardShortcutSettingsObserver.revision
         return KeyboardShortcutSettings.shortcut(for: .jumpToUnread)
@@ -2577,15 +2379,6 @@ private struct NotificationsPopoverView: View {
     private func jumpToLatestUnread() {
         DispatchQueue.main.async {
             AppDelegate.shared?.jumpToLatestUnread()
-            onDismiss()
-        }
-    }
-
-    private func open(_ notification: TerminalNotification) {
-        // SwiftUI action closures are not guaranteed to run on the main actor.
-        // Ensure window focus + tab selection happens on the main thread.
-        DispatchQueue.main.async {
-            _ = AppDelegate.shared?.openTerminalNotification(notification)
             onDismiss()
         }
     }
@@ -2845,48 +2638,6 @@ final class UpdateTitlebarAccessoryController {
             accessory.view.isHidden = shouldHide
             accessory.view.alphaValue = shouldHide ? 0 : 1
         }
-    }
-
-    private func removeAccessoryIfPresent(from window: NSWindow) {
-        guard canAccessTitlebarAccessories(on: window) else {
-            attachedWindows.remove(window)
-            pendingAttachRetries.removeValue(forKey: ObjectIdentifier(window))
-            return
-        }
-        let matchingIndices = window.titlebarAccessoryViewControllers.indices.reversed().filter { index in
-            let id = window.titlebarAccessoryViewControllers[index].view.identifier
-            return id == controlsIdentifier
-        }
-        guard !matchingIndices.isEmpty || attachedWindows.contains(window) else { return }
-
-        for index in matchingIndices {
-            let accessory = window.titlebarAccessoryViewControllers[index]
-            if let controls = accessory as? TitlebarControlsAccessoryViewController {
-                controls.dismissNotificationsPopover()
-            }
-            window.removeTitlebarAccessoryViewController(at: index)
-        }
-
-        attachedWindows.remove(window)
-        pendingAttachRetries.removeValue(forKey: ObjectIdentifier(window))
-        let windowIdentifier = ObjectIdentifier(window)
-        DispatchQueue.main.async { [weak self] in
-            guard let self,
-                  let window = self.liveWindow(withIdentifier: windowIdentifier) else { return }
-            window.contentView?.needsLayout = true
-            window.contentView?.superview?.needsLayout = true
-            window.contentView?.layoutSubtreeIfNeeded()
-            window.contentView?.superview?.layoutSubtreeIfNeeded()
-            window.invalidateShadow()
-        }
-
-#if DEBUG
-        let env = ProcessInfo.processInfo.environment
-        if env["CMUX_UI_TEST_MODE"] == "1" {
-            let ident = window.identifier?.rawValue ?? "<nil>"
-            updateLog.append("removed titlebar accessories from window id=\(ident)")
-        }
-#endif
     }
 
     private func isSettingsWindow(_ window: NSWindow) -> Bool {

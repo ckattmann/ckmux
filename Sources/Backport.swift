@@ -18,10 +18,6 @@ extension View {
     }
 }
 
-extension Scene {
-    var backport: Backport<Self> { Backport(content: self) }
-}
-
 /// Result type for backported onKeyPress handler
 enum BackportKeyPressResult {
     case handled

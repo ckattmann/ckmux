@@ -73,11 +73,6 @@ enum CLIForwardingLaunchRouter {
         Darwin.exit(127)
     }
 
-    /// Delegates the pure argv classification to CMUXAgentLaunch.
-    static func shouldForwardToBundledCLI(arguments argv: [String]) -> Bool {
-        CLIForwardingDecision.shouldForwardToBundledCLI(arguments: argv)
-    }
-
     static func bundledCLIURL(
         bundle: Bundle = .main,
         fileManager: FileManager = .default,

@@ -136,27 +136,6 @@ final class RendererRealizationController {
         evaluate(now: nowProvider())
     }
 
-    func stop() {
-        timer?.cancel()
-        timer = nil
-        cancelReclaimDeadlineTask()
-        portalVisibilityEvaluationTask?.cancel()
-        portalVisibilityEvaluationTask = nil
-        systemMemoryPressureRetryTask?.cancel()
-        systemMemoryPressureRetryTask = nil
-        workspaceSwitchPresentationProtectionByRequestID.removeAll(
-            keepingCapacity: false
-        )
-        if let settingsObserver {
-            notificationCenter.removeObserver(settingsObserver)
-            self.settingsObserver = nil
-        }
-        if let portalVisibilityObserver {
-            notificationCenter.removeObserver(portalVisibilityObserver)
-            self.portalVisibilityObserver = nil
-        }
-    }
-
     /// This coarse timer is a safety net for direct UserDefaults writes and
     /// failed-release retries. Normal reclamation is scheduled at the exact idle
     /// deadline after a visibility transition. `evaluate` reads `enabled` fresh

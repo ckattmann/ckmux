@@ -135,12 +135,6 @@ extension AppDelegate {
         }
     }
 
-    nonisolated static func markCrashOnlyPrimarySnapshotRemoval(
-        defaults: UserDefaults = .standard
-    ) {
-        SessionSnapshotPersistenceWriter.markCrashOnlyPrimarySnapshotRemoval(defaults: defaults)
-    }
-
     nonisolated static func hasCrashOnlyPrimarySnapshotRemovalMarker(
         defaults: UserDefaults = .standard
     ) -> Bool {

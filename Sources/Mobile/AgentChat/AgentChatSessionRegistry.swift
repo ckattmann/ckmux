@@ -113,79 +113,6 @@ final class AgentChatSessionRegistry {
         source.resume()
     }
 
-    var observeInFlight: AgentChatObservationInFlight?
-    var observeLastStartedAt: Date?
-    static let observeThrottleInterval: TimeInterval = 2
-
-    /// Folds detections in: create a record for any session not already known
-    /// (state `.idle`, from cmux's own observation), and backfill a missing
-    /// binding (surface / workspace / transcript / pid) on an existing one.
-    /// Observation only ADDS presence and bindings; it never downgrades
-    /// hook-derived state.
-    func applyObservedSessions(_ observed: [ObservedAgentSession]) {
-        let now = Date()
-        for session in observed {
-            let canonicalSessionID = canonicalClaudeSessionID(incomingSessionID: session.sessionID, source: session.agentKind.sourceName, surfaceID: session.surfaceID)
-            let targetSessionID = observedClaudeSessionID(canonicalSessionID: canonicalSessionID, observed: session)
-            let observedHasRealHookStoreIdentity = session.agentKind == .claude
-                && !Self.isPendingClaudeSessionID(session.sessionID)
-            #if DEBUG
-            cmuxDebugLog(
-                "agentChat.detect session=\(targetSessionID.prefix(8)) kind=\(session.agentKind.sourceName) "
-                + "surface=\(session.surfaceID.prefix(8)) pid=\(session.pid) "
-                + "transcript=\(session.transcriptPath != nil ? "fd" : "argv-only") "
-                + "\(records[targetSessionID] == nil ? "new" : "bind-existing")"
-            )
-            #endif
-            if records[targetSessionID] == nil {
-                var record = AgentChatSessionRecord(
-                    sessionID: targetSessionID,
-                    agentKind: session.agentKind,
-                    workspaceID: session.workspaceID,
-                    surfaceID: session.surfaceID,
-                    workingDirectory: session.workingDirectory,
-                    transcriptPath: session.transcriptPath,
-                    state: .idle,
-                    lastActivityAt: now,
-                    title: nil,
-                    pid: session.pid
-                )
-                if observedHasRealHookStoreIdentity {
-                    record.rememberHookStoreSessionID(session.sessionID)
-                }
-                stampLifecycleTransition(previous: nil, current: &record, at: session.sampledAt)
-                stampVersion(&record)
-                storeRecord(record, replacing: nil)
-            } else {
-                guard let current = records[targetSessionID] else { continue }
-                if reviveEndedObservedSessionIfNeeded(current: current, observed: session, now: now) {
-                    continue
-                }
-                let needsBackfill = current.surfaceID == nil
-                    || (current.workspaceID == nil && session.workspaceID != nil)
-                    || (current.workingDirectory == nil && session.workingDirectory != nil)
-                    || (current.transcriptPath == nil && session.transcriptPath != nil)
-                    || current.pid == nil
-                    || (
-                        observedHasRealHookStoreIdentity
-                            && targetSessionID != session.sessionID
-                            && current.hookStoreSessionID != session.sessionID
-                    )
-                guard needsBackfill else { continue }
-                update(sessionID: targetSessionID) { rec in
-                    if observedHasRealHookStoreIdentity, targetSessionID != session.sessionID {
-                        rec.rememberHookStoreSessionID(session.sessionID)
-                    }
-                    if rec.surfaceID == nil { rec.surfaceID = session.surfaceID }
-                    if rec.workspaceID == nil { rec.workspaceID = session.workspaceID }
-                    if rec.workingDirectory == nil { rec.workingDirectory = session.workingDirectory }
-                    if rec.transcriptPath == nil { rec.transcriptPath = session.transcriptPath }
-                    if rec.pid == nil { rec.pid = session.pid }
-                }
-            }
-        }
-    }
-
     /// The watched agent exited; verify before ending the session.
     /// against the surface's process tree off-main: the dead pid may be a
     /// launcher/intermediate (subrouter, `node` shim) while the real agent still
@@ -242,31 +169,6 @@ final class AgentChatSessionRegistry {
         records[sessionID]
     }
 
-    /// The current live session bound to a terminal surface, if any.
-    ///
-    /// - Parameter surfaceID: Terminal surface UUID string.
-    /// - Returns: A non-ended record bound to the surface, or `nil`.
-    func liveSession(surfaceID: String) -> AgentChatSessionRecord? {
-        while let sessionID = liveSessionIDBySurfaceID[surfaceID] {
-            guard let record = records[sessionID],
-                  record.surfaceID == surfaceID,
-                  record.state != .ended else {
-                liveSessionIDBySurfaceID.removeValue(forKey: surfaceID)
-                return nil
-            }
-            if let pid = record.pid, processIsDead(pid) {
-                // The recorded pid is dead, but it may be a launcher while the
-                // real agent still runs under the surface (subrouter / shim).
-                // Defer to the tree-aware check (re-bind or end off-main); keep
-                // showing the session for now so a live agent is never hidden.
-                handleProcessExit(sessionID: sessionID, pid: pid)
-                return record
-            }
-            return record
-        }
-        return nil
-    }
-
     /// Returns the in-memory live binding without rechecking the process table.
     ///
     /// Global Search uses this lightweight snapshot before doing transcript
@@ -281,46 +183,6 @@ final class AgentChatSessionRegistry {
             return nil
         }
         return record
-    }
-
-    /// The live session for a surface, or its most recently active historical session.
-    ///
-    /// - Parameter surfaceID: Terminal surface UUID string.
-    /// - Returns: The best transcript-backed gallery binding for the surface.
-    func currentOrMostRecentSession(surfaceID: String) -> AgentChatSessionRecord? {
-        if let live = liveSession(surfaceID: surfaceID) {
-            return live
-        }
-        return indexedRecords(surfaceID: surfaceID)
-            .max { $0.lastActivityAt < $1.lastActivityAt }
-    }
-
-    /// Re-reads the hook store for one session and adopts its bindings,
-    /// for callers that just failed to resolve the recorded terminal (an
-    /// app relaunch regenerates panel UUIDs; the store is rewritten by
-    /// every hook event and is the authority).
-    ///
-    /// - Parameter sessionID: The session to refresh.
-    /// - Returns: The refreshed record, or `nil` when unknown.
-    @discardableResult
-    func refreshBindingsFromHookStore(sessionID: String) async -> AgentChatSessionRecord? {
-        guard let record = records[sessionID] else { return nil }
-        let store = hookStore
-        let source = record.agentKind.sourceName, lookupSessionID = record.hookStoreLookupSessionID
-        // Whole-file JSON read+parse off the main actor.
-        let entry = await Task.detached(priority: .utility) {
-            store.entry(agentSource: source, sessionID: lookupSessionID)
-        }.value
-        guard let entry else { return records[sessionID] }
-        if source == "codex", let surfaceID = entry.surfaceID {
-            rememberCodexHookBinding(
-                sessionID: entry.sessionID,
-                surfaceID: surfaceID,
-                updatedAt: entry.updatedAt ?? .distantPast
-            )
-        }
-        update(sessionID: sessionID) { $0.adoptBindings(from: entry, includingPID: false) }
-        return records[sessionID]
     }
 
     /// Applies a mutation to a record and notifies the change callback
@@ -347,31 +209,6 @@ final class AgentChatSessionRegistry {
         }
         #endif
         storeRecord(record, replacing: previous)
-    }
-
-    /// Optimistically marks sessions on a terminal as working when the user
-    /// supplies input to a needs-input prompt. The next hook remains
-    /// authoritative and can move the session back to needs-input or idle.
-    ///
-    /// - Parameters:
-    ///   - surfaceID: The terminal surface receiving the input.
-    ///   - at: The input timestamp used for the working-state clock.
-    /// - Returns: The number of sessions advanced from needs-input.
-    @discardableResult
-    func noteUserInput(surfaceID: String, at: Date = Date()) -> Int {
-        let sessionIDs = indexedRecords(surfaceID: surfaceID)
-            .filter { record in
-                if case .needsInput = record.state { return true }
-                return false
-            }
-            .map(\.sessionID)
-        for sessionID in sessionIDs {
-            update(sessionID: sessionID) { record in
-                record.state = record.state.afterExplicitInput(at: at)
-                record.lastActivityAt = at
-            }
-        }
-        return sessionIDs.count
     }
 
     #if DEBUG

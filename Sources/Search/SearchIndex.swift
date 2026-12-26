@@ -214,12 +214,6 @@ actor SearchIndex {
         }
     }
 
-    #if DEBUG
-    func clearForTesting() throws {
-        try deleteAll()
-    }
-    #endif
-
     private static func configureDatabase(_ database: OpaquePointer) throws {
         let existingSchemaVersion = try userVersion(database)
 

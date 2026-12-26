@@ -1,13 +1,6 @@
 import AppKit
 
 extension AppDelegate {
-    func clearRecentlyClosedHistory(preferredTabManager: TabManager? = nil) {
-        ClosedItemHistoryStore.shared.removeAll()
-
-        for manager in liveWorkspaceIdentityTabManagers(preferredTabManager: preferredTabManager) {
-        }
-    }
-
     @discardableResult
     func reopenMostRecentlyClosedItem(
         preferredTabManager: TabManager? = nil,
@@ -28,7 +21,6 @@ extension AppDelegate {
                 }
             )
         }
-
 
         return restoreStoreItem(nil)
     }

@@ -56,25 +56,6 @@ extension TerminalController {
     func controlSurfaceNotFoundMessage() -> String {
         String(localized: "socket.surface.error.surfaceNotFound", defaultValue: "Surface not found")
     }
-    /// The byte-faithful twin of `v2BrowserDisabledExternalOpenResult`, mapped onto
-    /// the shared ``ControlSurfaceBrowserDisabledOutcome``.
-    private func surfaceBrowserDisabledOutcome(
-        rawURL: String?,
-        url: URL?,
-        tabManager: TabManager?
-    ) -> ControlSurfaceBrowserDisabledOutcome {
-        if let rawURL, url == nil {
-            return .invalidURL(rawURL: rawURL)
-        }
-        guard let url else {
-            return .noURL
-        }
-        guard NSWorkspace.shared.open(url) else {
-            return .externalOpenFailed(url: url.absoluteString)
-        }
-        let windowId = v2ResolveWindowId(tabManager: tabManager)
-        return .openedExternally(windowID: windowId, url: url.absoluteString)
-    }
     // MARK: - split
     /// Protocol-shaped entry point used by the socket coordinator. Browser
     /// creation policy is an app-local seam used by layout/browser callers.
@@ -130,7 +111,6 @@ extension TerminalController {
         ) else {
             return .requestedSurfaceNotFound(targetSurfaceId)
         }
-
 
         v2MaybeFocusWindow(for: tabManager)
         v2MaybeSelectWorkspace(tabManager, workspace: ws)
@@ -361,7 +341,6 @@ extension TerminalController {
         guard let paneId else {
             return .paneNotFound
         }
-
 
         let focus = v2FocusAllowed(requested: inputs.requestedFocus)
         let useLocalContext = surfaceRemoteContextWantsLocal(inputs.remoteContextRaw)

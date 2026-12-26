@@ -42,10 +42,6 @@ struct SurfaceCatalogQueryService {
         return catalog.provider(for: machine)
     }
 
-    func read(machine: SurfaceMachineID?, refresh: Bool) async -> SurfaceCatalogExport {
-        await read(machine: machine, mode: refresh ? .forced : .cached)
-    }
-
     func read(machine: SurfaceMachineID?, mode: SurfaceCatalogReadMode) async -> SurfaceCatalogExport {
         switch mode {
         case .cached:

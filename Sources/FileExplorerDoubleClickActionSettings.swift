@@ -45,19 +45,6 @@ enum FileExplorerDoubleClickActionSettings {
         action(forRawValue: defaults.string(forKey: key))
     }
 
-    static func setAction(
-        _ action: FileExplorerDoubleClickAction,
-        defaults: UserDefaults = .standard,
-        notificationCenter: NotificationCenter = .default
-    ) {
-        defaults.set(action.rawValue, forKey: key)
-        notifyDidChange(notificationCenter: notificationCenter)
-    }
-
-    static func notifyDidChange(notificationCenter: NotificationCenter = .default) {
-        notificationCenter.post(name: didChangeNotification, object: nil)
-    }
-
     /// Resolve the concrete behavior for a FILE activation given the chosen
     /// action and whether a preferred-editor command is configured. Directories
     /// are handled by the caller and never reach this function.

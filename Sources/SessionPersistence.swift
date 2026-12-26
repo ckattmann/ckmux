@@ -24,7 +24,6 @@ enum SessionPersistencePolicy {
     // minimum, so a default above the minimum would make the folder/title shift when toggling the sidebar at the default width.
     static let defaultSidebarWidth: Double = 240
     static let defaultMinimumSidebarWidth: Double = 240
-    static let minimumSidebarWidth: Double = 240
     static let sidebarMinimumWidthRange: ClosedRange<Double> = 120...260
     static let maximumSidebarWidth: Double = 600
     static let minimumWindowWidth: Double = 300
@@ -1222,57 +1221,6 @@ enum SurfaceResumeApprovalStore {
         return record
     }
 
-    @discardableResult
-    static func update(
-        recordId: String,
-        policy: SurfaceResumeApprovalPolicy? = nil,
-        commandPrefix: [String]? = nil,
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default,
-        signingSecret: Data? = nil
-    ) -> Bool {
-        let resolution = signingSecretResolution(explicit: signingSecret, fileManager: fileManager)
-        guard case let .ready(signingSecret?) = resolution else { return false }
-        var records = loadRecords(fileURL: fileURL, fileManager: fileManager)
-        guard let index = records.firstIndex(where: { $0.id == recordId }) else { return false }
-        var record = records[index]
-        guard record.hasValidSignature(secret: signingSecret) else { return false }
-        if let policy {
-            record.policy = policy
-        }
-        if let commandPrefix {
-            guard !commandPrefix.isEmpty else { return false }
-            record.commandPrefix = commandPrefix
-        }
-        record.updatedAt = Date().timeIntervalSince1970
-        records[index] = record.signed(secret: signingSecret)
-        return write(records: records, fileURL: fileURL, fileManager: fileManager)
-    }
-
-    @discardableResult
-    static func delete(
-        recordId: String,
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default
-    ) -> Bool {
-        let records = loadRecords(fileURL: fileURL, fileManager: fileManager)
-            .filter { $0.id != recordId }
-        return write(records: records, fileURL: fileURL, fileManager: fileManager)
-    }
-
-    @discardableResult
-    static func removeAll(
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default
-    ) -> Bool {
-        if storesRecordsInCmuxSettings(fileURL) {
-            return write(records: [], fileURL: fileURL, fileManager: fileManager)
-        }
-        try? fileManager.removeItem(at: fileURL)
-        NotificationCenter.default.post(name: didChangeNotification, object: nil)
-        return true
-    }
-
     static func defaultSigningSecret(
         fileManager: FileManager = .default
     ) -> SurfaceResumeApprovalSigningSecretResolution {
@@ -1793,9 +1741,7 @@ extension SessionPanelSnapshot: WorkspaceSessionRemoteRestorePanelSnapshot {}
 // The pane layout value types and Bonsplit codec live in CmuxPanes so the
 // reusable topology boundary is independent of the app's session models. Keep
 // these module-local aliases for persisted-session source compatibility.
-typealias SessionSplitOrientation = CmuxPanes.SessionSplitOrientation
 typealias SessionPaneLayoutSnapshot = CmuxPanes.SessionPaneLayoutSnapshot
-typealias SessionSplitLayoutSnapshot = CmuxPanes.SessionSplitLayoutSnapshot
 typealias SessionWorkspaceLayoutSnapshot = CmuxPanes.SessionWorkspaceLayoutSnapshot
 typealias SessionSplitContainerLayoutCodec = CmuxPanes.SessionSplitContainerLayoutCodec
 
@@ -2021,12 +1967,6 @@ enum SessionScrollbackReplayStore {
     static let staleReplayLifetime: TimeInterval = 60 * 60
     private static let ansiEscape = "\u{001B}"
     private static let ansiReset = "\u{001B}[0m"
-    nonisolated static func replayEnvironment(
-        for scrollback: String?,
-        tempDirectory: URL = FileManager.default.temporaryDirectory
-    ) -> [String: String] {
-        replayEnvironment(forFileURL: replayFileURL(for: scrollback, tempDirectory: tempDirectory))
-    }
     nonisolated static func replayFileURL(
         for scrollback: String?,
         tempDirectory: URL = FileManager.default.temporaryDirectory

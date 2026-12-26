@@ -319,14 +319,6 @@ extension GhosttySurfaceScrollView {
         }
     }
 
-    func armSessionScrollbackReplay(from environment: [String: String]) {
-        guard let path = environment[SessionScrollbackReplayStore.environmentKey] else { return }
-        armSessionScrollbackReplay(
-            expectedStartBoundary: SessionScrollbackReplayStore.startBoundaryValue(forReplayFilePath: path),
-            expectedEndBoundary: SessionScrollbackReplayStore.endBoundaryValue(forReplayFilePath: path)
-        )
-    }
-
     @discardableResult
     func sessionScrollbackReplayDidReceiveBoundary(
         _ boundary: String,
@@ -367,10 +359,6 @@ extension GhosttySurfaceScrollView {
             authoritativeGeometry: authoritativeGeometry
         )
         return true
-    }
-
-    var hasPendingNotificationScrollRestore: Bool {
-        notificationScrollRestoreState.pendingPosition != nil
     }
 
     func terminalSurfaceDidReceiveExplicitInput() {

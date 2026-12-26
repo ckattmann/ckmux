@@ -275,22 +275,6 @@ final class MainWindowLifecycleCoordinator {
         recordsByWindowId = updatedRecords
     }
 
-    /// Inserts a standalone recoverable route for legacy callers that do not
-    /// have a live ``MainWindowContext`` (for example, a windowless restore
-    /// owner created by a test or a headless lifecycle entrypoint).
-    @discardableResult
-    func rememberStandaloneOrphanedRoute(
-        _ route: RecoverableMainWindowRoute
-    ) -> Bool {
-        guard recordsByWindowId[route.windowId] == nil else { return false }
-        recordsByWindowId[route.windowId] = MainWindowLifecycleRecord(
-            order: issueOrder(),
-            phase: .orphaned(route)
-        )
-        bumpPersistenceTopologyRevision()
-        return true
-    }
-
     func registeredContext(for lookupKey: ObjectIdentifier) -> AppDelegate.MainWindowContext? {
         registeredContextsByLookupKey[lookupKey]
     }
@@ -420,24 +404,6 @@ final class MainWindowLifecycleCoordinator {
         route.markForTeardown()
         record.phase = .closing(route)
         recordsByWindowId[context.windowId] = record
-        bumpPersistenceTopologyRevision()
-        return true
-    }
-
-    @discardableResult
-    func transitionOrphanedRouteToClosing(
-        windowId: UUID,
-        window: NSWindow
-    ) -> Bool {
-        guard var record = recordsByWindowId[windowId],
-              case .orphaned(let route) = record.phase,
-              route.window === window else {
-            return false
-        }
-        route.markForTeardown()
-        cancelWindowlessRouteFreezeTask(windowId: windowId)
-        record.phase = .closing(route)
-        recordsByWindowId[windowId] = record
         bumpPersistenceTopologyRevision()
         return true
     }

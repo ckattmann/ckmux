@@ -940,22 +940,6 @@ struct ContentView: View {
     /// color is configured. Updated from the default appearance notification.
     @State private var terminalThemeForeground = GhosttyApp.shared.defaultForegroundColor
 
-    private var resolvedWorkspaceAttentionColor: WorkspaceAttentionColor {
-        resolveWorkspaceAttentionColor()
-    }
-
-    private func resolveWorkspaceAttentionColor(
-        configuredHex: String?? = nil,
-        accent: CmuxAccentColor? = nil,
-        themeForeground: NSColor? = nil
-    ) -> WorkspaceAttentionColor {
-        WorkspaceAttentionColor(
-            configuredHex: configuredHex ?? paneFlashColorHex,
-            accent: accent ?? cmuxAccent,
-            themeForeground: themeForeground ?? terminalThemeForeground,
-            useThemeForeground: paneFlashThemeColor
-        )
-    }
     /// Canonical sidebar width, deliberately NOT observed by ContentView:
     /// divider ticks re-evaluate only the SidebarWidthReader wrappers that
     /// consume the width, never this body. All reads/writes outside view
@@ -2759,13 +2743,10 @@ struct ContentView: View {
             updateTitlebarText()
         })
 
-
         view = AnyView(view.onChange(of: chiefEnabled) { _, enabled in
             if enabled {
             }
         })
-
-
 
         view = AnyView(view.onChange(of: showModifierHoldHints) { _, _ in
             AppDelegate.shared?.syncBonsplitTabShortcutHintEligibility(in: observedWindow)
@@ -2898,9 +2879,6 @@ struct ContentView: View {
                 ?? tabManager.selectedWorkspace?.activeFocusTransactionId
             attemptCommandPaletteFocusRestoreIfNeeded(focusTransactionId: focusTransactionId)
         })
-
-
-
 
         view = AnyView(view.onReceive(workspaceSwitchPortalSignalRouter.publisher(
             for: .terminalPortalVisibilityDidChange
@@ -3071,7 +3049,6 @@ struct ContentView: View {
             ) else { return }
             openCommandPaletteSwitcher()
         })
-
 
         view = AnyView(view.onReceive(NotificationCenter.default.publisher(for: .commandPaletteSubmitRequested)) { notification in
             guard isCommandPalettePresented else { return }
@@ -3572,11 +3549,6 @@ struct ContentView: View {
             }
         }
 #endif
-    }
-
-    private func addTab() {
-        tabManager.addWorkspaceIfActive()
-        sidebarSelectionState.selection = .tabs
     }
 
     private func updateWindowGlassTint() {
@@ -5109,26 +5081,6 @@ struct ContentView: View {
         observedQuery ?? stateQuery
     }
 
-    nonisolated static func commandPaletteRefreshInputsForTests(
-        stateQuery: String,
-        observedQuery: String?,
-        searchAllSurfaces: Bool
-    ) -> (scope: String, matchingQuery: String, includesSurfaces: Bool) {
-        let effectiveQuery = commandPaletteRefreshQuery(
-            stateQuery: stateQuery,
-            observedQuery: observedQuery
-        )
-        let scope = commandPaletteListScope(for: effectiveQuery)
-        return (
-            scope: scope.rawValue,
-            matchingQuery: commandPaletteQueryForMatching(query: effectiveQuery, scope: scope),
-            includesSurfaces: commandPaletteSwitcherIncludesSurfaceEntries(
-                searchAllSurfaces: searchAllSurfaces,
-                query: effectiveQuery
-            )
-        )
-    }
-
     nonisolated private static func commandPaletteQueryForMatching(
         query: String,
         scope: CommandPaletteListScope
@@ -5140,13 +5092,6 @@ struct ContentView: View {
         case .switcher:
             return query.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-    }
-
-    private func commandPaletteEntries(for scope: CommandPaletteListScope) -> [CommandPaletteCommand] {
-        commandPaletteEntries(
-            for: scope,
-            includeSurfaces: commandPaletteSwitcherIncludesSurfaceEntries
-        )
     }
 
     private func commandPaletteEntries(
@@ -5571,13 +5516,6 @@ struct ContentView: View {
                 }
             }
         }
-    }
-
-    private func commandPaletteEntriesFingerprint(for scope: CommandPaletteListScope) -> Int {
-        commandPaletteEntriesFingerprint(
-            for: scope,
-            includeSurfaces: commandPaletteSwitcherIncludesSurfaceEntries
-        )
     }
 
     private func commandPaletteEntriesFingerprint(
@@ -6163,26 +6101,6 @@ struct ContentView: View {
             snapshot.forkCommand ?? ""
         ]
         return parts.joined(separator: "\u{1e}")
-    }
-
-    static func commandPaletteForkProbeExecutableFingerprint(
-        _ snapshot: SessionRestorableAgentSnapshot,
-        isRemoteTerminal: Bool = false
-    ) async -> String {
-        await SharedLiveAgentIndex.shared.forkValidationExecutableFingerprint(
-            snapshot: snapshot,
-            isRemoteContext: isRemoteTerminal
-        )
-    }
-
-    static func commandPaletteForkProbeExecutableFingerprintValue(
-        _ snapshot: SessionRestorableAgentSnapshot,
-        isRemoteTerminal: Bool = false
-    ) -> String {
-        AgentForkSupport.forkValidationExecutableFingerprint(
-            snapshot: snapshot,
-            isRemoteContext: isRemoteTerminal
-        )
     }
 
     static func commandPaletteForkCacheFingerprint(
@@ -7260,7 +7178,6 @@ struct ContentView: View {
                 }
             }
         }
-
 
         return snapshot
     }
@@ -9666,14 +9583,6 @@ struct ContentView: View {
         return false
     }
 
-    static func shouldRestoreBrowserAddressBarAfterCommandPaletteDismiss(
-        focusedPanelIsBrowser: Bool,
-        focusedBrowserAddressBarPanelId: UUID?,
-        focusedPanelId: UUID?
-    ) -> Bool {
-        focusedPanelIsBrowser && focusedBrowserAddressBarPanelId == focusedPanelId
-    }
-
     static func commandPalettePostRunRestoreFocusIntent(forCommandId commandId: String) -> PanelFocusIntent? {
         switch commandId {
         case "palette.terminalFocusTextBoxInput",
@@ -9946,42 +9855,6 @@ struct ContentView: View {
     }
 
 #if DEBUG
-    private func debugCommandPaletteFocusIntent(_ intent: PanelFocusIntent) -> String {
-        switch intent {
-        case .panel:
-            return "panel"
-        case .terminal(.surface):
-            return "terminal.surface"
-        case .terminal(.findField):
-            return "terminal.findField"
-        case .terminal(.textBoxInput):
-            return "terminal.textBoxInput"
-        case .browser(.webView):
-            return "browser.webView"
-        case .browser(.addressBar):
-            return "browser.addressBar"
-        case .browser(.findField):
-            return "browser.findField"
-        case .filePreview(.textEditor):
-            return "filePreview.textEditor"
-        case .filePreview(.pdfCanvas):
-            return "filePreview.pdfCanvas"
-        case .filePreview(.pdfThumbnails):
-            return "filePreview.pdfThumbnails"
-        case .filePreview(.pdfOutline):
-            return "filePreview.pdfOutline"
-        case .filePreview(.imageCanvas):
-            return "filePreview.imageCanvas"
-        case .filePreview(.mediaPlayer):
-            return "filePreview.mediaPlayer"
-        case .filePreview(.quickLook):
-            return "filePreview.quickLook"
-        case .project(.navigator):
-            return "project.navigator"
-        case .project(.detail):
-            return "project.detail"
-        }
-    }
 
     private func debugCommandPaletteModeLabel(_ mode: CommandPaletteMode) -> String {
         switch mode {
@@ -10134,15 +10007,6 @@ struct ContentView: View {
         history[commandId] = entry
         commandPaletteUsageHistoryByCommandId = history
         persistCommandPaletteUsageHistory(history)
-    }
-
-    private func commandPaletteHistoryBoost(for commandId: String, queryIsEmpty: Bool) -> Int {
-        CommandPaletteSearchOrchestrator.historyBoost(
-            for: commandId,
-            queryIsEmpty: queryIsEmpty,
-            history: commandPaletteUsageHistoryByCommandId,
-            now: Date().timeIntervalSince1970
-        )
     }
 
     private func selectedWorkspaceIndex() -> Int? {
@@ -10680,7 +10544,6 @@ struct VerticalTabsSidebar: View, Equatable {
     // and the parked click would wait on unrelated invalidation
     // (issue #9690: taps only landed after an app focus cycle).
     @State private var appKitTableApplyRequestToken: UInt64 = 0
-    @State private var workspaceScrollContentMinHeight: CGFloat = 0
     @State private var checklistPopoverWorkspaceId: UUID?
     // Pending keyed refresh ids are intentionally non-observed. Workspace
     // publisher bursts cross into SwiftUI once per run-loop batch instead of
@@ -10939,10 +10802,6 @@ struct VerticalTabsSidebar: View, Equatable {
             return MinimalModeSidebarTitlebarControlsMetrics.topInset
         }
         return minimalModeSidebarTitlebarControlsTopInset(in: observedWindow)
-    }
-
-    private var showsSidebarNotificationMessage: Bool {
-        tabItemSettingsStore.snapshot.showsNotificationMessage
     }
 
     private var workspaceNumberShortcut: StoredShortcut {
@@ -12157,7 +12016,6 @@ struct VerticalTabsSidebar: View, Equatable {
             }
         )
     }
-
 
     // Applies one stable overlay/autohide scroller config and never toggles it.
     // Toggling `hasVerticalScroller`/style from SwiftUI re-renders (constant
@@ -15297,20 +15155,12 @@ struct TabItemView: View, Equatable {
         settings.alwaysShowShortcutHints
     }
 
-    private var sidebarShowGitBranch: Bool {
-        settings.showsGitBranch
-    }
-
     private var sidebarBranchLayout: SidebarWorkspaceBranchDirectorySettings.BranchLayout {
         settings.branchDirectory.branchLayout
     }
 
     private var sidebarBranchDirectoryPlacement: SidebarWorkspaceBranchDirectorySettings.BranchDirectoryPlacement {
         settings.branchDirectory.branchDirectoryPlacement
-    }
-
-    private var sidebarUsesLastSegmentPath: Bool {
-        settings.usesLastSegmentPath
     }
 
     private var sidebarShowGitBranchIcon: Bool {
@@ -15340,10 +15190,6 @@ struct TabItemView: View, Equatable {
             return nil
         }
         return Color(nsColor: nsColor)
-    }
-
-    private var selectedWorkspaceBackgroundNSColor: NSColor {
-        selectedWorkspaceBackgroundNSColor(isEmphasized: true)
     }
 
     private func selectedWorkspaceBackgroundNSColor(isEmphasized: Bool) -> NSColor {
@@ -15675,7 +15521,6 @@ struct TabItemView: View, Equatable {
                         .padding(.leading, -SidebarCompactStatusGlyph.leadingPullIn)
                         .padding(.trailing, SidebarCompactStatusGlyph.titleSpacing - titleRowSpacing)
                 }
-
 
                 if isEditing {
                     SidebarInlineRenameField(
@@ -16306,18 +16151,6 @@ struct TabItemView: View, Equatable {
         ))
     }
 
-    private func shortenPath(_ path: String, home: String) -> String {
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return path }
-        if trimmed == home {
-            return "~"
-        }
-        if trimmed.hasPrefix(home + "/") {
-            return "~" + trimmed.dropFirst(home.count)
-        }
-        return trimmed
-    }
-
     private struct PullRequestStatusIcon: View {
         let status: SidebarPullRequestStatus
         let color: Color
@@ -16786,22 +16619,6 @@ enum BonsplitTabDragPayload {
     @MainActor
     static func currentTransfer(registry: TabDragTransferRegistry? = nil) -> Transfer? {
         transfer(from: NSPasteboard(name: .drag), registry: registry)
-    }
-
-    @MainActor
-    static func canRouteWorkspaceDrop(
-        pasteboardTypes: [NSPasteboard.PasteboardType]?,
-        registry: TabDragTransferRegistry? = nil,
-        pasteboard: NSPasteboard? = nil
-    ) -> Bool {
-        guard DragOverlayRoutingPolicy.hasBonsplitTabTransfer(pasteboardTypes),
-              !DragOverlayRoutingPolicy.hasFilePreviewTransfer(pasteboardTypes) else {
-            return false
-        }
-        return liveTransfer(
-            from: pasteboard ?? NSPasteboard(name: .drag),
-            registry: registry
-        ) != nil
     }
 
     @MainActor

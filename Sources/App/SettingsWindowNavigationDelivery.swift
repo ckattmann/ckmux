@@ -36,10 +36,4 @@ extension SettingsWindowPresenter {
             SettingsNavigationRequest.post(target)
         }
     }
-
-    func consumePendingNavigationTarget() -> SettingsNavigationTarget? {
-        let target = pendingNavigationTarget
-        pendingNavigationTarget = nil
-        return target
-    }
 }

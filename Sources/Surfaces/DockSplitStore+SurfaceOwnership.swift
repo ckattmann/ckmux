@@ -37,13 +37,3 @@ extension DockSplitStore {
     }
 
 }
-
-/// Whether a terminal's shell runs on another machine, wherever the terminal
-/// is hosted: a workspace's split tree or a Dock. Predicted echo only runs for
-/// these terminals.
-@MainActor
-enum TerminalRemoteMachineClassification {
-}
-
-extension DockSplitStore {
-}

@@ -216,10 +216,6 @@ enum ConfigSource: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var isEditable: Bool {
-        self == .cmux
-    }
-
     func snapshot(environment: ConfigSourceEnvironment = .live()) -> ConfigSourceSnapshot {
         switch self {
         case .cmux:

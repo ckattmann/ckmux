@@ -233,10 +233,6 @@ final class CmuxSettingsFileStore {
         return URL(fileURLWithPath: primaryPath)
     }
 
-    func settingsFileDisplayPath() -> String {
-        (primaryPath as NSString).abbreviatingWithTildeInPath
-    }
-
     private func bootstrapPrimaryTemplateIfNeeded() {
         guard !fileManager.fileExists(atPath: primaryPath) else { return }
 
@@ -1808,24 +1804,6 @@ final class CmuxSettingsFileStore {
         for setting in settings {
             if let raw = jsonString(section[setting.jsonKey]) {
                 snapshot.managedUserDefaults[setting.defaultsKey] = .string(raw)
-            }
-        }
-    }
-
-    private func applyNormalizedStringArraySettings(
-        _ settings: [SettingsFileStringArrayMapping],
-        from section: [String: Any],
-        sourcePath: String,
-        snapshot: inout ResolvedSettingsSnapshot
-    ) {
-        for setting in settings {
-            if let values = jsonStringArray(section[setting.jsonKey]) {
-                let normalized = values
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
-                snapshot.managedUserDefaults[setting.defaultsKey] = .string(normalized.joined(separator: "\n"))
-            } else if section.keys.contains(setting.jsonKey) {
-                logInvalid(setting.invalidPath, sourcePath: sourcePath)
             }
         }
     }

@@ -19,15 +19,4 @@ extension Workspace {
             return
         }
     }
-
-    /// `<sidecar>/terminal/<panel id>?transparent=1`; the sidecar maps the
-    /// panel to its agent session through the hook session stores.
-    static func terminalChatViewURL(base: URL, terminalPanelId: UUID) -> URL? {
-        let path = base
-            .appendingPathComponent("terminal", isDirectory: true)
-            .appendingPathComponent(terminalPanelId.uuidString)
-        var components = URLComponents(url: path, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "transparent", value: "1")]
-        return components?.url
-    }
 }

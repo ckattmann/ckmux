@@ -24,13 +24,6 @@ struct TerminalCustomUploadRunner {
         _ operation: TerminalImageTransferOperation
     ) throws -> (status: Int32, stdout: String, stderr: String)
 
-    struct Endpoint: Sendable, Equatable {
-        let destination: String
-        let port: Int?
-        let identityFile: String?
-        let sshOptions: [String]
-    }
-
     private let runProcess: ProcessRunner
     /// `DisableFileTransfer` (MDM), injected so tests can force it.
     private let isFileTransferDisabled: () -> Bool = { false }
@@ -48,98 +41,6 @@ struct TerminalCustomUploadRunner {
     ) {
         self.runProcess = runProcess
         self.uploadRules = uploadRules
-    }
-
-    /// The command matching this endpoint, or nil when the built-in transport should be
-    /// used. A rule matches either `endpoint.destination` or the first usable `HostName`
-    /// in `endpoint.sshOptions`, so a broker alias still matches the host it reaches and
-    /// rules written against the alias keep working.
-    @MainActor
-    private func matchedCommand(for endpoint: Endpoint) -> String? {
-        // Swift 5 mode only warns when a closure handed to DispatchQueue, Timer or
-        // NotificationCenter calls a main-actor function, so the run-time check stays.
-        MainActor.preconditionIsolated()
-        let rules = uploadRules()
-        return TerminalUploadCommand(rules: rules).command(
-            forDestination: endpoint.destination,
-            sshOptions: endpoint.sshOptions
-        )
-    }
-
-    /// Runs `command` once per file and returns the space-joined string to type
-    /// (see ``TerminalUploadCommand/emittedText(commandStdout:remotePath:)`` for
-    /// how each file's piece is derived). Fails (fail-closed) on any non-zero
-    /// exit, timeout, or cancellation — cmux then types nothing, exactly like an
-    /// `scp` failure today.
-    func run(
-        fileURLs: [URL],
-        endpoint: Endpoint,
-        command: String,
-        operation: TerminalImageTransferOperation,
-        timeout: TimeInterval = 120,
-        completion: @escaping (Result<String, Error>) -> Void
-    ) {
-        // The interior blocks on a POSIX process (spawn/waitpid/pipe reads), so it
-        // runs off the main thread; the completion crosses back at the AppKit call
-        // site. This is the callback boundary around a synchronous process bridge.
-        DispatchQueue.global(qos: .userInitiated).async {
-            completion(runSync(
-                fileURLs: fileURLs,
-                endpoint: endpoint,
-                command: command,
-                operation: operation,
-                timeout: timeout
-            ))
-        }
-    }
-
-    func runSync(
-        fileURLs: [URL],
-        endpoint: Endpoint,
-        command: String,
-        operation: TerminalImageTransferOperation,
-        timeout: TimeInterval = 120
-    ) -> Result<String, Error> {
-        guard !fileURLs.isEmpty else { return .success("") }
-        var pieces: [String] = []
-        do {
-            for localURL in fileURLs {
-                try operation.throwIfCancelled()
-                let normalizedLocalURL = localURL.standardizedFileURL
-                guard normalizedLocalURL.isFileURL else {
-                    throw Self.uploadError("Dropped item is not a local file.")
-                }
-                let remotePath = TerminalUploadCommand.customRemotePath(for: normalizedLocalURL)
-                let env = TerminalUploadCommand.environment(
-                    localPath: normalizedLocalURL.path,
-                    remotePath: remotePath,
-                    destination: endpoint.destination,
-                    port: endpoint.port,
-                    identityFile: endpoint.identityFile,
-                    sshOptions: endpoint.sshOptions
-                )
-                let result = try runProcess(command, env, timeout, operation)
-                guard result.status == 0 else {
-                    let detail = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                    throw Self.uploadError(
-                        detail.isEmpty
-                            ? "Upload command exited with status \(result.status)."
-                            : "Upload command failed: \(detail)"
-                    )
-                }
-                pieces.append(TerminalUploadCommand.emittedText(
-                    commandStdout: result.stdout,
-                    remotePath: remotePath
-                ))
-            }
-            let joined = pieces.joined(separator: " ")
-            guard !joined.isEmpty else {
-                throw Self.uploadError("Upload command produced no output.")
-            }
-            return .success(joined)
-        } catch {
-            return .failure(error)
-        }
     }
 
     /// If `plan` is a detected-ssh upload whose destination matches a configured

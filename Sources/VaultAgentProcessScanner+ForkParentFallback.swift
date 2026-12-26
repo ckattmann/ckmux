@@ -230,12 +230,6 @@ extension RestorableAgentSessionIndex {
         return trimmed
     }
 
-    static func environmentLaunchKind(_ environment: [String: String]) -> String? {
-        normalized(environment["CMUX_AGENT_LAUNCH_KIND"])?
-            .replacingOccurrences(of: "-", with: "")
-            .lowercased()
-    }
-
     /// A pane's own hook record overrides the fork-parent fallback only when it was
     /// written during the detected fork process's lifetime (the fork minting its id at
     /// first prompt); an older record belongs to a previous session in a reused pane.

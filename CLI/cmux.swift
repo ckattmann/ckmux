@@ -1032,10 +1032,6 @@ final class ClaudeHookSessionStore {
         var totalMessageCount: Int
     }
 
-    func autoNamingRecentMessages(sessionId: String) throws -> [AutoNamingTranscriptMessage] {
-        try autoNamingRecentMessagesSnapshot(sessionId: sessionId).messages
-    }
-
     func autoNamingRecentMessagesSnapshot(sessionId: String) throws -> AutoNamingRecentMessagesSnapshot {
         let normalized = normalizeSessionId(sessionId)
         guard !normalized.isEmpty else {
@@ -2238,31 +2234,6 @@ final class ClaudeHookSessionStore {
             record.lastBody = nil
             record.lastNotificationStatus = nil
             state.sessions[normalized] = record
-        }
-    }
-
-    func recentlyEmittedNotification(
-        sessionId: String,
-        fingerprint: String,
-        within interval: TimeInterval = 60 * 60,
-        deadline: Date? = nil
-    ) throws -> Bool {
-        let normalized = normalizeSessionId(sessionId)
-        guard !normalized.isEmpty else { return false }
-        let normalizedFingerprint = fingerprint.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedFingerprint.isEmpty else { return false }
-        return try withLockedState(deadline: deadline) { state in
-            guard let record = state.sessions[normalized] else { return false }
-            let now = Date().timeIntervalSince1970
-            if let emittedAt = record.recentEmittedNotificationFingerprints?[normalizedFingerprint],
-               now - emittedAt <= interval {
-                return true
-            }
-            guard record.lastEmittedNotificationFingerprint == normalizedFingerprint,
-                  let emittedAt = record.lastEmittedNotificationAt else {
-                return false
-            }
-            return now - emittedAt <= interval
         }
     }
 
@@ -4958,8 +4929,6 @@ struct CMUXCLI {
     // pool machines with the same create timeout.
     static let vmCreateResponseTimeoutSeconds: TimeInterval = 16 * 60
     private static let vmAttachResponseTimeoutSeconds: TimeInterval = 16 * 60
-    private static let sshPTYTerminalConnectedResponseTimeoutSeconds: TimeInterval = 0.5
-    private static let sshPTYTerminalConnectedRetryDelaySeconds: TimeInterval = 0.1
     private static let sshPTYTerminalConnectedMaximumRetryDelaySeconds: TimeInterval = 2
     /// Restored terminals start the app and then race its listener bind. Keep
     /// the implicit restore connection alive long enough for that lifecycle,
@@ -4973,7 +4942,6 @@ struct CMUXCLI {
     // both the backend create idempotency key and the local daemon slot so every open,
     // reconnect, session restore, and mobile attach targets the same provider VM once
     // creation succeeds. Do not rotate it without a migration.
-    private static let persistentCloudVMSlotID = "cmux-default-freestyle-sshd-v1"
     private static let persistentCloudVMWorkspaceName = "sshd"
     // Machines are requested by kind (`desktop` / `base`, VMMachineKind); the
     // backend maps the kind to whichever image its deployment supports. The CLI
@@ -4996,7 +4964,6 @@ struct CMUXCLI {
         // validation boundary, not in the client parser.
         "20g": 20480, "20gb": 20480,
     ]
-    private static let cloudVMDesktopPort = 6901
     static let claudeCodeStatusKey = "claude_code"
     /// The SF Symbol a running-with-subagents row shows: several connected
     /// points, distinct from the git-branch symbol the sidebar already uses.
@@ -5049,12 +5016,6 @@ struct CMUXCLI {
         )?.rawValue
     }
 
-    private static var allowedAgentLifecycleStatusKeys: Set<String> {
-        var keys = Set(agentDefs.map(\.statusKey))
-        keys.formUnion(AgentHibernationLifecycleStatusKeys.allowedStatusKeys)
-        keys.insert(claudeCodeStatusKey)
-        return keys
-    }
     init(
         args: [String],
         initialSIGPIPEInspectionPayload: [String: Any]? = nil,
@@ -5098,18 +5059,9 @@ struct CMUXCLI {
         return false
     }
 
-    private struct VMCreateIdempotencyStore: Codable {
-        var records: [String: VMCreateIdempotencyRecord] = [:]
-    }
-
     private struct VMCreateIdempotencyRecord: Codable {
         let key: String
         let createdAt: TimeInterval
-    }
-
-    private struct ActiveVMCreateIdempotency {
-        let signature: String
-        let key: String
     }
 
     private static func normalizedEnvValue(_ value: String?) -> String? {
@@ -5176,99 +5128,11 @@ struct CMUXCLI {
         }
     }
 
-    /// The help line every UI-opening command shows under its focus flags.
-    static func focusFlagValue(_ raw: String) -> Bool? {
-        switch raw.lowercased() {
-        case "true", "yes", "1": return true
-        case "false", "no", "0": return false
-        default: return nil
-        }
-    }
-
     static var openFocusDefaultHelp: String {
         String(
             localized: "cli.focus.defaultHelp",
             defaultValue: "Default: focus when run interactively, stay in the background when run by an agent or script."
         )
-    }
-
-    /// The focus flags and their default, for help text that has no flag list of its own.
-    static var openFocusFlagsHelp: String {
-        let flags = String(
-            localized: "cli.help.openFocusFlags",
-            defaultValue: """
-            Focus:
-              --focus                 Switch to the new workspace
-              --no-focus              Open it in the background
-            """
-        )
-        return "\(flags)\n  \(openFocusDefaultHelp)"
-    }
-
-    /// `--focus`, `--focus <true|false>`, `--focus=<bool>` and `--no-focus` for the
-    /// commands that open UI. Returns the explicit choice (nil when none was given; the
-    /// last flag wins) and the arguments without those flags. Arguments after `--` are
-    /// left alone.
-    func parseOpenFocusFlags(_ args: [String], command: String) throws -> (focus: Bool?, rest: [String]) {
-        var focus: Bool?
-        var rest: [String] = []
-        var index = 0
-        while index < args.count {
-            if args[index] == "--" {
-                rest.append(contentsOf: args[index...])
-                break
-            }
-            if let flag = try Self.openFocusFlag(in: args, at: index, command: command) {
-                focus = flag.focus
-                index += flag.consumed
-            } else {
-                rest.append(args[index])
-                index += 1
-            }
-        }
-        return (focus, rest)
-    }
-
-    /// The focus flag at `args[index]` and how many tokens it used, or nil when that
-    /// token is not one. For commands that walk their own arguments; the value after a
-    /// bare `--focus` is taken only when it is exactly a boolean
-    /// (`CmuxTuiRemoteRouting.focusFlagValue`).
-    static func openFocusFlag(in args: [String], at index: Int, command: String) throws -> (focus: Bool, consumed: Int)? {
-        let arg = args[index]
-        if arg == "--no-focus" { return (false, 1) }
-        if arg == "--focus" {
-            if index + 1 < args.count, let value = Self.focusFlagValue(args[index + 1]) {
-                return (value, 2)
-            }
-            return (true, 1)
-        }
-        guard arg.hasPrefix("--focus=") else { return nil }
-        guard let value = Self.focusFlagValue(String(arg.dropFirst("--focus=".count))) else {
-            throw CLIError(message: "\(command): --focus takes true or false")
-        }
-        return (value, 1)
-    }
-
-    private static func isFlagToken(_ value: String) -> Bool { value.hasPrefix("-") && value != "-" }
-    private static func isUnknownFlagToken(_ value: String, allowedShortFlags: Set<String> = []) -> Bool { isFlagToken(value) && !allowedShortFlags.contains(value) }
-    private static let browserDisabledDefaultsKey = "browserDisabledOverride"
-    private static let defaultBrowserSettingsDomain = "com.cmuxterm.app"
-    /// The shared MDM resolver, bound to the target `domain`'s suite with the
-    /// channel → release-domain fallback keyed off that domain.
-    private static func managedDevicePolicy(
-        defaults: UserDefaults,
-        domain: String
-    ) -> ManagedDevicePolicy {
-        ManagedDevicePolicy(
-            defaults: defaults,
-            releaseDomainDefaults: ManagedDevicePolicy.defaultReleaseDomainDefaults(
-                bundleIdentifier: domain
-            )
-        )
-    }
-
-    private static func containingAppBundleIdentifier() -> String? {
-        normalizedEnvValue(CLIExecutableLocator.enclosingAppBundle()?.bundleIdentifier)
     }
 
     static func localizedCoderouterAliases() -> String {
@@ -6501,7 +6365,6 @@ struct CMUXCLI {
             )
             return
         }
-
 
         if command == "sidebar",
            ["templates", "try", "new"].contains(commandArgs.first?.lowercased() ?? "") {
@@ -8193,45 +8056,6 @@ struct CMUXCLI {
         return (cwd as NSString).appendingPathComponent(expanded)
     }
 
-    private func sanitizedFilenameComponent(_ raw: String) -> String {
-        let sanitized = raw.replacingOccurrences(
-            of: #"[^\p{L}\p{N}._-]+"#,
-            with: "-",
-            options: .regularExpression
-        )
-        let trimmed = sanitized.trimmingCharacters(in: CharacterSet(charactersIn: "-."))
-        return trimmed.isEmpty ? "item" : trimmed
-    }
-
-    private func bestEffortPruneTemporaryFiles(
-        in directoryURL: URL,
-        keepingMostRecent maxCount: Int = 50,
-        maxAge: TimeInterval = 24 * 60 * 60
-    ) {
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: directoryURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey, .creationDateKey],
-            options: [.skipsHiddenFiles]
-        ) else {
-            return
-        }
-
-        let now = Date()
-        let datedEntries = entries.compactMap { url -> (url: URL, date: Date)? in
-            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey, .creationDateKey]),
-                  values.isRegularFile == true else {
-                return nil
-            }
-            return (url, values.contentModificationDate ?? values.creationDate ?? .distantPast)
-        }.sorted { $0.date > $1.date }
-
-        for (index, entry) in datedEntries.enumerated() {
-            if index >= maxCount || now.timeIntervalSince(entry.date) > maxAge {
-                try? FileManager.default.removeItem(at: entry.url)
-            }
-        }
-    }
-
     // MARK: - Markdown Commands
 
     private func runMarkdownCommand(
@@ -9256,14 +9080,6 @@ struct CMUXCLI {
         }
     }
 
-    private func parsePositiveInt(_ raw: String?, label: String) throws -> Int? {
-        guard let raw else { return nil }
-        guard let value = Int(raw) else {
-            throw CLIError(message: "\(label) must be an integer")
-        }
-        return value
-    }
-
     private func isHandleRef(_ value: String) -> Bool {
         let pieces = value.split(separator: ":", omittingEmptySubsequences: false)
         guard pieces.count == 2 else { return false }
@@ -9320,21 +9136,6 @@ struct CMUXCLI {
             }
         }
         return false
-    }
-
-    func validatedWindowHandle(_ raw: String?, client: SocketClient) throws -> String? {
-        guard let raw else { return nil }
-        guard let normalized = try normalizeWindowHandle(raw, client: client) else { return nil }
-
-        let listed = try client.sendV2(method: "window.list")
-        let windows = listed["windows"] as? [[String: Any]] ?? []
-        let found = windows.contains { item in
-            windowHandleMatches(normalized, item: item)
-        }
-        guard found else {
-            throw CLIError(message: "Window not found: \(raw)")
-        }
-        return normalized
     }
 
     func normalizeWorkspaceHandle(
@@ -10121,15 +9922,6 @@ struct CMUXCLI {
             return number.stringValue
         }
         return String(describing: value)
-    }
-
-    private func trimmedDebugString(_ value: Any?) -> String? {
-        guard let string = debugString(value)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !string.isEmpty else {
-            return nil
-        }
-        return string
     }
 
     private func debugBool(_ value: Any?) -> Bool? {
@@ -11795,15 +11587,6 @@ struct CMUXCLI {
             windowOverride: windowOverride
         )
     }
-    private struct VMPtyWebSocketEndpoint {
-        let url: String
-        let headers: [String: String]
-        let token: String
-        let sessionId: String
-        let attachmentId: String
-        let expiresAtUnix: Int64
-        let daemon: VMDaemonWebSocketEndpoint?
-    }
 
     struct VMDaemonWebSocketEndpoint {
         let url: String
@@ -11813,637 +11596,10 @@ struct CMUXCLI {
         let expiresAtUnix: Int64
     }
 
-    private struct VMPtyWebSocketConfig: Codable {
-        let url: String
-        let headers: [String: String]
-        let token: String
-        let sessionId: String
-        let attachmentId: String
-    }
-
-    private struct TerminalSize {
-        let cols: Int
-        let rows: Int
-    }
-
-    private struct RemoteDaemonManifest: Decodable {
-        struct Entry: Decodable {
-            let goOS: String
-            let goArch: String
-            let assetName: String
-            let downloadURL: String
-            let sha256: String
-        }
-
-        let schemaVersion: Int
-        let appVersion: String
-        let releaseTag: String
-        let releaseURL: String
-        let checksumsAssetName: String
-        let checksumsURL: String
-        let entries: [Entry]
-
-        func entry(goOS: String, goArch: String) -> Entry? {
-            entries.first { $0.goOS == goOS && $0.goArch == goArch }
-        }
-    }
-
-    private func randomHex(byteCount: Int) throws -> String {
-        var bytes = [UInt8](repeating: 0, count: byteCount)
-        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        guard status == errSecSuccess else {
-            throw CLIError(message: "failed to generate SSH relay credential")
-        }
-        return bytes.map { String(format: "%02x", $0) }.joined()
-    }
-
-    private func reusableNamedWorkspace(
-        named rawName: String?,
-        windowRaw: String?,
-        expectedManagedCloudVMID: String? = nil,
-        expectedPersistentDaemonSlot: String? = nil,
-        client: SocketClient
-    ) throws -> (workspaceId: String, windowId: String?)? {
-        guard let name = rawName, !name.isEmpty else { return nil }
-        var params: [String: Any] = [:]
-        try applyWindowOrCallerContext(to: &params, client: client, windowRaw: windowRaw)
-        let payload = try client.sendV2(method: "workspace.list", params: params)
-        let workspaces = payload["workspaces"] as? [[String: Any]] ?? []
-        var firstMatch: [String: Any]?
-        var firstPinnedMatch: [String: Any]?
-        let requiresRemoteIdentity = expectedManagedCloudVMID != nil || expectedPersistentDaemonSlot != nil
-        for workspace in workspaces {
-            guard (workspace["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) == name else {
-                continue
-            }
-            if requiresRemoteIdentity {
-                let remote = workspace["remote"] as? [String: Any]
-                guard expectedManagedCloudVMID == normalizedOptionalWorkspaceString(remote?["managed_cloud_vm_id"]),
-                      expectedPersistentDaemonSlot == normalizedOptionalWorkspaceString(remote?["persistent_daemon_slot"]) else {
-                    continue
-                }
-            }
-            if firstMatch == nil {
-                firstMatch = workspace
-            }
-            if firstPinnedMatch == nil, workspaceIsPinned(workspace) {
-                firstPinnedMatch = workspace
-            }
-            if firstPinnedMatch != nil {
-                break
-            }
-        }
-        let match = firstPinnedMatch ?? firstMatch
-        guard let workspaceId = match?["id"] as? String, !workspaceId.isEmpty else {
-            return nil
-        }
-        let windowId = (match?["window_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (workspaceId, windowId?.isEmpty == false ? windowId : nil)
-    }
-
-    private func workspaceIsPinned(_ workspace: [String: Any]) -> Bool {
-        (workspace["pinned"] as? Bool) == true || (workspace["is_pinned"] as? Bool) == true
-    }
-
-    private func normalizedOptionalWorkspaceString(_ value: Any?) -> String? {
-        let trimmed = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed?.isEmpty == false ? trimmed : nil
-    }
-
-    func pinWorkspaceToTop(workspaceId: String, windowId: String?, client: SocketClient) throws {
-        var params: [String: Any] = ["workspace_id": workspaceId]
-        if let windowId, !windowId.isEmpty {
-            params["window_id"] = windowId
-        }
-
-        var pinParams = params
-        pinParams["action"] = "pin"
-        _ = try client.sendV2(method: "workspace.action", params: pinParams)
-
-        var moveParams = params
-        moveParams["action"] = "move_top"
-        _ = try client.sendV2(method: "workspace.action", params: moveParams)
-    }
-
-    private func bundledShellIntegrationScript(named fileName: String) -> String? {
-        let fileManager = FileManager.default
-        var candidates: [URL] = []
-
-        if let executableURL = resolvedExecutableURL() {
-            var current = executableURL.deletingLastPathComponent().standardizedFileURL
-            while true {
-                if current.lastPathComponent == "Contents" {
-                    candidates.append(
-                        current
-                            .appendingPathComponent("Resources", isDirectory: true)
-                            .appendingPathComponent("shell-integration", isDirectory: true)
-                            .appendingPathComponent(fileName, isDirectory: false)
-                    )
-                }
-
-                let projectMarker = current.appendingPathComponent("cmux.xcodeproj/project.pbxproj", isDirectory: false)
-                if fileManager.fileExists(atPath: projectMarker.path) {
-                    candidates.append(
-                        current
-                            .appendingPathComponent("Resources", isDirectory: true)
-                            .appendingPathComponent("shell-integration", isDirectory: true)
-                            .appendingPathComponent(fileName, isDirectory: false)
-                    )
-                    break
-                }
-
-                guard let parent = parentSearchURL(for: current) else {
-                    break
-                }
-                current = parent
-            }
-        }
-
-        if let resourceURL = Bundle.main.resourceURL {
-            candidates.append(
-                resourceURL
-                    .appendingPathComponent("shell-integration", isDirectory: true)
-                    .appendingPathComponent(fileName, isDirectory: false)
-            )
-        }
-
-        for url in candidates {
-            guard fileManager.fileExists(atPath: url.path),
-                  let data = try? Data(contentsOf: url),
-                  let contents = String(data: data, encoding: .utf8) else {
-                continue
-            }
-            return contents
-        }
-
-        return nil
-    }
-
-    private func localXtermGhosttyTerminfoSource() -> String? {
-        let result = runProcess(
-            executablePath: "/usr/bin/infocmp",
-            arguments: ["-0", "-x", "xterm-ghostty"]
-        )
-        guard result.status == 0 else { return nil }
-        let output = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return output.isEmpty ? nil : output
-    }
-
-    /// The workspace an open landed in (nil for SSH sessions, which own their own
-    /// workspace flow) and, for cmux-tui sessions, the pane running the client.
-    struct VMOpenedWorkspace {
-        let workspaceId: String
-        let terminalSurfaceId: String?
-    }
-
     private static let clearTerminalLinePrefix = "\r\u{001B}[2K"
-
-    private static func retryAttemptLabel(attempt: Int, retryLimit: Int) -> String {
-        if retryLimit >= 86_400 {
-            return "\(attempt)"
-        }
-        return "\(attempt)/\(retryLimit)"
-    }
-
-    private static func retryDelayLabel(_ seconds: Double) -> String {
-        if seconds.rounded(.towardZero) == seconds {
-            return "\(Int(seconds))"
-        }
-        return String(format: "%.1f", seconds)
-    }
-
-    private static func firstHTTPURL(in text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: #"https?://[^\s)\]]+"#) else {
-            return nil
-        }
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        guard let match = regex.firstMatch(in: text, range: range),
-              let matchRange = Range(match.range, in: text) else {
-            return nil
-        }
-        return String(text[matchRange]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:"))
-    }
-
-    private static func writeStderr(_ text: String) {
-        cliWriteStderr(text)
-    }
-
-    private static func writeStderrLine(_ text: String) {
-        cliWriteStderr(text + "\n")
-    }
-
-    private final class VMPtyWebSocketBridgeDelegate: NSObject, URLSessionWebSocketDelegate {
-        private let openSemaphore = DispatchSemaphore(value: 0)
-        private let lock = NSLock()
-        private var opened = false
-        private var closed = false
-
-        func urlSession(
-            _ session: URLSession,
-            webSocketTask: URLSessionWebSocketTask,
-            didOpenWithProtocol protocol: String?
-        ) {
-            lock.lock()
-            opened = true
-            lock.unlock()
-            openSemaphore.signal()
-        }
-
-        func urlSession(
-            _ session: URLSession,
-            webSocketTask: URLSessionWebSocketTask,
-            didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
-            reason: Data?
-        ) {
-            lock.lock()
-            closed = true
-            lastCloseCode = closeCode
-            lock.unlock()
-            openSemaphore.signal()
-        }
-
-        private var lastCloseCode: URLSessionWebSocketTask.CloseCode?
-
-        /// The server's close code, when a close frame arrived. A normal closure means the
-        /// remote shell ended on purpose; anything else is a drop worth reconnecting from.
-        var closeCode: URLSessionWebSocketTask.CloseCode? {
-            lock.lock()
-            defer { lock.unlock() }
-            return lastCloseCode
-        }
-
-        func waitForOpen(timeout: TimeInterval) -> Bool {
-            if openSemaphore.wait(timeout: .now() + timeout) != .success {
-                return false
-            }
-            lock.lock()
-            defer { lock.unlock() }
-            return opened && !closed
-        }
-
-        var isClosed: Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            return closed
-        }
-    }
-
-    private final class VMPtyWebSocketBridge {
-        private static let keepaliveInterval: TimeInterval = 5.0
-        private let config: VMPtyWebSocketConfig
-        private let debugEvent: ((String) -> Void)?
-        /// Set after run() returns: true when the server sent a normal/going-away close,
-        /// i.e. the remote shell ended on purpose and reconnecting would respawn it.
-        private(set) var endedCleanly = false
-        private let sendQueue = DispatchQueue(label: "com.cmux.vm-pty.websocket.send")
-        private let stopLock = NSLock()
-        private var stopped = false
-        private var task: URLSessionWebSocketTask?
-        private var keepaliveTimer: DispatchSourceTimer?
-        private var keepaliveTimeoutWorkItem: DispatchWorkItem?
-        private var keepaliveInFlight = false
-
-        init(config: VMPtyWebSocketConfig, debugEvent: ((String) -> Void)? = nil) {
-            self.config = config
-            self.debugEvent = debugEvent
-        }
-
-        func run() throws {
-            guard let url = URL(string: config.url),
-                  url.scheme == "wss" || url.scheme == "ws" else {
-                throw CLIError(message: "vm-pty-connect: invalid websocket url")
-            }
-            var request = URLRequest(url: url)
-            for (key, value) in config.headers {
-                request.setValue(value, forHTTPHeaderField: key)
-            }
-
-            let delegate = VMPtyWebSocketBridgeDelegate()
-            let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
-            let task = session.webSocketTask(with: request)
-            self.task = task
-            defer {
-                markStopped()
-                task.cancel(with: .normalClosure, reason: nil)
-                session.invalidateAndCancel()
-            }
-            task.resume()
-            guard delegate.waitForOpen(timeout: 15) else {
-                throw CLIError(message: "vm-pty-connect: timed out opening websocket")
-            }
-            debugEvent?("websocket.open")
-
-            try sendAuthFrame()
-            debugEvent?("websocket.auth")
-            try waitForReady(delegate: delegate)
-            debugEvent?("websocket.ready")
-
-            let rawMode = TerminalRawMode()
-            defer { rawMode?.restore() }
-            let resizeSource = startResizeSource()
-            defer { resizeSource.cancel() }
-            startKeepalive()
-            defer { stopKeepalive() }
-            startInputPump()
-            try receiveOutputLoop(delegate: delegate)
-            switch delegate.closeCode {
-            case .normalClosure, .goingAway:
-                endedCleanly = true
-            default:
-                endedCleanly = false
-            }
-        }
-
-        private func sendAuthFrame() throws {
-            let size = Self.currentTerminalSize()
-            let auth: [String: Any] = [
-                "type": "auth",
-                "token": config.token,
-                "session_id": config.sessionId,
-                "attachment_id": config.attachmentId,
-                "cols": size.cols,
-                "rows": size.rows,
-            ]
-            let data = try JSONSerialization.data(withJSONObject: auth, options: [])
-            let text = String(data: data, encoding: .utf8) ?? "{}"
-            try sendSync(.string(text))
-        }
-
-        private func waitForReady(delegate: VMPtyWebSocketBridgeDelegate) throws {
-            while true {
-                guard let message = try receiveSync(delegate: delegate) else {
-                    throw CLIError(message: "vm-pty-connect: websocket closed before ready")
-                }
-                if case .string(let text) = message, text.contains("\"ready\"") {
-                    return
-                }
-            }
-        }
-
-        private func startResizeSource() -> DispatchSourceSignal {
-            signal(SIGWINCH, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(
-                signal: SIGWINCH,
-                queue: DispatchQueue(label: "com.cmux.vm-pty.resize")
-            )
-            source.setEventHandler { [weak self] in
-                guard let self else { return }
-                let size = Self.currentTerminalSize()
-                let payload: [String: Any] = ["type": "resize", "cols": size.cols, "rows": size.rows]
-                guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
-                      let text = String(data: data, encoding: .utf8) else {
-                    return
-                }
-                self.sendAsync(.string(text))
-            }
-            source.resume()
-            return source
-        }
-
-        private static func currentTerminalSize() -> TerminalSize {
-            var size = winsize()
-            if ioctl(STDIN_FILENO, TIOCGWINSZ, &size) == 0,
-               size.ws_col > 0,
-               size.ws_row > 0 {
-                return TerminalSize(cols: Int(size.ws_col), rows: Int(size.ws_row))
-            }
-            return TerminalSize(cols: 80, rows: 24)
-        }
-
-        private func startInputPump() {
-            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
-                guard let self else { return }
-                var buffer = [UInt8](repeating: 0, count: 8192)
-                while !self.isStopped {
-                    let count = Darwin.read(STDIN_FILENO, &buffer, buffer.count)
-                    if count > 0 {
-                        self.sendAsync(.data(Data(buffer.prefix(count))))
-                    } else if count == 0 {
-                        self.task?.cancel(with: .normalClosure, reason: nil)
-                        return
-                    } else if errno != EINTR {
-                        self.task?.cancel(with: .goingAway, reason: nil)
-                        return
-                    }
-                }
-            }
-        }
-
-        private func receiveOutputLoop(delegate: VMPtyWebSocketBridgeDelegate) throws {
-            while let message = try receiveSync(delegate: delegate) {
-                switch message {
-                case .data(let data):
-                    cliWriteStdout(data)
-                case .string:
-                    continue
-                @unknown default:
-                    continue
-                }
-            }
-        }
-
-        private func receiveSync(delegate: VMPtyWebSocketBridgeDelegate) throws -> URLSessionWebSocketTask.Message? {
-            guard let task else { throw CLIError(message: "vm-pty-connect: websocket task missing") }
-            let semaphore = DispatchSemaphore(value: 0)
-            var received: Result<URLSessionWebSocketTask.Message, Error>?
-            task.receive { result in
-                received = result
-                semaphore.signal()
-            }
-            semaphore.wait()
-            switch received {
-            case .success(let message):
-                return message
-            case .failure(let error):
-                if delegate.isClosed || isStopped {
-                    return nil
-                }
-                throw error
-            case nil:
-                return nil
-            }
-        }
-
-        private func startKeepalive() {
-            sendQueue.async { [weak self] in
-                guard let self else { return }
-                self.keepaliveTimer?.cancel()
-                self.keepaliveInFlight = false
-                let timer = DispatchSource.makeTimerSource(queue: self.sendQueue)
-                timer.schedule(deadline: .now() + Self.keepaliveInterval, repeating: Self.keepaliveInterval)
-                timer.setEventHandler { [weak self] in
-                    self?.sendKeepalive()
-                }
-                self.keepaliveTimer = timer
-                timer.resume()
-            }
-        }
-
-        private func stopKeepalive() {
-            sendQueue.async { [weak self] in
-                guard let self else { return }
-                self.keepaliveTimer?.cancel()
-                self.keepaliveTimer = nil
-                self.keepaliveTimeoutWorkItem?.cancel()
-                self.keepaliveTimeoutWorkItem = nil
-                self.keepaliveInFlight = false
-            }
-        }
-
-        private func sendKeepalive() {
-            guard !isStopped, let task else {
-                keepaliveTimer?.cancel()
-                keepaliveTimer = nil
-                keepaliveTimeoutWorkItem?.cancel()
-                keepaliveTimeoutWorkItem = nil
-                keepaliveInFlight = false
-                return
-            }
-
-            if keepaliveInFlight {
-                return
-            }
-            keepaliveInFlight = true
-            let timeoutWorkItem = DispatchWorkItem { [weak self] in
-                guard let self, !self.isStopped, self.keepaliveInFlight else { return }
-                self.debugEvent?("websocket.keepalive.timeout")
-                self.markStopped()
-                self.task?.cancel(with: .goingAway, reason: nil)
-            }
-            keepaliveTimeoutWorkItem?.cancel()
-            keepaliveTimeoutWorkItem = timeoutWorkItem
-            sendQueue.asyncAfter(deadline: .now() + Self.keepaliveInterval, execute: timeoutWorkItem)
-
-            task.sendPing { [weak self] error in
-                self?.sendQueue.async {
-                    guard let self, !self.isStopped else { return }
-                    self.keepaliveTimeoutWorkItem?.cancel()
-                    self.keepaliveTimeoutWorkItem = nil
-                    self.keepaliveInFlight = false
-                    if let error {
-                        self.debugEvent?("websocket.keepalive.failed")
-                        self.markStopped()
-                        self.task?.cancel(with: .goingAway, reason: Data(error.localizedDescription.utf8))
-                    }
-                }
-            }
-        }
-
-        private func sendAsync(_ message: URLSessionWebSocketTask.Message) {
-            sendQueue.async { [weak self] in
-                try? self?.sendSync(message)
-            }
-        }
-
-        private func sendSync(_ message: URLSessionWebSocketTask.Message) throws {
-            guard let task else { throw CLIError(message: "vm-pty-connect: websocket task missing") }
-            let semaphore = DispatchSemaphore(value: 0)
-            var sendError: Error?
-            task.send(message) { error in
-                sendError = error
-                semaphore.signal()
-            }
-            semaphore.wait()
-            if let sendError {
-                throw sendError
-            }
-        }
-
-        private var isStopped: Bool {
-            stopLock.lock()
-            defer { stopLock.unlock() }
-            return stopped
-        }
-
-        private func markStopped() {
-            stopLock.lock()
-            stopped = true
-            stopLock.unlock()
-        }
-    }
-
-    private func cliStrictInt(_ value: Any?) -> Int? {
-        if let int = value as? Int { return int }
-        if let number = value as? NSNumber {
-            let double = number.doubleValue
-            guard double.rounded(.towardZero) == double else { return nil }
-            return number.intValue
-        }
-        return nil
-    }
-
-    private static func writeAll(fd: Int32, data: Data) throws {
-        try data.withUnsafeBytes { rawBuffer in
-            guard let base = rawBuffer.bindMemory(to: UInt8.self).baseAddress else { return }
-            var remaining = rawBuffer.count
-            var cursor = base
-            while remaining > 0 {
-                let written = Darwin.write(fd, cursor, remaining)
-                if written > 0 {
-                    remaining -= written
-                    cursor = cursor.advanced(by: written)
-                } else if written < 0 && errno == EINTR {
-                    continue
-                } else {
-                    throw CLIError(
-                        message: "ssh-pty-attach: bridge write failed",
-                        exitCode: 75
-                    )
-                }
-            }
-        }
-    }
-
-    private func hostGoOS() -> String {
-#if os(macOS)
-        return "darwin"
-#elseif os(Linux)
-        return "linux"
-#else
-        return "unknown"
-#endif
-    }
-
-    private func hostGoArch() -> String {
-#if arch(arm64)
-        return "arm64"
-#elseif arch(x86_64)
-        return "amd64"
-#else
-        return "unknown"
-#endif
-    }
-
-    private func sha256Hex(forFile url: URL) throws -> String {
-        let data = try Data(contentsOf: url)
-        let digest = SHA256.hash(data: data)
-        return digest.map { String(format: "%02x", $0) }.joined()
-    }
 
     func shellQuote(_ value: String) -> String {
         value.posixShellWord
-    }
-
-    func execInteractiveProgram(
-        launchPath: String,
-        arguments: [String]
-    ) throws -> Never {
-        var argv = ([launchPath] + arguments).map { strdup($0) }
-        defer {
-            for item in argv {
-                free(item)
-            }
-        }
-        argv.append(nil)
-
-        let code = cliExecFailureErrno {
-            if launchPath.contains("/") {
-                execv(launchPath, &argv)
-            } else {
-                execvp(launchPath, &argv)
-            }
-        }
-        throw CLIError(message: "Failed to launch \(launchPath): \(String(cString: strerror(code)))")
     }
 
     func cliDebugLog(_ message: @autoclosure () -> String) {
@@ -12465,22 +11621,6 @@ struct CMUXCLI {
         try? handle.write(contentsOf: data)
 #endif
     }
-
-    private func runProcess(
-        executablePath: String,
-        arguments: [String],
-        stdinText: String? = nil,
-        timeout: TimeInterval? = nil
-    ) -> (status: Int32, stdout: String, stderr: String) {
-        let result = CLIProcessRunner.runProcess(
-            executablePath: executablePath,
-            arguments: arguments,
-            stdinText: stdinText,
-            timeout: timeout
-        )
-        return (result.status, result.stdout, result.stderr)
-    }
-
 
     private func parseWindows(_ response: String) -> [WindowInfo] {
         guard response != "No windows" else { return [] }
@@ -15422,10 +14562,6 @@ struct CMUXCLI {
             return arg
         }
         return nil
-    }
-
-    private func replaceToken(_ args: [String], from: String, to: String) -> [String] {
-        args.map { $0 == from ? to : $0 }
     }
 
     /// Unescape CLI escape sequences to match legacy v1 send behavior.
@@ -18933,21 +18069,6 @@ struct CMUXCLI {
             ], timeout: timeout)
         }
 
-        func respondError(
-            requestId: Any,
-            code: Int,
-            message: String,
-            timeout: TimeInterval = 10
-        ) throws {
-            try sendObject([
-                "id": requestId,
-                "error": [
-                    "code": code,
-                    "message": message
-                ]
-            ], timeout: timeout)
-        }
-
         func request(
             method: String,
             params: [String: Any]? = nil,
@@ -20140,16 +19261,6 @@ struct CMUXCLI {
             .map(String.init)
             .filter { !$0.isEmpty }
             .joined(separator: ":") ?? ""
-    }
-
-    static func codexTeamsResolvedWorkingDirectory(
-        commandArgs: [String],
-        baseDirectory: String
-    ) -> String? {
-        CodexTeamsApprovalBridge.resolvedWorkingDirectory(
-            commandArgs: commandArgs,
-            baseDirectory: baseDirectory
-        )
     }
 
     static func validateCodexTeamsWorkingDirectory(
@@ -24728,14 +23839,6 @@ struct CMUXCLI {
         let url = URL(fileURLWithPath: path)
         let name = url.lastPathComponent
         return name.isEmpty ? String(path.suffix(30)) : name
-    }
-
-    private func resolveSurfaceIdForClaudeHook(
-        _ raw: String?,
-        workspaceId: String,
-        client: SocketClient
-    ) throws -> String {
-        try resolveSurfaceIdAllowingFallback(raw, workspaceId: workspaceId, client: client)
     }
 
     private func resolveWorkspaceIdAllowingFallback(
@@ -35285,10 +34388,6 @@ export default {
         CMUXCLI.feedSourceSupportsBypassPermissions(source)
     }
 
-    static func feedSourceSupportsPersistentPermissionModes(_ source: String) -> Bool {
-        CodexTeamsApprovalBridge.feedSourceSupportsPersistentPermissionModes(source)
-    }
-
     static func feedSourceSupportsOncePermissionMode(_ source: String, toolInputJSON: String?) -> Bool {
         CodexTeamsApprovalBridge.feedSourceSupportsOncePermissionMode(source, toolInputJSON: toolInputJSON)
     }
@@ -37198,18 +36297,6 @@ export default {
 
     // MARK: Convenience wrappers
 
-    private func runCursorInstallHooks() throws { try installAgentHooks(Self.agentDef(named: "cursor")!) }
-    private func runCursorUninstallHooks() throws { try uninstallAgentHooks(Self.agentDef(named: "cursor")!) }
-    private func runCursorHook(commandArgs: [String], client: SocketClient, telemetry: CLISocketSentryTelemetry) throws {
-        try runGenericAgentHook(def: Self.agentDef(named: "cursor")!, commandArgs: commandArgs, client: client, telemetry: telemetry)
-    }
-
-    private func runGeminiInstallHooks() throws { try installAgentHooks(Self.agentDef(named: "gemini")!) }
-    private func runGeminiUninstallHooks() throws { try uninstallAgentHooks(Self.agentDef(named: "gemini")!) }
-    private func runGeminiHook(commandArgs: [String], client: SocketClient, telemetry: CLISocketSentryTelemetry) throws {
-        try runGenericAgentHook(def: Self.agentDef(named: "gemini")!, commandArgs: commandArgs, client: client, telemetry: telemetry)
-    }
-
     // MARK: - Hooks namespace
 
     private func runHooksNoSocketCommand(commandArgs: [String]) throws -> Bool {
@@ -37571,7 +36658,6 @@ export default {
             return false
         }
     }
-
 
     func versionSummary() -> String {
         let info = resolvedVersionInfo()

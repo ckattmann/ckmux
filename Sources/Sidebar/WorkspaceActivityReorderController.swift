@@ -41,11 +41,6 @@ final class WorkspaceActivityReorderController {
         self.tabManagerForWorkspace = tabManagerForWorkspace
     }
 
-    /// An admitted notification asked to reorder its workspace.
-    func notificationRequestsReorder(workspaceId: UUID) {
-        request(workspaceId: workspaceId, trigger: .notification)
-    }
-
     /// A live agent event caused a meaningful lifecycle transition on a
     /// surface in this workspace.
     func agentActivity(_ activity: AgentLifecycleActivity, workspaceId: UUID) {
@@ -68,8 +63,6 @@ final class WorkspaceActivityReorderController {
         }
         scheduleDrainIfNeeded()
     }
-
-    var pendingWorkspaceIds: Set<UUID> { gate.pendingWorkspaceIds }
 
     private func request(workspaceId: UUID, trigger: WorkspaceActivityReorderGate.Trigger) {
         let currentMode = mode()

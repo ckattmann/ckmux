@@ -20,10 +20,6 @@ final class MainWindowHitTestMutationMonitor {
         let eventType: UInt?
     }
 
-    /// One report per process across all main windows; tests inject a
-    /// reporter, which gets its own flag.
-    private static var hasReportedToSentry = false
-
     private var walkDepth = 0
     private var hasReported = false
     private let report: @MainActor (Mutation) -> Void

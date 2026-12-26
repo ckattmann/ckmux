@@ -31,30 +31,6 @@ enum FileDropDefaultBehavior: String, CaseIterable, Identifiable {
             return .preview
         }
     }
-
-    var displayName: String {
-        switch self {
-        case .text:
-            return String(localized: "settings.app.fileDrop.defaultBehavior.text", defaultValue: "Drop path text")
-        case .preview:
-            return String(localized: "settings.app.fileDrop.defaultBehavior.preview", defaultValue: "Open file preview")
-        }
-    }
-
-    var settingsSubtitle: String {
-        switch self {
-        case .text:
-            return String(
-                localized: "settings.app.fileDrop.defaultBehavior.text.subtitle",
-                defaultValue: "Over terminals and editors, dragging files inserts shell-escaped paths. Hold Shift to open a file preview or split."
-            )
-        case .preview:
-            return String(
-                localized: "settings.app.fileDrop.defaultBehavior.preview.subtitle",
-                defaultValue: "Dragging files opens previews or split panes. Hold Shift over terminals and editors to insert path text."
-            )
-        }
-    }
 }
 
 enum FileDropTextDestinationKind: Equatable {
@@ -220,11 +196,6 @@ enum DragOverlayRoutingPolicy {
     static func hasFilePreviewTransfer(_ pasteboardTypes: [NSPasteboard.PasteboardType]?) -> Bool {
         guard let pasteboardTypes else { return false }
         return pasteboardTypes.contains(filePreviewTransferType)
-    }
-
-    static func hasSurfaceResourceTransfer(_ pasteboardTypes: [NSPasteboard.PasteboardType]?) -> Bool {
-        guard let pasteboardTypes else { return false }
-        return pasteboardTypes.contains(surfaceResourceTransferType)
     }
 
     static func hasSidebarTabReorder(_ pasteboardTypes: [NSPasteboard.PasteboardType]?) -> Bool {

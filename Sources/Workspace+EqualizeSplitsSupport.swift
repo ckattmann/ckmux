@@ -25,23 +25,6 @@ extension Workspace {
         return true
     }
 
-    func applyInitialSplitDividerPosition(
-        _ position: CGFloat?,
-        sourcePaneId: PaneID,
-        newPaneId: PaneID
-    ) {
-        guard let position,
-              let splitId = splitNodeJoiningPaneIds(
-                sourcePaneId.id.uuidString,
-                newPaneId.id.uuidString,
-                in: bonsplitController.treeSnapshot()
-              ).flatMap({ UUID(uuidString: $0.id) }) else { return }
-        _ = bonsplitController.setDividerPosition(position, forSplit: splitId, fromExternal: true)
-        // The divider moved after bonsplit's didSplitPane projection; re-derive
-        // the provisional pane frames from the same pre-split base.
-        applyProvisionalSplitPaneGeometry(originalPane: sourcePaneId, newPane: newPaneId)
-    }
-
     /// Rebalances the panes of a newly created split's row or column when
     /// `app.equalizeSplitsOnCreate` is on (issue #731).
     ///

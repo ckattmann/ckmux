@@ -121,14 +121,6 @@ struct NotificationsPage: View {
         .padding(.vertical, 12)
     }
 
-    private var awayModeExplanation: String {
-        let format = String(
-            localized: "notifications.forwardToPhone.mode.subtitle",
-            defaultValue: "Away means the screen is locked or asleep, the screensaver is running, or there has been no keyboard or mouse input for %lld minutes."
-        )
-        return String(format: format, Int64(5))
-    }
-
     private var emptyState: some View {
         VStack(spacing: 8) {
             CmuxSystemSymbolImage(magnified: "bell.slash", pointSize: 32, tint: .secondary)

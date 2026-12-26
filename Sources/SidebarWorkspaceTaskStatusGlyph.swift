@@ -64,9 +64,6 @@ struct SidebarWorkspaceTaskStatusGlyphModel: Equatable {
     let colorRole: ColorRole
     let mark: Mark
 
-    /// Done renders a checkmark over the filled circle.
-    var showsCheckmark: Bool { mark == .checkmark }
-
     init(status: WorkspaceTaskStatus, differentiateWithoutColor: Bool = false) {
         switch status {
         case .todo:
@@ -343,4 +340,3 @@ extension SidebarWorkspaceTaskStatusGlyphModel.Mark {
         return path
     }
 }
-

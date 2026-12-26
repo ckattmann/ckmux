@@ -15,12 +15,6 @@ enum ProcessDefaultsDomain {
     static var name: String? {
         TestProcessDefaults.isolatedDomainName ?? Bundle.main.bundleIdentifier
     }
-
-    /// The Core Foundation application ID for the domain.
-    static var cfApplicationID: CFString {
-        TestProcessDefaults.isolatedDomainName.map { $0 as CFString }
-            ?? kCFPreferencesCurrentApplication
-    }
 }
 
 /// Gives each app-host test process its own preferences domain.

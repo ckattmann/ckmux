@@ -53,10 +53,4 @@ enum TextBoxSubmitActionImageSupport {
         }
         return NSImage(cgImage: image, size: nsIconSize)
     }
-
-    static func fixedSizeImage(_ image: NSImage) -> NSImage {
-        let copy = image.copy() as? NSImage ?? image
-        copy.size = nsIconSize
-        return copy
-    }
 }

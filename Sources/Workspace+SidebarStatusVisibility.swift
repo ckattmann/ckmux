@@ -15,18 +15,6 @@ extension Workspace {
         }
     }
 
-    /// Keys with at least one live pane waiting on the person; the row sorts
-    /// them ahead of other entries of the same priority.
-    func sidebarStatusKeysNeedingInput() -> Set<String> {
-        var keys = Set<String>()
-        for (panelId, lifecycleStates) in agentLifecycleStatesByPanelId where panels[panelId] != nil {
-            for (key, lifecycle) in lifecycleStates where lifecycle == .needsInput {
-                keys.insert(key)
-            }
-        }
-        return keys
-    }
-
     /// A pane's own last-reported entry for `key`, while the workspace still
     /// shows that key at all.
     func agentStatusEntry(key: String, panelId: UUID) -> SidebarStatusEntry? {
@@ -171,20 +159,6 @@ extension Workspace {
     /// workspaces publish their own remote status keys instead.
     var showsRelayHostAgentStatus: Bool {
         false
-    }
-
-    /// Drops relay-host agent status and lifecycle once the relay is down: no
-    /// local PID can prove the remote agent survived, and a hook that would
-    /// clear it can no longer arrive. The next relayed hook reports afresh.
-    /// Keys a local agent PID still owns are left alone.
-    func clearRelayHostAgentStatus() {
-        guard showsRelayHostAgentStatus else { return }
-        let localAgentKeys = Set(agentPIDs.keys)
-        for statusKey in AgentHibernationLifecycleStatusKeys.allowedStatusKeys
-            where !localAgentKeys.contains(statusKey) {
-            removeStatusEntry(forKey: statusKey)
-            _ = clearAgentLifecycle(key: statusKey)
-        }
     }
 
     private func isSidebarStatusEntryLessCurrent(

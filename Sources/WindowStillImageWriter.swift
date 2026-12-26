@@ -93,15 +93,6 @@ enum WindowStillImageWriter {
         }
     }
 
-    static func write(
-        _ image: CGImage,
-        to outputURL: URL,
-        format: WindowScreenshotRequest.Format,
-        quality: Double
-    ) throws -> Written {
-        try prepare(image, to: outputURL, format: format, quality: quality).commit()
-    }
-
     /// Encodes away from the requested path. Only a caller that is still
     /// waiting for this result may commit it.
     static func prepare(

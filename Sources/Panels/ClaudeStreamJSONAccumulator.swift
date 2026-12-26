@@ -9,10 +9,6 @@ struct ClaudeStreamJSONAccumulator {
     private var pendingDeltaCharacterCount = 0
     private var emittedAnyAssistantText = false
 
-    var retainedTextCharacterCountForTesting: Int {
-        0
-    }
-
     mutating func consumeLine(_ line: String) -> [String] {
         let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -154,4 +150,3 @@ struct ClaudeStreamJSONAccumulator {
         return ""
     }
 }
-

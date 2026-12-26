@@ -49,18 +49,6 @@ enum WorkspaceTerminalFontSizeChange: Equatable {
         }
     }
 
-    mutating func appendAdjustment(_ deltaRuntimePoints: Float32) {
-        guard deltaRuntimePoints.isFinite, deltaRuntimePoints != 0 else { return }
-        switch self {
-        case .relative(var transform):
-            transform.append(deltaRuntimePoints)
-            self = .relative(transform)
-        case .resetThen(var transform):
-            transform.append(deltaRuntimePoints)
-            self = .resetThen(transform)
-        }
-    }
-
     mutating func appendReset() {
         self = .resetThen([])
     }
@@ -154,112 +142,6 @@ func cmuxApplyTerminalFontSizeChange(
 }
 
 extension Workspace {
-    /// Adjusts every terminal owned by this workspace, including nested remote
-    /// tmux mirrors, its legacy per-workspace Dock, and any window-owned panels
-    /// supplied by the shortcut router.
-    ///
-    /// Each surface retains its relative size. Deferred and hibernated surfaces
-    /// receive the same point delta through their durable font-size lineage.
-    @discardableResult
-    func adjustTerminalFontSizes(
-        byRuntimePoints deltaRuntimePoints: Float32,
-        additionalTerminalPanels: [TerminalPanel] = []
-    ) -> Int {
-        adjustTerminalFontSizes(
-            byOrderedRuntimePointDeltas: [deltaRuntimePoints],
-            additionalTerminalPanels: additionalTerminalPanels
-        )
-    }
-
-    /// Applies ordered, same-direction runs to every terminal while each
-    /// surface reduces them against its own native bounds.
-    @discardableResult
-    func adjustTerminalFontSizes(
-        byOrderedRuntimePointDeltas orderedRuntimePointDeltas: [Float32],
-        additionalTerminalPanels: [TerminalPanel] = []
-    ) -> Int {
-        performTerminalFontSizeChange(
-            .relative(orderedRuntimePointDeltas),
-            additionalTerminalPanels: additionalTerminalPanels
-        )
-    }
-
-    /// Resets every terminal owned by this workspace to current Ghostty config.
-    ///
-    /// - Parameter additionalTerminalPanels: Window-owned Dock terminals that
-    ///   belong to this workspace but are not stored in its panel collections.
-    /// - Returns: Number of live or durable terminal surfaces reset.
-    @discardableResult
-    func resetTerminalFontSizes(
-        additionalTerminalPanels: [TerminalPanel] = []
-    ) -> Int {
-        performTerminalFontSizeChange(
-            .resetThen([]),
-            additionalTerminalPanels: additionalTerminalPanels
-        )
-    }
-
-    @discardableResult
-    func performTerminalFontSizeChange(
-        _ change: WorkspaceTerminalFontSizeChange,
-        additionalTerminalPanels: [TerminalPanel] = []
-    ) -> Int {
-        guard !change.isNoOp else { return 0 }
-        let terminalPanels = terminalPanelsForFontSizeChange(
-            additionalTerminalPanels: additionalTerminalPanels
-        )
-        let configuration =
-            GhosttyApp.shared.terminalFontConfigurationSnapshot()
-        let configuredRuntimePoints =
-            configuration.configuredRuntimePoints
-        var changedCount = 0
-        var participatingLineage = TerminalFontSizeLineageSelection()
-        for terminalPanel in terminalPanels {
-            if applyTerminalFontSizeChange(
-                change,
-                to: terminalPanel,
-                configuredRuntimePoints: configuredRuntimePoints,
-                magnificationPercent:
-                    configuration.magnificationPercent
-            ) {
-                changedCount += 1
-            }
-            participatingLineage.consider(
-                terminalPanel,
-                magnificationPercent:
-                    configuration.magnificationPercent
-            )
-        }
-
-        completeTerminalFontSizeChange(
-            change,
-            participatingLineage: participatingLineage.lineage,
-            configuredRuntimePoints: configuredRuntimePoints,
-            magnificationPercent:
-                configuration.magnificationPercent
-        )
-        return changedCount
-    }
-
-    func terminalPanelsForFontSizeChange(
-        additionalTerminalPanels: [TerminalPanel]
-    ) -> [TerminalPanel] {
-        var terminalPanels = panels.values.compactMap { $0 as? TerminalPanel }
-        if let dock = _dockSplit {
-            terminalPanels.append(contentsOf: dock.panels.values.compactMap { $0 as? TerminalPanel })
-        }
-        terminalPanels.append(contentsOf: additionalTerminalPanels)
-
-        var seenPanelIds: Set<UUID> = []
-        return terminalPanels
-            .filter { seenPanelIds.insert($0.id).inserted }
-    }
-
-    func configuredTerminalRuntimeFontSize() -> Float32 {
-        GhosttyApp.shared.terminalFontConfigurationSnapshot()
-            .configuredRuntimePoints
-    }
-
     func beginTerminalFontSizeChangeInheritance(
         token: UUID,
         change: WorkspaceTerminalFontSizeChange,
@@ -304,22 +186,6 @@ extension Workspace {
         }
         activeTerminalFontSizeChangeInheritanceContext = nil
         _dockSplit?.endTerminalFontSizeChangeInheritance(token: token)
-    }
-
-    @discardableResult
-    func applyTerminalFontSizeChange(
-        _ change: WorkspaceTerminalFontSizeChange,
-        to terminalPanel: TerminalPanel,
-        configuredRuntimePoints: Float32,
-        magnificationPercent: Int =
-            GlobalFontMagnification.storedPercent
-    ) -> Bool {
-        cmuxApplyTerminalFontSizeChange(
-            change,
-            to: terminalPanel,
-            configuredRuntimePoints: configuredRuntimePoints,
-            magnificationPercent: magnificationPercent
-        ).didChange
     }
 
     func completeTerminalFontSizeChange(

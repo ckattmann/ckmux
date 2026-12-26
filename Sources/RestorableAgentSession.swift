@@ -893,20 +893,6 @@ enum AgentResumeCommandBuilder {
         ) ?? []
     }
 
-    private static func resumeWithOption(
-        kind: String,
-        launchCommand: AgentLaunchCommandSnapshot?,
-        fallbackExecutable: String,
-        option: String,
-        sessionId: String
-    ) -> [String]? {
-        let original = commandParts(launchCommand: launchCommand, fallbackExecutable: fallbackExecutable)
-        guard let preserved = AgentLaunchSanitizer.preservedArguments(kind: kind, args: original.tail) else {
-            return nil
-        }
-        return [original.executable, option, sessionId] + preserved
-    }
-
     private static func commandParts(
         launchCommand: AgentLaunchCommandSnapshot?,
         fallbackExecutable: String
@@ -1519,36 +1505,6 @@ struct RestorableAgentSessionIndex: Sendable {
         return true
     }
 
-    /// Returns whether the exact owner record still has a current process.
-    ///
-    /// An exact owner is allowed to bypass panel-only ambiguity only when its
-    /// recorded process generation is still present. Cached PID sets alone are
-    /// not sufficient because a PID may have exited or been reused.
-    func hasCurrentLiveProcessForOwner(
-        workspaceId: UUID,
-        panelId: UUID,
-        processIdentityProvider: (Int) -> AgentPIDProcessIdentity? = {
-            guard $0 > 0, $0 <= Int(Int32.max) else { return nil }
-            return AgentPIDProcessIdentity(pid: pid_t($0))
-        },
-        processPresenceProvider: (Int) -> PIDPresence = {
-            guard $0 > 0, $0 <= Int(Int32.max) else { return .absent }
-            return PIDPresence.current(pid: pid_t($0))
-        },
-        revalidateProcessEvidence: Bool = true
-    ) -> Bool {
-        guard let entry = entriesByPanel[PanelKey(workspaceId: workspaceId, panelId: panelId)] else {
-            return false
-        }
-        return revalidateProcessEvidence
-            ? Self.entryHasCurrentLiveProcess(
-                entry,
-                processIdentityProvider: processIdentityProvider,
-                processPresenceProvider: processPresenceProvider
-            )
-            : Self.entryHasLiveProcess(entry)
-    }
-
     /// Resolves a restart-stable panel while preserving a live entry for its current owner.
     ///
     /// Dock owners can rotate independently of the panel UUID. An exact owner entry is
@@ -1658,27 +1614,7 @@ struct RestorableAgentSessionIndex: Sendable {
         entry(workspaceId: workspaceId, panelId: panelId)?.updatedAt
     }
 
-    func processIDs(workspaceId: UUID, panelId: UUID) -> Set<Int> {
-        entry(workspaceId: workspaceId, panelId: panelId)?.processIDs ?? []
-    }
-
-    func processIdentities(workspaceId: UUID, panelId: UUID) -> [Int: AgentPIDProcessIdentity] {
-        entry(workspaceId: workspaceId, panelId: panelId)?.processIdentities ?? [:]
-    }
-
-    func agentProcessIDs(workspaceId: UUID, panelId: UUID) -> Set<Int> {
-        entry(workspaceId: workspaceId, panelId: panelId)?.agentProcessIDs ?? []
-    }
-
-    func agentProcessIdentities(workspaceId: UUID, panelId: UUID) -> [Int: AgentPIDProcessIdentity] {
-        entry(workspaceId: workspaceId, panelId: panelId)?.agentProcessIdentities ?? [:]
-    }
-
     func forkValidationEntries() -> [(PanelKey, Entry)] { Array(entriesByPanel) }
-
-    func hasLiveProcess(workspaceId: UUID, panelId: UUID) -> Bool {
-        !processIDs(workspaceId: workspaceId, panelId: panelId).isEmpty
-    }
 
     /// Fingerprints cache-visible agent identity and liveness, including entries without a live PID.
     func liveAgentProcessFingerprint() -> Set<String> {
@@ -4091,14 +4027,4 @@ struct DeferredAgentResumeRestore: Sendable {
         self.resumeWorkingDirectory = resumeWorkingDirectory
     }
 
-}
-
-private extension CmuxTopProcessArguments {
-    func environmentUUID(forKey key: String) -> UUID? {
-        guard let rawValue = environment[key]?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawValue.isEmpty else {
-            return nil
-        }
-        return UUID(uuidString: rawValue)
-    }
 }

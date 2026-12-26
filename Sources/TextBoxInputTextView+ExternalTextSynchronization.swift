@@ -27,35 +27,4 @@ extension TextBoxInputTextView {
         }
         return (projectedText, projectedAttachments)
     }
-
-    /// Synchronizes an authoritative plain-text binding without exposing or
-    /// destroying private pending-paste markers.
-    @MainActor
-    @discardableResult
-    func synchronizeExternalTextIfNeeded(_ externalText: String) -> Bool {
-        let projectedContent = bindingContentForPreservation()
-        guard Self.shouldSynchronizeExternalTextToTextBox(
-            inlineAttachmentCount: projectedContent.attachments.count,
-            plainText: projectedContent.text,
-            externalText: externalText,
-            hasMarkedText: hasMarkedText()
-        ) else {
-            return false
-        }
-
-        invalidatePendingAttachmentUploads()
-        string = externalText
-        return true
-    }
-
-    private static func shouldSynchronizeExternalTextToTextBox(
-        inlineAttachmentCount: Int,
-        plainText: String,
-        externalText: String,
-        hasMarkedText: Bool
-    ) -> Bool {
-        inlineAttachmentCount == 0
-            && !hasMarkedText
-            && plainText != externalText
-    }
 }

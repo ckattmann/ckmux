@@ -66,32 +66,6 @@ extension View {
         }
     }
 
-    func sidebarAgentRuntimeObservation(
-        id: UUID,
-        model: WorkspaceSidebarAgentRuntimeObservationModel,
-        onChange: @MainActor @escaping () -> Void
-    ) -> some View {
-        task(id: id) { @MainActor in
-            for await _ in model.changes() {
-                if Task.isCancelled { break }
-                onChange()
-            }
-        }
-    }
-
-    func sidebarProcessTitleObservation(
-        id: UUID,
-        model: WorkspaceSidebarProcessTitleObservationModel,
-        onChange: @MainActor @escaping () -> Void
-    ) -> some View {
-        task(id: id) { @MainActor in
-            for await _ in model.changes() {
-                if Task.isCancelled { break }
-                onChange()
-            }
-        }
-    }
-
     func sidebarProcessTitleObservations(
         ids: [UUID],
         models: [WorkspaceSidebarProcessTitleObservationModel],

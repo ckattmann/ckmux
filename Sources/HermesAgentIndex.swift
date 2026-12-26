@@ -45,26 +45,6 @@ extension SessionIndexStore {
         return stateDBURL.deletingLastPathComponent().path
     }
 
-    #if DEBUG
-    nonisolated static func loadHermesAgentEntriesForTesting(
-        stateDBPath: String,
-        needle: String = "",
-        cwdFilter: String? = nil,
-        offset: Int = 0,
-        limit: Int = 100
-    ) -> SearchOutcome {
-        let bag = ErrorBag()
-        let entries = loadHermesAgentEntries(
-            needle: needle,
-            cwdFilter: cwdFilter,
-            offset: offset,
-            limit: limit,
-            errorBag: bag,
-            stateDBPath: stateDBPath
-        )
-        return SearchOutcome(entries: entries, errors: bag.snapshot())
-    }
-    #endif
 }
 
 extension SessionEntry {

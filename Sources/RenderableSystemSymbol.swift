@@ -82,12 +82,6 @@ enum RenderableSystemSymbol {
             }
         }
 
-        mutating func reset() {
-            values.removeAll()
-            timestamps.removeAll()
-            insertionOrder.removeAll()
-        }
-
         private mutating func cachedRenderability(_ symbol: String) -> Bool? {
             if let cached = values[symbol] {
                 if cached || !shouldRetryNegativeRenderability(symbol) {
@@ -157,11 +151,6 @@ enum RenderableSystemSymbol {
 
         mutating func recordSuccess(for key: AppKitImageCacheKey) {
             removeFailure(for: key)
-        }
-
-        mutating func reset() {
-            failures.removeAll()
-            insertionOrder.removeAll()
         }
 
         private mutating func removeFailure(for key: AppKitImageCacheKey) {
@@ -401,15 +390,6 @@ enum RenderableSystemSymbol {
         return .regular
     }
 
-    #if DEBUG
-    @MainActor
-    static func resetRenderabilityCacheForTesting() {
-        renderabilityCache.reset()
-        appKitImageCache.removeAll()
-        appKitImageCacheInsertionOrder.removeAll()
-        appKitImageRetryCache.reset()
-    }
-    #endif
 }
 
 /// SF Symbol drawn by the AppKit-hosted icon renderer with an explicit tint.

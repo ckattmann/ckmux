@@ -100,10 +100,6 @@ extension WindowTerminalPortal {
         return true
     }
 
-    func provisionalPaneGeometry(forHostedId hostedId: ObjectIdentifier) -> ProvisionalPaneGeometry? {
-        entriesByHostedId[hostedId]?.provisionalGeometry
-    }
-
     /// The frame the hosted view had before the current transaction's first
     /// projection, in window points.
     func provisionalBaseFrameInWindow(forHostedId hostedId: ObjectIdentifier) -> NSRect? {
@@ -216,13 +212,6 @@ extension TerminalWindowPortalRegistry {
             forHostedId: hosted.hostedId,
             transactionID: transactionID
         )
-    }
-
-    static func provisionalPaneGeometry(
-        for hostedView: GhosttySurfaceScrollView
-    ) -> WindowTerminalPortal.ProvisionalPaneGeometry? {
-        guard let hosted = hostedPortal(for: hostedView) else { return nil }
-        return hosted.portal.provisionalPaneGeometry(forHostedId: hosted.hostedId)
     }
 
     static func provisionalBaseFrameInWindow(for hostedView: GhosttySurfaceScrollView) -> NSRect? {

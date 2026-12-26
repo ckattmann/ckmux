@@ -112,20 +112,6 @@ final class GhosttyMouseSessionLedger {
         return true
     }
 
-    /// Finishes a button session by its generation token.
-    @discardableResult
-    func finish(
-        _ button: Button,
-        generation: UInt64
-    ) -> Bool {
-        guard let session = sessions[button],
-              session.generation == generation else {
-            return false
-        }
-        sessions.removeValue(forKey: button)
-        return true
-    }
-
     /// Returns sessions that should receive a synthesized release.
     ///
     /// `physicalButtons` is a reconciliation signal, not ownership state. It

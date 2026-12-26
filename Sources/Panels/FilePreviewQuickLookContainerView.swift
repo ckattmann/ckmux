@@ -45,11 +45,6 @@ final class FilePreviewQuickLookContainerView: NSView {
         return previewView
     }
 
-    /// Clears the active item while preserving a reusable live preview.
-    func clearPreviewItem() {
-        previewView?.previewItem = nil
-    }
-
     /// Permanently tears down this representable's Quick Look ownership.
     func dismantle() {
         guard !isDismantled else { return }

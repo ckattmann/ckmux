@@ -26,18 +26,6 @@ import Network
 import CoreText
 import CmuxTextActions
 
-private func externalBrowserFallbackURL(
-    url: URL?,
-    initialRequest: URLRequest?
-) -> URL? {
-    if let url { return url }
-    guard let initialRequest,
-          (initialRequest.httpMethod ?? "GET").uppercased() == "GET" else {
-        return nil
-    }
-    return initialRequest.url
-}
-
 #if DEBUG
 func debugWorkspaceDescriptionPreview(_ text: String?, limit: Int = 120) -> String {
     guard let text else { return "nil" }
@@ -372,7 +360,6 @@ extension Workspace {
             : snapshot.gitBranch.map { SidebarGitBranchState(branch: $0.branch, isDirty: $0.isDirty) }
 
         recomputeListeningPorts()
-
 
         if let focusedOldPanelId = snapshot.focusedPanelId,
            let focusedNewPanelId = oldToNewPanelIds[focusedOldPanelId],
@@ -988,69 +975,6 @@ extension Workspace {
         guard let projection else { return }
         SurfaceCatalog.shared.restore([SurfaceProjectionRecord(panelID: panelId, resource: projection.resource, remoteWorkspaceID: projection.remoteWorkspaceID, remoteTabID: projection.remoteTabID)], workspaceID: id)
     }
-    nonisolated static func resolvedSnapshotTerminalScrollback(
-        capturedScrollback: String?,
-        fallbackScrollback: String?,
-        allowFallbackScrollback: Bool = true
-    ) -> String? {
-        makeSessionRestorePolicyService().resolvedSnapshotTerminalScrollback(
-            capturedScrollback: capturedScrollback,
-            fallbackScrollback: fallbackScrollback,
-            allowFallbackScrollback: allowFallbackScrollback
-        )
-    }
-    nonisolated static func shouldReplaySessionScrollback(
-        restorableAgent: SessionRestorableAgentSnapshot?,
-        tmuxStartCommand: String? = nil,
-        hasResumeStartupWork: Bool = false
-    ) -> Bool {
-        makeSessionRestorePolicyService().shouldReplaySessionScrollback(
-            hasRestorableAgent: restorableAgent != nil,
-            tmuxStartCommand: tmuxStartCommand,
-            hasResumeStartupWork: hasResumeStartupWork
-        )
-    }
-    nonisolated static func shouldAutoConnectRestoredRemote(
-        foregroundAuthToken: String?,
-        snapshot: SessionWorkspaceSnapshot,
-        isRunningUnderAutomatedTests: Bool = SessionRestorePolicy.isRunningUnderAutomatedTests()
-    ) -> Bool {
-        makeSessionRestorePolicyService().shouldAutoConnectRestoredRemote(
-            foregroundAuthToken: foregroundAuthToken,
-            snapshot: snapshot,
-            isRunningUnderAutomatedTests: isRunningUnderAutomatedTests
-        )
-    }
-    nonisolated static func surfaceResumeStartupInput(
-        _ resumeBinding: SurfaceResumeBindingSnapshot?,
-        autoResumeAgentSessions: Bool,
-        promptForApproval: Bool = true,
-        approvalStoreURL: URL = SurfaceResumeApprovalStore.defaultURL(),
-        approvalSigningSecret: Data? = nil
-    ) -> String? {
-        makeSessionRestorePolicyService().surfaceResumeStartupInput(
-            resumeBinding,
-            autoResumeAgentSessions: autoResumeAgentSessions,
-            promptForApproval: promptForApproval,
-            approvalStoreURL: approvalStoreURL,
-            approvalSigningSecret: approvalSigningSecret
-        )
-    }
-    nonisolated static func surfaceResumeStartupLaunch(
-        _ resumeBinding: SurfaceResumeBindingSnapshot?,
-        autoResumeAgentSessions: Bool,
-        promptForApproval: Bool = true,
-        approvalStoreURL: URL = SurfaceResumeApprovalStore.defaultURL(),
-        approvalSigningSecret: Data? = nil
-    ) -> SurfaceResumeStartupLaunch? {
-        makeSessionRestorePolicyService().surfaceResumeStartupLaunch(
-            resumeBinding,
-            autoResumeAgentSessions: autoResumeAgentSessions,
-            promptForApproval: promptForApproval,
-            approvalStoreURL: approvalStoreURL,
-            approvalSigningSecret: approvalSigningSecret
-        )
-    }
     nonisolated static func resumeBindingForSessionRestore(
         _ binding: SurfaceResumeBindingSnapshot?,
         restorableAgent: SessionRestorableAgentSnapshot?
@@ -1163,20 +1087,6 @@ extension Workspace {
             return nil
         }
         return trimmed
-    }
-    nonisolated static func restorableTmuxStartCommand(_ rawCommand: String?) -> String? {
-        makeSessionRestorePolicyService().restorableTmuxStartCommand(rawCommand)
-    }
-    nonisolated static func shouldPersistSessionScrollback(
-        shellActivityState: PanelShellActivityState?,
-        fallbackNeedsConfirmClose: Bool
-    ) -> Bool {
-        makeSessionRestorePolicyService().shouldPersistSessionScrollback(
-            closeConfirmationRequired: resolveCloseConfirmation(
-                shellActivityState: shellActivityState,
-                fallbackNeedsConfirmClose: fallbackNeedsConfirmClose
-            )
-        )
     }
     private func terminalSnapshotScrollback(
         panelId: UUID,
@@ -2633,18 +2543,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         /// is a creation request, not the return of a pane the user already
         /// had, so it honors the browser-disabled gate.
         case layoutApplication
-
-        /// Whether this creation path may build a browser panel while the
-        /// user-level gate says the browser is disabled. Session restore may
-        /// (it re-materializes pre-existing panes); an MDM-managed disable is
-        /// checked separately and refuses every path.
-        var permitsCreationWhenBrowserDisabled: Bool {
-            self == .restoration
-        }
-
-        var preloadsInitialNavigationInBackground: Bool {
-            self == .automationPreload
-        }
     }
 
     static let terminalScrollBarHiddenDidChangeNotification = Notification.Name(
@@ -2671,11 +2569,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         forkAgentConversationInFlightPanelIds.remove(panelId)
     }
 
-    /// When this workspace instance came into existence in this app session
-    /// (creation, or restore at launch). The mobile list's last-activity
-    /// fallback: a workspace that never fired a notification still carries a
-    /// real timestamp instead of nothing.
-    let createdAt = Date()
     private var automaticTitleMutationDepth = 0
     private let sidebarTitleDidChangeSubject = CurrentValueSubject<UInt64, Never>(0)
     @Published var title: String {
@@ -2748,7 +2641,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     @Published var workspaceEnvironment: [String: String] = [:]
     // Legacy in-memory state for old helpers/tests. Product UI, rendering, and
     // session persistence no longer honor per-workspace scrollbar overrides.
-    @Published private(set) var terminalScrollBarHidden: Bool = false
     @Published var currentDirectory: String {
         didSet {
             let oldDirectory = oldValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2770,7 +2662,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     @Published private(set) var extensionSidebarProjectRootPath: String?
     private var extensionSidebarProjectRootRefreshID: UInt64 = 0
     @Published private(set) var surfaceTabBarDirectory: String?
-    private(set) var preferredBrowserProfileID: UUID?
     let closeTabWarningDefaults, agentSessionAutoResumeDefaults: UserDefaults
     let agentChatResumeIntentRecorder: any AgentChatResumeIntentRecording
     /// Supplies one authoritative agent index for a restore pass. Production
@@ -2924,7 +2815,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// workspace lazily establish its own terminal on the next command.
     private var agentSessionPairedTerminalPanelIds: [UUID: UUID] = [:]
 
-
     /// When true, suppresses auto-creation in didSplitPane (programmatic splits handle their own panels);
     /// stored in the split-layout sub-model.
     var isProgrammaticSplit: Bool {
@@ -2936,7 +2826,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     var splitSpaceAdmissionBypassDepth = 0
 #if DEBUG
     var debugTerminalSplitPanelConstructionProbe: ((String?, String?) -> Void)?
-    var debugBrowserSplitPanelConstructionProbe: ((URL?) -> Void)?
 #endif
     private var debugStressPreloadSelectionDepth = 0
 
@@ -3167,28 +3056,14 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     @Published var remoteConnectionDetail: String?
     // Unsuppressed controller truth retained while live terminal liveness
     // temporarily owns the published presentation above.
-    var remoteControllerConnectionState: WorkspaceRemoteConnectionState = .disconnected
-    var remoteControllerConnectionDetail: String?
     @Published var remoteDaemonStatus: WorkspaceRemoteDaemonStatus = WorkspaceRemoteDaemonStatus()
     @Published var remoteDetectedPorts: [Int] = []
     @Published var remoteForwardedPorts: [Int] = []
-    @Published var remotePortConflicts: [Int] = []
-    @Published var remoteProxyEndpoint: BrowserProxyEndpoint?
-    @Published var remoteHeartbeatCount: Int = 0
-    @Published var remoteLastHeartbeatAt: Date?
     @Published var listeningPorts: [Int] = []
     @Published private(set) var activeRemoteTerminalSessionCount: Int = 0
-    var sshTuiConnectionAttemptID: UUID?
     var remoteSessionTransitionTask: Task<Void, Never>?
-    var remoteSessionTransitionID: UUID?
-    enum RemoteForegroundAuthenticationPhase: Equatable {
-        case authenticating(token: String)
-    }
-    var remoteForegroundAuthenticationPhase: RemoteForegroundAuthenticationPhase?
     var activeRemoteSessionControllerID: UUID?
     private var remoteLastErrorFingerprint: String?
-    private var remoteLastDaemonErrorFingerprint: String?
-    private var remoteLastPortConflictFingerprint: String?
     private var remoteDetectedSurfaceIds: Set<UUID> = []
     var activeRemoteTerminalSurfaceIds: Set<UUID> = [] {
         didSet {
@@ -3200,7 +3075,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
     }
     var remoteTerminalAttemptIDsBySurfaceId: [UUID: UUID] = [:]
-    var endedRemoteTerminalLifecycleIDsBySurfaceId: [UUID: UUID] = [:]
     private(set) var remoteDirectoryTrustRequiredPanelIds: Set<UUID> = []
     private(set) var remoteDirectoryReportPanelIds: Set<UUID> = []
     var endedPersistentRemotePTYAttachSurfaceIds: Set<UUID> = []
@@ -3214,17 +3088,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// has since been reconfigured onto a different host can neither close
     /// nor discard another host's session.
     var pendingRemotePTYSessionCleanups: [String: WorkspaceRemoteConfiguration] = [:]
-    /// In-flight daemon-side close operations from
-    /// ``drainPendingRemotePTYSessionCleanups()``, owned by the workspace so
-    /// deferred cleanup is observable rather than fire-and-forget. Entries
-    /// double as a per-session reentrancy guard; each task removes itself on
-    /// completion.
-    var remotePTYSessionCleanupTasksBySessionID: [String: Task<Void, Never>] = [:]
-    #if DEBUG
-    /// Test seam for ``drainPendingRemotePTYSessionCleanups()``: intercepts
-    /// the daemon-side close so tests can observe exactly-once semantics.
-    var remotePTYSessionCloseForTesting: ((String) throws -> Void)?
-    #endif
     private var remoteRelayWorkspaceIDAliases: [UUID: UUID] = [:]
     private var remoteRelaySurfaceIDAliases: [UUID: UUID] = [:]
     private var suppressRemoteTerminalStartupForSessionRestoreScaffold = false
@@ -3256,15 +3119,12 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     var pendingCloudBrowserPanelIDs: Set<UUID> = []
 
     private static let remoteErrorStatusKey = "remote.error"
-    private static let remotePortConflictStatusKey = "remote.port_conflicts"
     private static let remoteNotificationCooldown: TimeInterval = 5 * 60
     private static let remoteHeartbeatDateFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
     }()
-#if DEBUG
-#endif
     /// The shell-activity classification per panel id; stored in the
     /// surface-registry sub-model.
     var panelShellActivityStates: [UUID: PanelShellActivityState] {
@@ -3406,73 +3266,11 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         entry.source == "remote-proxy" || isProxyOnlyRemoteError(entry.message)
     }
 
-    private var hasRemoteTerminalStartupCommand: Bool {
-        remoteConfiguration?.terminalStartupCommand?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-    }
-
-    private var preservesProxyFailureForSSHRemoteWorkspace: Bool {
-        remoteConfiguration?.transport == .ssh && hasRemoteTerminalStartupCommand
-    }
-
-    private var suppressesProxyOnlySidebarErrorWhileSSHTerminalIsAlive: Bool {
-        isDefaultFreestyleSSHDRemoteWorkspace
-    }
-
-    private var suppressesProxyOnlySidebarErrorForDefaultCloud: Bool {
-        isDefaultFreestyleSSHDRemoteWorkspace
-    }
-
-    private var hasProxyOnlyRemoteSidebarError: Bool {
-        guard let entry = statusEntries[Self.remoteErrorStatusKey]?.value else { return false }
-        return entry.lowercased().contains("remote proxy unavailable")
-    }
-
     func clearProxyOnlyRemoteSidebarArtifacts() {
         statusEntries.removeValue(forKey: Self.remoteErrorStatusKey)
         logEntries.removeAll(where: Self.isProxyOnlyRemoteLogEntry)
         remoteLastErrorFingerprint = nil
         if let key = remoteProxyNotificationCooldownKey(target: remoteDisplayTarget ?? "") {
-            AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: id, correlationKey: key)
-        }
-    }
-
-    /// Retracts daemon/bootstrap failures after the daemon has become healthy.
-    ///
-    /// Bootstrap failures are published through both the daemon-status and
-    /// connection-state seams.  A persistent PTY can reattach as soon as the
-    /// daemon is ready, before the proxy publishes `.connected`, so leaving
-    /// either seam's old entry in place makes the sidebar report a failure
-    /// after recovery.  Keep an active `.error`/`.suspended` connection state
-    /// visible until the proxy confirms that the transport is healthy.
-    func clearRecoveredRemoteDaemonSidebarArtifacts() {
-        guard remoteConnectionState != .error,
-              remoteConnectionState != .suspended else {
-            return
-        }
-        logEntries.removeAll { $0.source == "remote-daemon" }
-        statusEntries.removeValue(forKey: Self.remoteErrorStatusKey)
-        remoteLastErrorFingerprint = nil
-        remoteLastDaemonErrorFingerprint = nil
-        if let key = remoteNotificationCooldownKey(target: remoteDisplayTarget ?? "") {
-            AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: id, correlationKey: key)
-        }
-    }
-
-    /// Retracts connection-state failures after the transport has published
-    /// an authoritative `.connected`.
-    ///
-    /// The sidebar row renders the latest log entry, so a recovered
-    /// `SSH error (target): …` or `SSH reconnect paused …` line (both
-    /// appended with source "remote") would otherwise keep a Connected
-    /// workspace flagged red forever. Proxy-only and daemon entries have
-    /// their own retraction paths; this covers the non-proxy connection seam
-    /// those paths deliberately leave alone.
-    /// https://github.com/manaflow-ai/cmux/issues/10640
-    func clearRecoveredRemoteConnectionSidebarArtifacts() {
-        logEntries.removeAll { $0.source == "remote" }
-        statusEntries.removeValue(forKey: Self.remoteErrorStatusKey)
-        remoteLastErrorFingerprint = nil
-        if let key = remoteNotificationCooldownKey(target: remoteDisplayTarget ?? "") {
             AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: id, correlationKey: key)
         }
     }
@@ -3496,10 +3294,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     }
 
     var focusedSurfaceId: UUID? { focusedPanelId }
-    var surfaceDirectories: [UUID: String] {
-        get { panelDirectories }
-        set { panelDirectories = newValue }
-    }
 
     var processTitle: String
 
@@ -3637,11 +3431,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             splitRight: KeyboardShortcutSettings.Action.splitRight.tooltip("Split Right"),
             splitDown: KeyboardShortcutSettings.Action.splitDown.tooltip("Split Down")
         )
-    }
-
-    nonisolated static func usesSharedSurfaceBackdrop(defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: SidebarMatchTerminalBackgroundSettings.userDefaultsKey) as? Bool
-            ?? SidebarAppearanceCatalogSection().matchTerminalBackground.defaultValue
     }
 
     nonisolated static func usesWindowRootTerminalBackdrop() -> Bool {
@@ -3821,55 +3610,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         )
     }
 
-    nonisolated static func resolvedChromeColors(
-        from backgroundColor: NSColor,
-        sharesWindowBackdrop: Bool = false,
-        renderingMode: GhosttyTerminalBackdropRenderingMode = .windowHostBackdrop,
-        paneBorderColorHex: String? = nil,
-        splitDividerColor: NSColor? = nil
-    ) -> BonsplitConfiguration.Appearance.ChromeColors {
-        // Keep this signature aligned with bonsplitChromeHex for settings tests
-        // and future background-image handling.
-        let backgroundHex = backgroundColor.hexString()
-        let defaultBorderHex = WindowChromeColorResolver()
-            .separatorColor(forChromeBackground: backgroundColor)
-            .hexString(includeAlpha: true)
-        let borderHex = PaneChromeSettings.resolvedPaneBorderHex(
-            configuredHex: paneBorderColorHex,
-            fallback: defaultBorderHex
-        )
-        let dividerHex = resolvedSplitDividerHex(
-            configuredHex: paneBorderColorHex,
-            splitDividerColor: splitDividerColor
-        )
-
-        if sharesWindowBackdrop {
-            return .init(
-                backgroundHex: backgroundHex,
-                tabBarBackgroundHex: "#00000000",
-                splitButtonBackdropHex: "#00000000",
-                paneBackgroundHex: "#00000000",
-                borderHex: borderHex,
-                dividerHex: dividerHex
-            )
-        }
-
-        let paneBackgroundHex = usesBonsplitPaneTerminalBackdrop(
-            renderingMode: renderingMode,
-            sharesWindowBackdrop: sharesWindowBackdrop
-        )
-            ? backgroundHex
-            : "#00000000"
-        return .init(
-            backgroundHex: backgroundHex,
-            tabBarBackgroundHex: backgroundHex,
-            splitButtonBackdropHex: backgroundHex,
-            paneBackgroundHex: paneBackgroundHex,
-            borderHex: borderHex,
-            dividerHex: dividerHex
-        )
-    }
-
     private static func bonsplitChromeColorsEqual(
         _ lhs: BonsplitConfiguration.Appearance.ChromeColors,
         _ rhs: BonsplitConfiguration.Appearance.ChromeColors
@@ -3991,59 +3731,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
                 "resulting=[\(Self.bonsplitChromeColorsLogDescription(bonsplitController.configuration.appearance.chromeColors))] " +
                 "resultingUsesSharedBackdrop=\(bonsplitController.configuration.appearance.usesSharedBackdrop ? 1 : 0) " +
                 "resultingTabFont=\(String(format: "%.3f", bonsplitController.configuration.appearance.tabTitleFontSize))"
-            )
-        }
-    }
-
-    func applyGhosttyChrome(backgroundColor: NSColor, backgroundOpacity: Double, reason: String = "unspecified") {
-        let sharesWindowBackdrop = Self.usesWindowRootTerminalBackdrop()
-        let renderingMode = WindowAppearanceSnapshot.terminalRenderingMode(
-            usesHostLayerBackground: GhosttyApp.shared.usesHostLayerBackground
-        )
-        let nextChromeColors = Self.bonsplitChromeColors(
-            backgroundColor: backgroundColor,
-            backgroundOpacity: backgroundOpacity,
-            sharesWindowBackdrop: sharesWindowBackdrop,
-            renderingMode: renderingMode,
-            paneBorderColorHex: PaneChromeSettings.paneBorderColorHex(),
-            chromeBackgroundColor: Self.resolvedTerminalChromeBackgroundColor(
-                backgroundColor: backgroundColor,
-                backgroundOpacity: backgroundOpacity
-            ),
-            increaseContrast: DisplayAccessibilityOptions.current.increaseContrast
-        )
-        let currentChromeColors = bonsplitController.configuration.appearance.chromeColors
-        let currentUsesSharedBackdrop = bonsplitController.configuration.appearance.usesSharedBackdrop
-        let colorsChanged = !Self.bonsplitChromeColorsEqual(currentChromeColors, nextChromeColors)
-        let sharedBackdropChanged = currentUsesSharedBackdrop != sharesWindowBackdrop
-        let isNoOp = !colorsChanged && !sharedBackdropChanged
-
-        if GhosttyApp.shared.backgroundLogEnabled {
-            GhosttyApp.shared.logBackground(
-                "theme apply workspace=\(id.uuidString) reason=\(reason) " +
-                "current=[\(Self.bonsplitChromeColorsLogDescription(currentChromeColors))] " +
-                "next=[\(Self.bonsplitChromeColorsLogDescription(nextChromeColors))] " +
-                "sharesWindowBackdrop=\(sharesWindowBackdrop ? 1 : 0) " +
-                "currentUsesSharedBackdrop=\(currentUsesSharedBackdrop ? 1 : 0) " +
-                "paneBackdrop=\(Self.usesBonsplitPaneTerminalBackdrop(renderingMode: renderingMode, sharesWindowBackdrop: sharesWindowBackdrop) ? 1 : 0) " +
-                "noop=\(isNoOp)"
-            )
-        }
-
-        if isNoOp {
-            return
-        }
-        if colorsChanged {
-            bonsplitController.configuration.appearance.chromeColors = nextChromeColors
-        }
-        if sharedBackdropChanged {
-            bonsplitController.configuration.appearance.usesSharedBackdrop = sharesWindowBackdrop
-        }
-        if GhosttyApp.shared.backgroundLogEnabled {
-            GhosttyApp.shared.logBackground(
-                "theme applied workspace=\(id.uuidString) reason=\(reason) " +
-                "resulting=[\(Self.bonsplitChromeColorsLogDescription(bonsplitController.configuration.appearance.chromeColors))] " +
-                "resultingUsesSharedBackdrop=\(bonsplitController.configuration.appearance.usesSharedBackdrop ? 1 : 0)"
             )
         }
     }
@@ -4595,10 +4282,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// Prevents repeated close gestures (e.g., middle-click spam) from stacking dialogs.
     private var pendingCloseConfirmTabIds: Set<TabID> = []
 
-    /// tmux pane ids (multi-pane mirror ✕) with a close-time activity query or
-    /// confirmation in flight, so click spam can't double-kill or stack dialogs.
-    private var pendingRemoteTmuxPaneCloseIds: Set<Int> = []
-
     /// User-initiated close attempts, distinct from internal close/move flows.
     private var explicitUserCloseTabIds: Set<TabID> = []
     private var closeHistoryEligibleTabIds: Set<TabID> = []
@@ -4694,7 +4377,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     private var isDetachingCloseTransaction: Bool { splitLayout.isDetachingCloseTransaction }
     private var pendingRemoteSurfaceTTYName: String?
     private var pendingRemoteSurfaceTTYSurfaceId: UUID?
-    private var pendingRemoteSurfacePortKickSurfaceId: UUID?
     private var pendingRemoteSurfacePWD: String?
     private var pendingRemoteSurfacePWDSurfaceId: UUID?
     // When the last live remote terminal is detached out, the source workspace may be
@@ -4752,70 +4434,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // prompt are applied consistently.
         tabStripCloseButtonByTabId[surfaceId] = true
     }
-    @discardableResult
-    func markRemoteTmuxWorkspaceCloseAfterWindowCloseIfNeeded(surfaceId: TabID, tabStripClose: Bool, tabCloseButton: Bool, explicitUserClose: Bool = false) -> Bool {
-        let shouldClose = (explicitUserClose || tabStripClose) && shouldCloseWorkspaceOnLastSurface(for: surfaceId, tabStripClose: tabStripClose)
-        let shouldKeepOpen = shouldKeepWorkspaceOpenOnLastSurface(for: surfaceId, explicitUserClose: explicitUserClose, tabStripClose: tabStripClose)
-        remoteTmuxWorkspaceCloseButtonByTabId[surfaceId] = shouldClose ? Optional(tabCloseButton) : nil
-        if shouldClose {
-            remoteTmuxKeepWorkspaceOpenAfterSessionEnd = false
-            remoteTmuxKeepWorkspaceOpenTabIds.remove(surfaceId); clearCloseHistoryEligibility(tabId: surfaceId)
-        } else if shouldKeepOpen {
-            remoteTmuxKeepWorkspaceOpenAfterSessionEnd = true; remoteTmuxKeepWorkspaceOpenTabIds.insert(surfaceId)
-        }
-        return shouldClose
-    }
 
-    func handleRemoteTmuxSessionEndedKeepingWorkspaceOpenIfNeeded() -> Bool {
-        guard remoteTmuxKeepWorkspaceOpenAfterSessionEnd else { return false }
-        let panelIds = remoteTmuxKeepWorkspaceOpenTabIds.compactMap { panelIdFromSurfaceId($0) }
-        for panelId in panelIds { _ = closePanel(panelId, force: true) }
-        if panels.isEmpty { _ = createReplacementTerminalPanel() }
-        return true
-    }
-    /// A window mirror retires its outer container panel after it mounts the
-    /// mirror-owned pane surface. If the workspace is later kept open while the
-    /// mirror detaches, that container remains in the bonsplit tree with a
-    /// permanently closed TerminalSurface. Remove it before the workspace is
-    /// presented as a local tab. The caller owns replacement creation after
-    /// detach, so this repair only removes stale containers and never creates a
-    /// second replacement alongside the caller's one.
-    private func repairRetiredRemoteTmuxContainerPanelsAfterDetach() {
-        let retiredPanelIDs = panels.values.compactMap { panel -> UUID? in
-            guard let terminalPanel = panel as? TerminalPanel,
-                  terminalPanel.surface.runtimeUnavailableReason == .closing else {
-                return nil
-            }
-            return terminalPanel.id
-        }
-        for panelID in retiredPanelIDs {
-            _ = closePanel(panelID, force: true)
-        }
-        // Only replace what this repair removed. Callers that detach an
-        // already-empty workspace (the last-surface close path, Dock surface
-        // moves, session end) create their own replacement; adding one here
-        // too left those workspaces with two terminals.
-        guard !retiredPanelIDs.isEmpty, panels.isEmpty, !isRetiredFromOwningTabManager else { return }
-        _ = createReplacementTerminalPanel()
-    }
-    private func clearRemoteTmuxWorkspaceCloseIntent(tabId: TabID) {
-        remoteTmuxWorkspaceCloseButtonByTabId.removeValue(forKey: tabId); remoteTmuxKeepWorkspaceOpenTabIds.remove(tabId)
-        if remoteTmuxKeepWorkspaceOpenTabIds.isEmpty { remoteTmuxKeepWorkspaceOpenAfterSessionEnd = false }
-    }
-
-    private func recordRemoteTmuxWorkspaceCloseAfterWindowClose(routed: Bool, tabId: TabID, panelId: UUID, explicitUserClose: Bool, tabStripClose: Bool, tabCloseButton: Bool) {
-        if routed {
-            _ = markRemoteTmuxWorkspaceCloseAfterWindowCloseIfNeeded(
-                surfaceId: tabId,
-                tabStripClose: tabStripClose,
-                tabCloseButton: tabCloseButton,
-                explicitUserClose: explicitUserClose
-            )
-        } else {
-            clearRemoteTmuxWorkspaceCloseIntent(tabId: tabId)
-            clearCloseHistoryEligibility(tabId: tabId, panelId: panelId)
-        }
-    }
     func configureNewTerminalPanel(
         _ terminalPanel: TerminalPanel,
         allowTextBoxFocusDefault: Bool = true
@@ -4862,9 +4481,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             guard let self, let terminalPanel else { return false }
             return self.resumeAgentHibernation(panelId: terminalPanel.id, focus: focus)
         }
-    }
-
-    private func refreshBrowserMediaActivity(invalidateSidebarObservation: Bool = true) {
     }
 
     private func installMarkdownPanelSubscription(_ markdownPanel: MarkdownPanel) {
@@ -4940,15 +4556,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         agentSessionPanelCallbackIds.insert(agentPanel.id)
     }
 
-    func discardAgentSessionPanelSubscription(panelId: UUID, panel: (any Panel)?) {
-        if let agentPanel = panel as? AgentSessionPanel {
-            agentPanel.onDisplayStateChanged = nil
-            agentPanel.onRunCommand = nil
-        }
-        agentSessionPanelCallbackIds.remove(panelId)
-        agentSessionPairedTerminalPanelIds.removeValue(forKey: panelId)
-    }
-
     // MARK: - Panel Access
 
     func panel(for surfaceId: TabID) -> (any Panel)? {
@@ -4970,14 +4577,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         reason: String
     ) -> any Panel {
         return panels[panelId] ?? panel
-    }
-
-    func markdownPanel(for panelId: UUID) -> MarkdownPanel? {
-        panels[panelId] as? MarkdownPanel
-    }
-
-    func filePreviewPanel(for panelId: UUID) -> FilePreviewPanel? {
-        panels[panelId] as? FilePreviewPanel
     }
 
     /// The working directory app-level actions (diff viewer, configured commands)
@@ -5015,20 +4614,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             return String(format: format, label, fallbackTitle)
         }
         return fallbackTitle
-    }
-
-    /// Sets or clears (`nil`/empty) the automation label shown before a
-    /// panel's title, and refreshes its tab.
-    func setPanelAutomationLabel(panelId: UUID, label: String?) {
-        guard let panel = panels[panelId] else { return }
-        let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let next: String? = trimmed.isEmpty ? nil : trimmed
-        guard panelAutomationLabels[panelId] != next else { return }
-        panelAutomationLabels[panelId] = next
-        _ = applyFocusedPanelTitle(panelId: panelId)
-        guard let tabId = surfaceIdFromPanelId(panelId) else { return }
-        let baseTitle = panelTitles[panelId] ?? panel.displayTitle
-        bonsplitController.updateTab(tabId, title: resolvedPanelTitle(panelId: panelId, fallback: baseTitle))
     }
 
     private func syncPinnedStateForTab(_ tabId: TabID, panelId: UUID) {
@@ -5128,7 +4713,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             return !pinnedPanelIds.contains(panelId)
         }
         let desiredOrder = pinnedTabs + unpinnedTabs
-
 
         for (index, desiredTab) in desiredOrder.enumerated() {
             let currentTabs = bonsplitController.tabs(inPane: paneId)
@@ -5443,28 +5027,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
     }
 
-    func setTerminalScrollBarHidden(_ hidden: Bool) {
-        guard terminalScrollBarHidden != hidden else { return }
-        terminalScrollBarHidden = hidden
-        NotificationCenter.default.post(
-            name: Self.terminalScrollBarHiddenDidChangeNotification,
-            object: self
-        )
-    }
-
     // MARK: - Directory Updates
-    private func notifyPresentedCurrentDirectoryChanged(from previousDirectory: String?, force: Bool = false) {
-        guard force || previousDirectory != presentedCurrentDirectory else { return }
-        scheduleExtensionSidebarProjectRootRefresh(for: currentDirectory)
-        NotificationCenter.default.post(
-            name: .workspaceCurrentDirectoryDidChange,
-            object: self,
-            userInfo: [
-                "workspaceId": id,
-                "presentedDirectoryOnly": true,
-            ]
-        )
-    }
 
     private enum PanelDirectoryUpdateSource {
         case liveReport
@@ -5507,16 +5070,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     @discardableResult
     func updatePanelDirectory(panelId: UUID, directory: String, displayLabel: String? = nil) -> Bool {
         updatePanelDirectory(panelId: panelId, directory: directory, displayLabel: displayLabel, source: .liveReport)
-    }
-
-    /// Records a directory report that came from the remote shell/PTY control path.
-    @discardableResult
-    func updateRemotePanelDirectory(panelId: UUID, directory: String, displayLabel: String? = nil) -> Bool {
-        updatePanelDirectory(panelId: panelId, directory: directory, displayLabel: displayLabel, source: .remoteReport)
-    }
-
-    func discardRemoteDirectoryTrustState(panelId: UUID) {
-        remoteDirectoryTrustRequiredPanelIds.remove(panelId); remoteDirectoryReportPanelIds.remove(panelId)
     }
 
     @discardableResult
@@ -5980,27 +5533,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
     }
 
-    /// Removes watcher-owned sidebar pull-request metadata.
-    func clearSidebarPullRequestMetadata() {
-        if !panelPullRequests.isEmpty {
-            panelPullRequests.removeAll()
-        }
-        if pullRequest != nil {
-            pullRequest = nil
-        }
-    }
-
-    /// Removes watcher-owned sidebar Git and pull-request metadata.
-    func clearSidebarGitMetadata() {
-        if !panelGitBranches.isEmpty {
-            panelGitBranches.removeAll()
-        }
-        clearSidebarPullRequestMetadata()
-        if gitBranch != nil {
-            gitBranch = nil
-        }
-    }
-
     func resetSidebarContext(reason: String = "unspecified") {
         statusEntries.removeAll()
         agentStatusEntriesByPanelId.removeAll()
@@ -6211,9 +5743,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     /// Ephemeral remote tmux mirror; excluded from cmux session restore.
     var isRemoteTmuxMirror: Bool = false
-    /// Bound action for this mirror's outbound window-order mutation boundary.
-    var remoteTmuxWindowOrderSync: (([UUID], ((Bool) -> Void)?) -> Bool)?
-
 
     /// Set on the "Sign in to <host>" workspace cmux opens by itself when a remote-tmux
     /// reconnect cannot authenticate.
@@ -6276,10 +5805,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         remoteConfiguration?.displayTarget
     }
 
-    var hasActiveRemoteTerminalSessions: Bool {
-        activeRemoteTerminalSessionCount > 0
-    }
-
     func syncRemotePortScanTTYs() {
         guard isRemoteWorkspace else { return }
     }
@@ -6301,23 +5826,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         guard pendingRemoteDisconnectReplacementsBySurfaceId.isEmpty else { return }
         if remoteConfiguration?.preserveAfterTerminalExit == true {
             return
-        }
-    }
-
-    private func seedInitialRemoteTerminalSessionIfNeeded(configuration: WorkspaceRemoteConfiguration) {
-        guard configuration.terminalStartupCommand?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
-            return
-        }
-        guard activeRemoteTerminalSurfaceIds.isEmpty else { return }
-        let terminalIds = panels.compactMap { panelId, panel in
-            panel is TerminalPanel && !remoteDisconnectPlaceholderPanelIds.contains(panelId)
-                ? panelId
-                : nil
-        }
-        if terminalIds.count == 1, let initialPanelId = terminalIds.first {
-            return
-        }
-        if let focusedPanelId, terminalIds.contains(focusedPanelId) {
         }
     }
 
@@ -6419,12 +5927,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     func syncRemoteRelayIDAliasesToController() {
         let aliases = remoteRelayIDAliasesForController()
-    }
-    private func clearRemoteRelayIDAliases() {
-        guard !remoteRelayWorkspaceIDAliases.isEmpty || !remoteRelaySurfaceIDAliases.isEmpty else { return }
-        remoteRelayWorkspaceIDAliases.removeAll()
-        remoteRelaySurfaceIDAliases.removeAll()
-        syncRemoteRelayIDAliasesToController()
     }
 
     private func pruneRemoteRelaySurfaceAliases(validSurfaceIds: Set<UUID>) {
@@ -6549,11 +6051,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return .local
     }
 
-    func setCloudMaterializationFailure(surfaceID: UUID, detail: String, reference: String?) {
-        cloudMaterializationFailures[surfaceID] = (detail: detail, reference: reference)
-        postRemoteConnectionPresentationDidChange()
-    }
-
     func clearCloudMaterializationFailure(surfaceID: UUID) {
         guard cloudMaterializationFailures.removeValue(forKey: surfaceID) != nil else { return }
         postRemoteConnectionPresentationDidChange()
@@ -6567,54 +6064,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
                 object: self
             )
         }
-    }
-
-    private func defaultFreestyleSSHDTerminalStartupCommand(vmID: String) -> String {
-        let lines = [
-            "cmux_freestyle_cli=\"${CMUX_BUNDLED_CLI_PATH:-}\"",
-            "if [ -z \"$cmux_freestyle_cli\" ] || [ ! -x \"$cmux_freestyle_cli\" ]; then cmux_freestyle_cli=\"$(command -v cmux 2>/dev/null || true)\"; fi",
-            "if [ -z \"$cmux_freestyle_cli\" ]; then printf '%s\\n' '[cmux] bundled CLI not found for Cloud VM SSH attach.' >&2; exit 127; fi",
-            "CMUX_SSH_RECONNECT_LIMIT=\"${CMUX_SSH_RECONNECT_LIMIT:-\(SSHReconnectBudget().maximumLimit)}\"",
-            "CMUX_SSH_RECONNECT_DELAY_SECONDS=\"${CMUX_SSH_RECONNECT_DELAY_SECONDS:-2}\"",
-            "CMUX_DEFAULT_FREESTYLE_ATTACH_RETRY_LIMIT=\"${CMUX_DEFAULT_FREESTYLE_ATTACH_RETRY_LIMIT:-$CMUX_SSH_RECONNECT_LIMIT}\"",
-            "CMUX_DEFAULT_FREESTYLE_ATTACH_RETRY_DELAY_SECONDS=\"${CMUX_DEFAULT_FREESTYLE_ATTACH_RETRY_DELAY_SECONDS:-$CMUX_SSH_RECONNECT_DELAY_SECONDS}\"",
-            "export CMUX_SSH_RECONNECT_LIMIT CMUX_SSH_RECONNECT_DELAY_SECONDS",
-            "export CMUX_DEFAULT_FREESTYLE_ATTACH_RETRY_LIMIT CMUX_DEFAULT_FREESTYLE_ATTACH_RETRY_DELAY_SECONDS",
-            "cmux_freestyle_attach() {",
-            "  if [ -n \"${CMUX_SOCKET_PATH:-}\" ]; then",
-            "    if [ -n \"${CMUX_REMOTE_PTY_SESSION_ID:-}\" ]; then",
-            "      \"$cmux_freestyle_cli\" --socket \"$CMUX_SOCKET_PATH\" vm-pty-attach --id \(Self.shellQuote(vmID)) --default-freestyle-sshd --session \"$CMUX_REMOTE_PTY_SESSION_ID\"",
-            "    else",
-            "      \"$cmux_freestyle_cli\" --socket \"$CMUX_SOCKET_PATH\" vm-pty-attach --id \(Self.shellQuote(vmID)) --default-freestyle-sshd",
-            "    fi",
-            "  else",
-            "    if [ -n \"${CMUX_REMOTE_PTY_SESSION_ID:-}\" ]; then",
-            "      \"$cmux_freestyle_cli\" vm-pty-attach --id \(Self.shellQuote(vmID)) --default-freestyle-sshd --session \"$CMUX_REMOTE_PTY_SESSION_ID\"",
-            "    else",
-            "      \"$cmux_freestyle_cli\" vm-pty-attach --id \(Self.shellQuote(vmID)) --default-freestyle-sshd",
-            "    fi",
-            "  fi",
-            "}",
-            "cmux_freestyle_retry=0",
-            "while :; do",
-            "  if [ \"$cmux_freestyle_retry\" -gt 0 ]; then",
-            "    export CMUX_CLOUD_RECONNECT_ATTEMPT=\"$cmux_freestyle_retry\"",
-            "  else",
-            "    unset CMUX_CLOUD_RECONNECT_ATTEMPT",
-            "  fi",
-            "  cmux_freestyle_attach",
-            "  cmux_freestyle_status=$?",
-            "  case \"$cmux_freestyle_status\" in 254|255) ;; *) exit \"$cmux_freestyle_status\" ;; esac",
-            "  if [ \"$cmux_freestyle_retry\" -ge \"$CMUX_SSH_RECONNECT_LIMIT\" ]; then exit \"$cmux_freestyle_status\"; fi",
-            "  cmux_freestyle_retry=$((cmux_freestyle_retry + 1))",
-            "  sleep \"$CMUX_SSH_RECONNECT_DELAY_SECONDS\"",
-            "done",
-        ]
-        return "/bin/sh -c \(Self.shellQuote(lines.joined(separator: "\n")))"
-    }
-
-    private static func shellQuote(_ value: String) -> String {
-        value.posixShellWord
     }
 
     private func defaultFreestyleSSHDVMID(from configuration: WorkspaceRemoteConfiguration?) -> String? {
@@ -6644,51 +6093,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         removeRemoteRelaySurfaceAliases(targeting: panelId)
     }
 
-    func remotePTYSessionIDMatches(panelId: UUID, sessionID: String?) -> Bool {
-        guard activeRemoteTerminalSurfaceIds.contains(panelId),
-              let normalizedSessionID = normalizedRemotePTYSessionID(sessionID) else {
-            return false
-        }
-        let expectedSessionID = normalizedRemotePTYSessionID(remotePTYSessionIDsByPanelId[panelId])
-            ?? Self.defaultSSHPTYSessionID(workspaceId: id, panelId: panelId)
-        return normalizedSessionID == expectedSessionID
-    }
-
-    func clearRemoteDirectoryReportForPersistentPTYFailure(surfaceId: UUID) -> Bool {
-        let removed = remoteDirectoryReportPanelIds.remove(surfaceId) != nil
-        if removed { clearPanelGitBranch(panelId: surfaceId) }
-        return removed
-    }
-
-    func refreshPersistentPTYFailurePresentation(previousDirectory: String?, removedTrustedDirectory: Bool) {
-        notifyPresentedCurrentDirectoryChanged(from: previousDirectory, force: removedTrustedDirectory)
-    }
-
-    private func maybeDemoteRemoteWorkspaceAfterSSHSessionEnded() {
-        guard activeRemoteTerminalSurfaceIds.isEmpty, remoteConfiguration != nil else { return }
-        if remoteConfiguration?.preserveAfterTerminalExit == true {
-            return
-        }
-        let hasBrowserPanels = false
-        if !hasBrowserPanels {
-            if remoteConnectionState == .error ||
-                remoteDaemonStatus.state == .error ||
-                remoteConnectionState == .connecting ||
-                remoteConnectionState == .reconnecting ||
-                remoteConnectionState == .suspended {
-                return
-            }
-        }
-    }
-
-    @MainActor
-    func rememberPendingRemoteSurfaceTTY(_ ttyName: String, requestedSurfaceId: UUID?) {
-        let trimmedTTY = ttyName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTTY.isEmpty else { return }
-        pendingRemoteSurfaceTTYName = trimmedTTY
-        pendingRemoteSurfaceTTYSurfaceId = requestedSurfaceId
-    }
-
     @MainActor
     func rememberPendingRemoteSurfacePWD(_ path: String, requestedSurfaceId: UUID?) {
         guard path.rangeOfCharacter(from: .whitespacesAndNewlines.inverted) != nil else { return }
@@ -6698,42 +6102,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     @MainActor
     @discardableResult
-    private func applyPendingRemoteSurfacePWDIfNeeded(to panelId: UUID) -> Bool {
-        guard let path = pendingRemoteSurfacePWD,
-              path.rangeOfCharacter(from: .whitespacesAndNewlines.inverted) != nil else {
-            return false
-        }
-        if let requestedSurfaceId = pendingRemoteSurfacePWDSurfaceId,
-           requestedSurfaceId != panelId {
-            return false
-        }
-        pendingRemoteSurfacePWD = nil
-        pendingRemoteSurfacePWDSurfaceId = nil
-        return updateRemotePanelDirectoryWithMetadata(panelId: panelId, directory: path)
-    }
-
-    @MainActor
-    @discardableResult
     func applyPendingRemoteSurfacePortKickIfNeeded(to panelId: UUID) -> Bool {
         return false
-    }
-
-    private func remoteTerminalSessionEndMatchesCurrentConfiguration(
-        surfaceId: UUID,
-        relayPort: Int?,
-        configuration: WorkspaceRemoteConfiguration,
-        allowUntracked: Bool
-    ) -> Bool {
-        guard activeRemoteTerminalSurfaceIds.contains(surfaceId) || allowUntracked else {
-            return false
-        }
-        if let relayPort, relayPort > 0 {
-            return configuration.relayPort == relayPort
-        }
-        return true
-    }
-
-    private func disconnectRemoteConnectionAfterTerminalExit() {
     }
 
     func rememberPendingRemoteDisconnectReplacement(
@@ -6760,97 +6130,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     }
 
     func teardownRemoteConnection() {
-    }
-
-    func applyRemoteDaemonStatusUpdate(_ status: WorkspaceRemoteDaemonStatus, target: String) {
-        remoteDaemonStatus = status
-        guard status.state == .error else {
-            remoteLastDaemonErrorFingerprint = nil
-            if status.state == .ready {
-                // #8917/#10541: a transport bounce or bootstrap retry that
-                // succeeds is not a workspace failure.  Retract both the
-                // daemon log and any stale connection-state entry; a live
-                // `.error`/`.suspended` state remains until proxy readiness.
-                clearRecoveredRemoteDaemonSidebarArtifacts()
-            }
-            return
-        }
-        let trimmedDetail = status.detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "remote daemon error"
-        let fingerprint = "daemon:\(trimmedDetail)"
-        guard remoteLastDaemonErrorFingerprint != fingerprint else { return }
-        remoteLastDaemonErrorFingerprint = fingerprint
-        appendSidebarLog(
-            message: "Remote daemon error (\(target)): \(trimmedDetail)",
-            level: .error,
-            source: "remote-daemon"
-        )
-    }
-
-    func applyRemoteHeartbeatUpdate(count: Int, lastSeenAt: Date?) {
-        remoteHeartbeatCount = max(0, count)
-        remoteLastHeartbeatAt = lastSeenAt
-    }
-
-    func applyRemoteDetectedSurfacePortsSnapshot(
-        detectedByPanel: [UUID: [Int]],
-        detected: [Int],
-        forwarded: [Int],
-        conflicts: [Int],
-        target: String
-    ) {
-        let trackedSurfaceIds = Set(detectedByPanel.keys)
-        for panelId in remoteDetectedSurfaceIds.subtracting(trackedSurfaceIds) {
-            surfaceListeningPorts.removeValue(forKey: panelId)
-        }
-        remoteDetectedSurfaceIds = trackedSurfaceIds
-
-        for (panelId, ports) in detectedByPanel {
-            if ports.isEmpty {
-                surfaceListeningPorts.removeValue(forKey: panelId)
-            } else {
-                surfaceListeningPorts[panelId] = ports
-            }
-        }
-
-        remoteDetectedPorts = detected
-        remoteForwardedPorts = forwarded
-        remotePortConflicts = conflicts
-        recomputeListeningPorts()
-
-        if conflicts.isEmpty {
-            statusEntries.removeValue(forKey: Self.remotePortConflictStatusKey)
-            remoteLastPortConflictFingerprint = nil
-            return
-        }
-
-        let conflictsList = conflicts.map { ":\($0)" }.joined(separator: ", ")
-        statusEntries[Self.remotePortConflictStatusKey] = SidebarStatusEntry(
-            key: Self.remotePortConflictStatusKey,
-            value: "SSH port conflicts (\(target)): \(conflictsList)",
-            icon: "exclamationmark.triangle.fill",
-            color: nil,
-            timestamp: Date()
-        )
-
-        let fingerprint = conflicts.map(String.init).joined(separator: ",")
-        guard remoteLastPortConflictFingerprint != fingerprint else { return }
-        remoteLastPortConflictFingerprint = fingerprint
-        appendSidebarLog(
-            message: "Port conflicts while forwarding \(target): \(conflictsList)",
-            level: .warning,
-            source: "remote-forward"
-        )
-    }
-
-    private func clearRemoteDetectedSurfacePorts() {
-        for panelId in remoteDetectedSurfaceIds {
-            surfaceListeningPorts.removeValue(forKey: panelId)
-        }
-        remoteDetectedSurfaceIds.removeAll()
-    }
-
-    private func appendSidebarLog(message: String, level: SidebarLogLevel, source: String?) {
-        sidebarMetadata.appendLogEntry(message: message, level: level, source: source)
     }
 
     // MARK: - Panel Operations
@@ -6986,26 +6265,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// or unreadable.
     nonisolated static func processCurrentWorkingDirectory(pid: pid_t) -> String? {
         TerminalWorkingDirectoryResolver.processCurrentWorkingDirectory(pid: pid)
-    }
-
-    /// The directory a new tab (`new-window`) should inherit in a remote-tmux
-    /// mirror: strictly the source tab's trusted `#{pane_current_path}`
-    /// (`reportedPanelDirectory(panelId:)`), or nil when the remote has not
-    /// reported one yet.
-    ///
-    /// It must not use ``resolvedTerminalStartupWorkingDirectory(requestedWorkingDirectory:sourcePanelId:)``:
-    /// that resolver falls back to `currentDirectory`, which on a mirror
-    /// workspace is seeded from the local workspace and so can be a local
-    /// filesystem path. A local path is meaningless on the remote host — as
-    /// `new-window -c` it would open the tab somewhere other than the active
-    /// tab's directory. Only a trusted remote cwd report is a correct remote-side
-    /// source.
-    func remoteTmuxNewWindowWorkingDirectory(forSourcePanelId sourcePanelId: UUID?) -> String? {
-        sourcePanelId.flatMap { reportedPanelDirectory(panelId: $0) }
-    }
-
-    private func selectedTerminalPanelId(inPane paneId: PaneID) -> UUID? {
-        bonsplitController.selectedTab(inPane: paneId).map(\.id).flatMap(panelIdFromSurfaceId)
     }
 
     /// Candidate terminal panels used as the source when creating inherited Ghostty config.
@@ -7204,106 +6463,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
 
         return nil
-    }
-
-    /// Remote tmux display surfaces need the workspace's durable font lineage
-    /// without inheriting a local terminal's command, environment, or other
-    /// process configuration.
-    private func inheritedTerminalFontSizeConfig() -> CmuxSurfaceConfigTemplate? {
-        let sourcePanel: TerminalPanel? = {
-            if let remembered =
-                    lastRememberedTerminalPanelForConfigInheritance() {
-                return remembered
-            }
-            if let focusedTerminalPanel {
-                rememberTerminalConfigInheritanceSource(
-                    focusedTerminalPanel
-                )
-                return focusedTerminalPanel
-            }
-            var deterministicFallback: TerminalPanel?
-            for terminalPanel in panels.values.compactMap({
-                $0 as? TerminalPanel
-            }) {
-                guard deterministicFallback.map({
-                    terminalPanel.id.uuidString < $0.id.uuidString
-                }) ?? true else {
-                    continue
-                }
-                deterministicFallback = terminalPanel
-            }
-            if let deterministicFallback {
-                rememberTerminalConfigInheritanceSource(
-                    deterministicFallback
-                )
-            }
-            return deterministicFallback
-        }()
-        let inheritanceContext =
-            activeTerminalFontSizeChangeInheritanceContext
-        let transferProjection =
-            sourcePanel.flatMap {
-                terminalFontSizeChangeArbiter?
-                    .transferInheritanceProjection(for: $0)
-            }
-        let sourceLineage: TerminalFontSizeLineage?
-        if let transferProjection {
-            sourceLineage = transferProjection.lineage
-        } else if let inheritanceContext {
-            sourceLineage =
-                sourcePanel?.surface
-                    .fontSizeLineageForAdjustment(
-                        fallbackRuntimePoints:
-                            inheritanceContext
-                                .configuredRuntimePoints,
-                        magnificationPercent:
-                            inheritanceContext
-                                .magnificationPercent
-                    )
-        } else {
-            sourceLineage =
-                sourcePanel?.surface
-                    .fontSizeLineageSnapshot()
-        }
-        let inheritedLineage: TerminalFontSizeLineage?
-        if let inheritanceContext {
-            inheritedLineage =
-                inheritanceContext.inheritedLineage(
-                    from: sourceLineage,
-                    alreadyIncludesChange:
-                        sourcePanel?.surface
-                            .hasAppliedFontSizeChange(
-                                token:
-                                    inheritanceContext.token
-                            ) == true
-                        || transferProjection?
-                            .representedRequestTokens
-                            .contains(
-                                inheritanceContext.token
-                            ) == true
-                )
-        } else {
-            inheritedLineage = sourceLineage
-        }
-        guard let fontSizeLineage =
-                inheritedLineage
-                ?? lastTerminalConfigInheritanceFontSizeLineage else {
-            return nil
-        }
-        var fontSizeChangeTokens =
-            sourcePanel?.surface
-                .fontSizeChangeTokensForInheritance()
-            ?? []
-        fontSizeChangeTokens.formUnion(
-            transferProjection?.representedRequestTokens
-            ?? []
-        )
-        var config = CmuxSurfaceConfigTemplate()
-        config.fontSizeLineage = fontSizeLineage
-        config.fontSizeChangeToken = inheritanceContext?.token
-        config.fontSizeChangeTokens =
-            fontSizeChangeTokens
-        return config
     }
 
     /// Create a new split with a terminal panel
@@ -7606,7 +6765,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         )
 #endif
 
-
         return newPanel
     }
 
@@ -7898,104 +7056,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         if autoRefreshMetadata {
         }
         return newPanel
-    }
-
-    /// Creates a configured manual-mirror ``TerminalPanel`` for one remote tmux pane,
-    /// WITHOUT inserting it into the workspace's bonsplit/`panels` (the
-    /// ``RemoteTmuxWindowMirror`` owns it and renders it via ``TerminalPanelView``
-    /// inside a single tab, so the pane gets the full native cmux pane chrome —
-    /// background, focus overlay, dividers).
-    func makeRemoteTmuxPanePanel(
-        id panelID: UUID = UUID(), onInput: @escaping @Sendable (TerminalManualInput) -> Void,
-        keyNameResolver: (@MainActor @Sendable (ghostty_input_key_s) -> String?)? = nil,
-        allowsRemoteClipboardWrites: Bool = false
-    ) -> TerminalPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        let surface = TerminalSurface(
-            id: panelID, tabId: id,
-            context: GHOSTTY_SURFACE_CONTEXT_SPLIT,
-            configTemplate: inheritedTerminalFontSizeConfig(),
-            ioMode: .manualMirror,
-            allowsRemoteClipboardWrites: allowsRemoteClipboardWrites,
-            manualInputHandler: onInput,
-            manualInputKeyNameResolver: keyNameResolver
-        )
-        let panel = TerminalPanel(workspaceId: id, surface: surface)
-        configureNewTerminalPanel(panel)
-        return panel
-    }
-
-    /// Mounts a remote tmux pane as a live display tab in this workspace.
-    ///
-    /// The tab is backed by a manual-mirror ``TerminalSurface`` (no local process):
-    /// the caller feeds `%output` via ``TerminalSurface/processRemoteOutput(_:)``
-    /// and receives typed input through `onInput` (→ tmux `send-keys`). Used by
-    /// ``RemoteTmuxController`` to render a mirrored remote tmux pane.
-    ///
-    /// - Parameter focus: when `true`, selects and reasserts AppKit keyboard
-    ///   focus onto the created tab (a user-initiated attach). When `false`
-    ///   (socket/background mirroring), selection and keyboard focus remain
-    ///   unchanged, per the socket focus policy.
-    @discardableResult
-    func addRemoteTmuxDisplayPane(
-        remotePaneId: Int,
-        title customTitle: String? = nil,
-        focus: Bool = false,
-        allowTextBoxFocusDefault: Bool = true,
-        onInput: @escaping @Sendable (TerminalManualInput) -> Void,
-        keyNameResolver: (@MainActor @Sendable (ghostty_input_key_s) -> String?)? = nil,
-        onResize: (@MainActor @Sendable (_ columns: Int, _ rows: Int) -> Void)? = nil
-    ) -> TerminalPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        let newPanel = performRemoteTmuxMirrorMutation { () -> TerminalPanel? in
-            guard let paneId = bonsplitController.focusedPaneId ?? bonsplitController.allPaneIds.first
-            else { return nil }
-
-            let title = customTitle ?? String(localized: "remoteTmux.tab.pane", defaultValue: "tmux pane")
-            let surface = TerminalSurface(
-                tabId: id,
-                context: GHOSTTY_SURFACE_CONTEXT_SPLIT,
-                configTemplate: inheritedTerminalFontSizeConfig(),
-                ioMode: .manualMirror,
-                manualInputHandler: onInput,
-                manualInputKeyNameResolver: keyNameResolver
-            )
-            if let onResize { surface.onManualSizeApplied = { onResize($0.columns, $0.rows) } }
-            let newPanel = TerminalPanel(workspaceId: id, surface: surface)
-            configureNewTerminalPanel(
-                newPanel,
-                allowTextBoxFocusDefault: focus && allowTextBoxFocusDefault
-            )
-            panels[newPanel.id] = newPanel
-            panelTitles[newPanel.id] = title
-
-            guard let newTabId = bonsplitController.createTab(
-                title: title,
-                icon: "rectangle.connected.to.line.below",
-                kind: SurfaceKind.terminal.rawValue,
-                inPane: paneId
-            ) else {
-                panels.removeValue(forKey: newPanel.id)
-                panelTitles.removeValue(forKey: newPanel.id)
-                return nil
-            }
-            bindSurface(newTabId, toPanelId: newPanel.id)
-            rememberTerminalConfigInheritanceSource(newPanel)
-            return newPanel
-        }
-        if focus, let newPanel {
-            focusPanel(newPanel.id)
-        }
-        return newPanel
-    }
-
-    /// Updates a mirrored remote tmux tab's title (e.g. after a tmux
-    /// `%window-renamed`). No-ops if the panel is no longer mounted.
-    func updateRemoteTmuxTabTitle(panelId: UUID, title: String) {
-        guard let tabId = surfaceIdFromPanelId(panelId) else { return }
-        panelTitles[panelId] = title
-        guard let existing = bonsplitController.tab(tabId), existing.title != title else { return }
-        bonsplitController.updateTab(tabId, title: title, icon: nil, isDirty: nil)
     }
 
     private func remoteTerminalStartupCommand() -> String? {
@@ -8893,49 +7953,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         )
     }
 
-    /// Returns the top-right pane in the current split tree.
-    /// When a workspace is already split, sidebar PR opens should reuse an existing pane
-    /// instead of creating additional right splits.
-    func topRightBrowserReusePane() -> PaneID? {
-        let paneIds = bonsplitController.allPaneIds
-        guard paneIds.count > 1 else { return nil }
-
-        let paneById = Dictionary(uniqueKeysWithValues: paneIds.map { ($0.id.uuidString, $0) })
-        var paneBounds: [String: CGRect] = [:]
-        browserCollectNormalizedPaneBounds(
-            node: bonsplitController.treeSnapshot(),
-            availableRect: CGRect(x: 0, y: 0, width: 1, height: 1),
-            into: &paneBounds
-        )
-
-        guard !paneBounds.isEmpty else {
-            return paneIds.sorted { $0.id.uuidString < $1.id.uuidString }.first
-        }
-
-        let epsilon = 0.000_1
-        let rightMostX = paneBounds.values.map(\.maxX).max() ?? 0
-
-        let sortedCandidates = paneBounds
-            .filter { _, rect in abs(rect.maxX - rightMostX) <= epsilon }
-            .sorted { lhs, rhs in
-                if abs(lhs.value.minY - rhs.value.minY) > epsilon {
-                    return lhs.value.minY < rhs.value.minY
-                }
-                if abs(lhs.value.minX - rhs.value.minX) > epsilon {
-                    return lhs.value.minX > rhs.value.minX
-                }
-                return lhs.key < rhs.key
-            }
-
-        for candidate in sortedCandidates {
-            if let pane = paneById[candidate.key] {
-                return pane
-            }
-        }
-
-        return paneIds.sorted { $0.id.uuidString < $1.id.uuidString }.first
-    }
-
     private func browserCollectPaneNodes(node: ExternalTreeNode, into output: inout [ExternalPaneNode]) {
         switch node {
         case .pane(let paneNode):
@@ -8943,54 +7960,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         case .split(let splitNode):
             browserCollectPaneNodes(node: splitNode.first, into: &output)
             browserCollectPaneNodes(node: splitNode.second, into: &output)
-        }
-    }
-
-    private func browserCollectNormalizedPaneBounds(
-        node: ExternalTreeNode,
-        availableRect: CGRect,
-        into output: inout [String: CGRect]
-    ) {
-        switch node {
-        case .pane(let paneNode):
-            output[paneNode.id] = availableRect
-        case .split(let splitNode):
-            let divider = min(max(splitNode.dividerPosition, 0), 1)
-            let firstRect: CGRect
-            let secondRect: CGRect
-
-            if splitNode.orientation.lowercased() == "vertical" {
-                // Stacked split: first = top, second = bottom
-                firstRect = CGRect(
-                    x: availableRect.minX,
-                    y: availableRect.minY,
-                    width: availableRect.width,
-                    height: availableRect.height * divider
-                )
-                secondRect = CGRect(
-                    x: availableRect.minX,
-                    y: availableRect.minY + (availableRect.height * divider),
-                    width: availableRect.width,
-                    height: availableRect.height * (1 - divider)
-                )
-            } else {
-                // Side-by-side split: first = left, second = right
-                firstRect = CGRect(
-                    x: availableRect.minX,
-                    y: availableRect.minY,
-                    width: availableRect.width * divider,
-                    height: availableRect.height
-                )
-                secondRect = CGRect(
-                    x: availableRect.minX + (availableRect.width * divider),
-                    y: availableRect.minY,
-                    width: availableRect.width * (1 - divider),
-                    height: availableRect.height
-                )
-            }
-
-            browserCollectNormalizedPaneBounds(node: splitNode.first, availableRect: firstRect, into: &output)
-            browserCollectNormalizedPaneBounds(node: splitNode.second, availableRect: secondRect, into: &output)
         }
     }
 
@@ -9690,7 +8659,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             syncUnreadBadgeStateForAllPanels()
         }
 
-
         if trigger == .terminalFirstResponder,
            panels[panelId] is TerminalPanel {
             beginEventDrivenLayoutFollowUp(
@@ -9698,27 +8666,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
                 terminalFocusPanelId: panelId
             )
         }
-    }
-
-    private func isCommandPaletteVisibleForWorkspaceWindow() -> Bool {
-        guard let app = AppDelegate.shared else {
-            return false
-        }
-
-        if let manager = app.tabManagerFor(tabId: id),
-           let windowId = app.windowId(for: manager),
-           let window = app.mainWindow(for: windowId),
-           app.isCommandPaletteVisible(for: window) {
-            return true
-        }
-
-        if let keyWindow = NSApp.keyWindow, app.isCommandPaletteVisible(for: keyWindow) {
-            return true
-        }
-        if let mainWindow = NSApp.mainWindow, app.isCommandPaletteVisible(for: mainWindow) {
-            return true
-        }
-        return false
     }
 
     /// Create a new terminal surface in the currently focused pane
@@ -10098,20 +9045,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
     }
 
-#if DEBUG
-    func debugBeginReparentFocusSuppressionForTesting(_ hostedView: GhosttySurfaceScrollView, reason: String) {
-        suppressReparentFocusUntilLayoutFollowUp(hostedView, reason: reason)
-    }
-
-    func debugAttemptEventDrivenLayoutFollowUpForTesting() {
-        attemptEventDrivenLayoutFollowUp()
-    }
-
-    func debugHasPendingReparentFocusSuppressionsForTesting() -> Bool {
-        !pendingReparentFocusSuppressionViews.isEmpty
-    }
-#endif
-
     private func installLayoutFollowUpObservers() {
         guard !layoutFollowUpTimeoutScheduler.isScheduled else { return }
 
@@ -10422,29 +9355,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return needsFollowUpPass
     }
 
-#if DEBUG
-    func setRestoredAgentSnapshotForTesting(_ snapshot: SessionRestorableAgentSnapshot, panelId: UUID) {
-        restoredAgentLifecycle.setSnapshot(snapshot, panelId: panelId)
-        invalidatedRestoredAgentFingerprintsByPanelId.removeValue(forKey: panelId)
-    }
-
-    func restoredAgentSnapshotForTesting(panelId: UUID) -> SessionRestorableAgentSnapshot? {
-        restoredAgentSnapshotsByPanelId[panelId]
-    }
-
-    func setRestoredAgentAutoResumePendingForTesting(_ isPending: Bool, panelId: UUID) {
-        if isPending {
-            restoredAgentLifecycle.setResumeState(.awaitingAutoResumeCommand, panelId: panelId)
-        } else {
-            restoredAgentLifecycle.setResumeState(nil, panelId: panelId)
-        }
-    }
-
-    func restoredAgentAutoResumePendingForTesting(panelId: UUID) -> Bool {
-        restoredAgentResumeStatesByPanelId[panelId] == .awaitingAutoResumeCommand
-    }
-#endif
-
     func scheduleTerminalGeometryReconcile() {
         beginEventDrivenLayoutFollowUp(
             reason: "workspace.geometry",
@@ -10570,13 +9480,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
         return false
     }
-
-#if DEBUG
-    @discardableResult
-    func debugReconcileTerminalPortalVisibilityForTesting() -> Bool {
-        reconcileTerminalPortalVisibilityForCurrentRenderedLayout()
-    }
-#endif
 
     private func scheduleMovedTerminalRefresh(panelId: UUID) {
         guard terminalPanel(for: panelId) != nil else { return }
@@ -10735,32 +9638,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
                 startupRestoreAgent: launch.startupRestoreAgent
             )
             return panel != nil
-        }
-    }
-
-    func handleFilePreviewDrop(
-        entry: FilePreviewDragEntry,
-        destination: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> Bool {
-        switch destination {
-        case .insert(let paneId, let index):
-            return !openFileSurfaces(
-                inPane: paneId,
-                filePaths: [entry.filePath],
-                focus: true,
-                targetIndex: index
-            ).isEmpty
-        case .split(let paneId, let orientation, let insertFirst):
-            guard let panel = splitPaneWithFileSurface(
-                targetPane: paneId,
-                orientation: orientation,
-                insertFirst: insertFirst,
-                filePath: entry.filePath
-            ) else {
-                return false
-            }
-            handKeyboardFocusFromRightSidebarAfterFileOpen(to: panel)
-            return true
         }
     }
 
@@ -11041,12 +9918,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         ])
     }
 
-    /// Synchronous availability check used by right-click entry points. Probe-required
-    /// sessions remain unavailable while their shared validation refresh is in flight.
-    func canForkAgentConversationFromPanel(_ panelId: UUID) -> Bool {
-        forkAgentConversationContextMenuPresentationAvailability(forPanelId: panelId).isAvailable
-    }
-
     /// Fork the panel's agent conversation into a brand-new sibling tab placed immediately
     /// to the right of `anchorTabId` in `paneId`. Local surfaces use the structured `cmux fork`
     /// selector; remote shells retain their provider command when the local CLI is unreachable.
@@ -11137,8 +10008,6 @@ extension Workspace: PaneTreeHosting {
 extension Workspace: BonsplitDelegate {
     @MainActor
     private func shouldCloseWorkspaceOnLastSurface(for tabId: TabID, tabStripClose: Bool) -> Bool { lastSurfaceClosePreference(for: tabId).map { tabStripClose ? $0 : true } ?? false }
-
-    private func shouldKeepWorkspaceOpenOnLastSurface(for tabId: TabID, explicitUserClose: Bool, tabStripClose: Bool) -> Bool { (!explicitUserClose || tabStripClose) && lastSurfaceClosePreference(for: tabId) == false }
 
     private func lastSurfaceClosePreference(for tabId: TabID) -> Bool? {
         let manager = owningTabManager ?? AppDelegate.shared?.tabManagerFor(tabId: id) ?? AppDelegate.shared?.tabManager
@@ -11288,7 +10157,6 @@ extension Workspace: BonsplitDelegate {
             )
         }
     }
-
 
     private func applyTabSelectionNow(
         tabId: TabID,
@@ -11467,7 +10335,6 @@ extension Workspace: BonsplitDelegate {
             }
         }
 
-
         surfaceTabBarDirectory = configTrackingDirectory(for: panelId)
 
         // Update current directory if this is a terminal
@@ -11522,7 +10389,6 @@ extension Workspace: BonsplitDelegate {
             return
         }
 
-
         if reassertAppKitFocus {
             panel.focus()
         }
@@ -11562,33 +10428,6 @@ extension Workspace: BonsplitDelegate {
             return false
         default:
             return true
-        }
-    }
-
-    private func shouldFocusBrowserWebView(for intent: PanelFocusIntent) -> Bool {
-        switch intent {
-        case .browser(.addressBar), .browser(.findField):
-            return false
-        default:
-            return true
-        }
-    }
-
-    private func shouldAllowBrowserOmnibarAutofocus(for intent: PanelFocusIntent) -> Bool {
-        switch intent {
-        case .browser(.webView), .panel:
-            return true
-        default:
-            return false
-        }
-    }
-
-    private func shouldRestoreFocusIntentAfterActivation(_ intent: PanelFocusIntent) -> Bool {
-        switch intent {
-        case .browser(.addressBar), .browser(.findField), .terminal(.findField), .terminal(.textBoxInput):
-            return true
-        case .panel, .browser(.webView), .terminal(.surface), .filePreview, .project:
-            return false
         }
     }
 

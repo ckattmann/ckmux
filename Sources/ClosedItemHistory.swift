@@ -188,10 +188,6 @@ final class ClosedItemHistoryStore: ObservableObject {
         }
     }
 
-    var canReopen: Bool {
-        !records.isEmpty
-    }
-
     private func advanceRevision() {
         revision &+= 1
         notificationCenter.post(name: .closedItemHistoryRevisionDidChange, object: self)
@@ -349,33 +345,6 @@ final class ClosedItemHistoryStore: ObservableObject {
             advanceRevision()
             persistRecords()
         }
-    }
-
-    func removeAll() {
-        guard !records.isEmpty || !didFinishPersistedRecordsLoad else { return }
-        if !didFinishPersistedRecordsLoad {
-            shouldDiscardPersistedRecordsOnLoad = true
-        }
-        records.removeAll(keepingCapacity: false)
-        advanceRevision()
-        persistRecords()
-    }
-
-    /// Remove closed workspace/window snapshots that carry a Cloud VM identity.
-    ///
-    /// A sign-out must not leave a one-click "reopen" record containing a
-    /// remote machine's reconnect configuration. Local closed-panel history
-    /// remains intact.
-    func removeManagedCloudVMRecords() {
-        guard didFinishPersistedRecordsLoad else {
-            pendingPersistedRecordMutations.append(.removeManagedCloudVMRecords)
-            return
-        }
-        let filtered = records.filter { !Self.recordContainsManagedCloudVM($0) }
-        guard filtered.count != records.count else { return }
-        records = filtered
-        advanceRevision()
-        persistRecords()
     }
 
     static func recordContainsManagedCloudVM(_ record: ClosedItemHistoryRecord) -> Bool {

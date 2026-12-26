@@ -13,12 +13,6 @@ final class DetachedFolderPathLookupCache<Value> {
         self.maxCallbacksPerPath = max(1, maxCallbacksPerPath)
     }
 
-    var pendingPathCount: Int { pendingCallbacksByPath.count }
-
-    func pendingCallbackCount(forPath path: String) -> Int {
-        pendingCallbacksByPath[path]?.count ?? 0
-    }
-
     func value(forPath path: String) -> Value? {
         guard let value = valuesByPath[path] else { return nil }
         touch(path)

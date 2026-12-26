@@ -212,61 +212,12 @@ struct TerminalLinkOpenCoordinator {
             return openExternally(fileURL, reason: unavailableReason)
         }
 
-
         guard container.deferTerminalFileLinkOpen(
             sourcePanelId: sourcePanelId,
             filePath: fileURL.path,
             fallback: { [self] in _ = openExternally(fileURL, reason: "cmux file route fallback") }
         ) else {
             return openExternally(fileURL, reason: unavailableReason)
-        }
-        return true
-    }
-
-    private func deferHTMLFileOpen(
-        _ fileURL: URL,
-        browserURL: URL,
-        request: TerminalLinkOpenRequest,
-        sourcePanelId: UUID,
-        container: any TerminalLinkOpenContainer
-    ) -> Bool {
-        log(
-            "link.openURL target=localHTML url=\(browserURL) " +
-            "container=\(container.terminalLinkContainerDebugName) surfaceId=\(sourcePanelId)"
-        )
-
-        deferOperation { [self] in
-            let currentContainer = self.containerResolver(
-                request.sourceWorkspaceId,
-                sourcePanelId
-            )
-            let externalFallback: @MainActor @Sendable () -> Void = { [self] in
-                _ = self.openExternally(fileURL, reason: "html route fallback")
-            }
-
-            guard let currentContainer,
-                  !currentContainer.terminalLinkIsRemoteTerminal(sourcePanelId),
-                  CommandClickFileOpenRouter.shouldRouteInCmux(
-                      path: fileURL.path,
-                      defaults: self.defaults
-                  ) else {
-                externalFallback()
-                return
-            }
-
-
-            self.log(
-                "link.openURL local HTML browser open failed, using file fallback " +
-                "surfaceId=\(sourcePanelId) url=\(browserURL)"
-            )
-            if currentContainer.deferTerminalFileLinkOpen(
-                sourcePanelId: sourcePanelId,
-                filePath: fileURL.path,
-                fallback: externalFallback
-            ) {
-                return
-            }
-            externalFallback()
         }
         return true
     }

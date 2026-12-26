@@ -122,20 +122,6 @@ final class PortalSplitDividerRegion {
         return NSRect(x: 0, y: max(0, first.maxY), width: splitView.bounds.width, height: thickness)
     }
 
-    static func dividerHitRect(in splitView: NSSplitView, dividerIndex: Int) -> NSRect? {
-        guard let dividerRect = dividerRect(in: splitView, dividerIndex: dividerIndex) else { return nil }
-        return dividerRect
-            .insetBy(dx: -Self.dividerHitExpansion, dy: -Self.dividerHitExpansion)
-            .intersection(splitView.bounds)
-    }
-
-    static func dividerHitRectInWindow(in splitView: NSSplitView, dividerIndex: Int) -> NSRect? {
-        guard let hitRect = dividerHitRect(in: splitView, dividerIndex: dividerIndex) else { return nil }
-        let hitRectInWindow = splitView.convert(hitRect, to: nil)
-        guard hitRectInWindow.width > 0, hitRectInWindow.height > 0 else { return nil }
-        return hitRectInWindow
-    }
-
     static func collect(
         in rootView: NSView,
         hostView: NSView? = nil

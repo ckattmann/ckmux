@@ -20,22 +20,6 @@ enum AgentHibernationReclaimTrigger: Equatable, Sendable {
 }
 
 enum AgentHibernationPlanner {
-    static func selectedPanelKeys(
-        inputs: [AgentHibernationPlannerInput],
-        settings: AgentHibernationSettings.Values,
-        now: TimeInterval,
-        trigger: AgentHibernationReclaimTrigger = .scheduled
-    ) -> Set<AgentHibernationPanelKey> {
-        Set(
-            orderedPanelKeys(
-                inputs: inputs,
-                settings: settings,
-                now: now,
-                trigger: trigger
-            )
-        )
-    }
-
     /// Returns candidates in the order used by the hibernation lifecycle.
     /// Scheduled reclaim selects the oldest activity first. Pressure reclaim
     /// considers every eligible candidate, so its encounter order has no effect

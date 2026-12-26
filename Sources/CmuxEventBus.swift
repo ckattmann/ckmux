@@ -172,31 +172,6 @@ final class CmuxEventSubscription: @unchecked Sendable {
         waiter.continuation.resume(returning: nil)
     }
 
-    func next(timeout: TimeInterval) -> [String: Any]? {
-        lock.lock()
-        if !queue.isEmpty {
-            let event = queue.removeFirst()
-            if replayQueueCount > 0 { replayQueueCount -= 1 }
-            lock.unlock()
-            return event
-        }
-        if closed {
-            lock.unlock()
-            return nil
-        }
-        lock.unlock()
-
-        let result = semaphore.wait(timeout: .now() + timeout)
-        guard result == .success else { return nil }
-
-        lock.lock()
-        defer { lock.unlock() }
-        guard !queue.isEmpty else { return nil }
-        let event = queue.removeFirst()
-        if replayQueueCount > 0 { replayQueueCount -= 1 }
-        return event
-    }
-
     func close(reason: String? = nil) {
         lock.lock()
         closed = true
@@ -332,11 +307,6 @@ final class CmuxEventBus: @unchecked Sendable {
 
     deinit {
         restoreTask?.cancel()
-    }
-
-    /// Waits for the initial durable event restore, if one was scheduled.
-    func waitUntilRestored() async {
-        await restoreTask?.value
     }
 
     var latestSequence: Int64 {
@@ -661,46 +631,6 @@ final class CmuxEventBus: @unchecked Sendable {
             "occurred_at": Self.isoTimestamp(Date())
         ]
     }
-
-    func retainedSnapshot() -> [[String: Any]] {
-        lock.lock()
-        defer { lock.unlock() }
-        return retained
-    }
-#if DEBUG
-    func resetForTesting() {
-        restoreTask?.cancel()
-        restoreTask = nil
-        publicationQueue.sync {}
-        lock.lock()
-        restorePending = false
-        restoreGap = false
-        nextSequence = 1
-        retained.removeAll()
-        let active = Array(subscriptions.values)
-        subscriptions.removeAll()
-        pendingPublishes.removeAll()
-        pendingSubscriptions.removeAll()
-        sequenceAllocationFailureLogged = false
-        lock.unlock()
-        active.forEach { $0.close() }
-        sequenceStore?.resetForTesting()
-        eventLogWriter?.resetForTesting()
-    }
-
-    func flushEventLogForTesting() {
-        publicationQueue.sync {}
-        eventLogWriter?.flushForTesting()
-    }
-
-    func setEventLogFlushSuspendedForTesting(_ suspended: Bool) {
-        eventLogWriter?.setFlushSuspendedForTesting(suspended)
-    }
-
-    func eventLogBacklogSnapshotForTesting() -> (pending: Int, dropped: Int) {
-        eventLogWriter?.backlogSnapshotForTesting() ?? (0, 0)
-    }
-    #endif
 
     static func defaultEventLogURL() -> URL {
         FileManager.default.homeDirectoryForCurrentUser

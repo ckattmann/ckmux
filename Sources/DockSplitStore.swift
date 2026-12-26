@@ -413,8 +413,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
 
     // MARK: - Lookups
 
-    func isBrowserAvailable() -> Bool { browserAvailabilityProvider() }
-
     func panel(for tabId: TabID) -> (any Panel)? {
         guard let panelId = surfaceIdToPanelId[tabId] else { return nil }
         return panels[panelId]
@@ -768,19 +766,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         return body()
     }
 
-#if DEBUG
-    func markConfigurationLoadInFlightForTesting(rootDirectory: String?) -> Int {
-        hasLoadedConfiguration = true; configurationLoadGeneration += 1
-        configurationLoadRootDirectory = rootDirectory; configurationLoadTask = Task {}
-        return configurationLoadGeneration
-    }
-
-    func applyConfigurationIdentityForTesting(_ identity: DockConfigIdentity) {
-        configurationIdentityGeneration += 1
-        applyConfigurationIdentity(identity, generation: configurationIdentityGeneration)
-    }
-#endif
-
     @discardableResult
     func beginTerminalFontSizeChangeInheritance(
         token: UUID,
@@ -821,10 +806,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
 #if DEBUG
     private(set) var debugWorkspaceFontSizeLineageProbeCount = 0
 
-    var debugActiveTerminalFontSizeChangeInitialLineageProbeCount: Int? {
-        activeTerminalFontSizeChangeInheritanceContext?
-            .initialLineageProbeCount
-    }
 #endif
 
     func rememberTerminalFontSizeLineageForNewTerminals(
@@ -1440,37 +1421,5 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         let descriptor = Self.trustDescriptor(for: resolution)
         guard !CmuxActionTrust.shared.isTrusted(descriptor) else { return nil }
         return DockTrustRequest(descriptor: descriptor, configPath: sourceURL.path)
-    }
-
-    func openConfiguration() {
-        let target: URL
-        do {
-            if let activeConfigURL {
-                target = activeConfigURL
-            } else {
-                target = try Self.preferredEditableConfigURL(scope: scope, rootDirectory: currentBaseDirectory())
-            }
-        } catch {
-            errorMessage = Self.configurationOpenErrorMessage(for: error)
-            return
-        }
-
-        Task { [weak self] in
-            let result: (target: URL?, errorMessage: String?) = await Task.detached(priority: .userInitiated) {
-                do {
-                    try Self.prepareEditableConfig(at: target)
-                    return (target, nil)
-                } catch {
-                    return (nil, Self.configurationOpenErrorMessage(for: error))
-                }
-            }.value
-
-            guard let self else { return }
-            if let target = result.target {
-                NSWorkspace.shared.open(target)
-            } else if let message = result.errorMessage {
-                self.errorMessage = message
-            }
-        }
     }
 }

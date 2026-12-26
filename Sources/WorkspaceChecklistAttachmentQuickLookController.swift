@@ -56,16 +56,6 @@ final class WorkspaceChecklistAttachmentQuickLookController: NSObject, QLPreview
             return items[index]
         }
     }
-
-    nonisolated func previewPanelWillClose(_ panel: QLPreviewPanel!) {
-        guard let panel else { return }
-        objc_setAssociatedObject(
-            panel,
-            &workspaceChecklistAttachmentQuickLookControllerAssociationKey,
-            nil,
-            .OBJC_ASSOCIATION_RETAIN_NONATOMIC
-        )
-    }
 }
 
 private var workspaceChecklistAttachmentQuickLookControllerAssociationKey: UInt8 = 0

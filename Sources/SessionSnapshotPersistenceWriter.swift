@@ -34,8 +34,6 @@ struct SessionSnapshotPersistenceWriter: @unchecked Sendable {
         )
     }
 
-    var snapshotStore: Store { store }
-
     func persist(
         _ snapshot: AppSessionSnapshot?,
         removeWhenEmpty: Bool,

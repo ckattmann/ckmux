@@ -128,10 +128,6 @@ final class SidebarRowChecklistAddRow: NSView {
         return postUpdateAction
     }
 
-    func suspendPresentation(commitEdits: Bool) {
-        detachPresentation(commitEdits: commitEdits)?()
-    }
-
     /// Creates a fresh, empty, focus-grabbing add field (legacy bumps the
     /// field's view identity on every arm/commit for the same effect).
     func rearmField() {

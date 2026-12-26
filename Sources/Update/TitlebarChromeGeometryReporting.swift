@@ -26,27 +26,6 @@ enum TitlebarChromeUITestRecorder {
 #endif
     }
 
-    static func recordTrafficLightFrames(window: NSWindow?) {
-#if DEBUG
-        guard let window else { return }
-        let buttons: [(String, NSWindow.ButtonType)] = [
-            ("titlebarTrafficLightClose", .closeButton),
-            ("titlebarTrafficLightMinimize", .miniaturizeButton),
-            ("titlebarTrafficLightZoom", .zoomButton),
-        ]
-        for (keyPrefix, buttonType) in buttons {
-            guard let button = window.standardWindowButton(buttonType),
-                  !button.isHidden,
-                  button.alphaValue > 0 else {
-                continue
-            }
-            record(keyPrefix: keyPrefix, frame: button.convert(button.bounds, to: nil))
-        }
-#else
-        _ = window
-#endif
-    }
-
 #if DEBUG
     private static func dataPath() -> String? {
         let env = ProcessInfo.processInfo.environment
@@ -66,21 +45,6 @@ enum TitlebarChromeUITestRecorder {
         return object
     }
 #endif
-}
-
-struct TitlebarChromeGeometryReporter: NSViewRepresentable {
-    let keyPrefix: String
-
-    func makeNSView(context: Context) -> TitlebarChromeGeometryReportingView {
-        let view = TitlebarChromeGeometryReportingView()
-        view.keyPrefix = keyPrefix
-        return view
-    }
-
-    func updateNSView(_ nsView: TitlebarChromeGeometryReportingView, context: Context) {
-        nsView.keyPrefix = keyPrefix
-        nsView.reportSoon()
-    }
 }
 
 final class TitlebarChromeGeometryReportingView: NSView {

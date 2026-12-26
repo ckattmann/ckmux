@@ -35,22 +35,6 @@ struct ShortcutEventFocusContext {
         self.shortcutContext = shortcutContext
     }
 
-    var allowsSimulatorShortcutRouting: Bool {
-        simulatorFocused && !simulatorTextEditorFocused
-    }
-
-    /// Projects the runtime focus snapshot onto the atoms a
-    /// ``ShortcutWhenClause`` evaluates against.
-    var focusState: ShortcutFocusState {
-        ShortcutFocusState(
-            browser: false,
-            markdown: markdownPanel != nil,
-            sidebar: rightSidebarFocused,
-            filePreviewTextEditor: filePreviewTextEditorFocused,
-            simulator: simulatorFocused
-        )
-    }
-
     /// ``shortcutContext`` with any focused file editor projected onto the
     /// file-editor atom, so a file-editor action's `when` clause holds in
     /// editors outside a text file preview.
@@ -173,33 +157,6 @@ extension AppDelegate {
         guard let window else { return nil }
         return mainWindowContexts[ObjectIdentifier(window)] ??
             mainWindowContexts.values.first(where: { $0.window === window })
-    }
-
-    private func shortcutFocusedMarkdownPanel(in window: NSWindow?) -> MarkdownPanel? {
-        // `focusedMarkdownPanel` is already gated to preview mode, where the
-        // rendered viewer responds to zoom (the raw text editor does not).
-        if let window {
-            guard let context = shortcutMainWindowContext(in: window) else {
-                return nil
-            }
-            return context.tabManager.focusedMarkdownPanel
-        }
-
-        return tabManager?.focusedMarkdownPanel
-    }
-
-    /// Matches only the focused text file preview's editor, the same scope as the
-    /// command palette's `panelIsFilePreviewTextEditor`. Editors in the Dock and
-    /// Markdown text mode are file editors but not previews, so preview zoom and
-    /// Canvas zoom routing leave them alone.
-    private func shortcutFocusedFilePreviewTextEditor(in window: NSWindow?) -> Bool {
-        guard let focusedFilePreviewPanel = shortcutContextTabManager(in: window)?.focusedTextFilePreviewPanel,
-              let textView = shortcutFocusedSavingTextView(in: window),
-              let owningFilePreviewPanel = textView.panel as? FilePreviewPanel,
-              owningFilePreviewPanel === focusedFilePreviewPanel else {
-            return false
-        }
-        return true
     }
 
     /// Resolves the editor that owns the requested window’s keyboard responder.
@@ -386,94 +343,5 @@ extension AppDelegate {
             }
         }
         return event.window
-    }
-
-    private func shortcutOwningWebView(for responder: NSResponder?) -> WKWebView? {
-        guard let responder else { return nil }
-        if let webView = responder as? WKWebView {
-            return webView
-        }
-
-        if let textView = responder as? NSTextView,
-           textView.isFieldEditor,
-           let ownerView = cmuxFieldEditorOwnerView(textView),
-           let webView = shortcutOwningWebView(for: ownerView) {
-            return webView
-        }
-
-        if let view = responder as? NSView,
-           let webView = shortcutOwningWebView(for: view) {
-            return webView
-        }
-
-        var current = responder.nextResponder
-        while let next = current {
-            if let webView = next as? WKWebView {
-                return webView
-            }
-            if let view = next as? NSView,
-               let webView = shortcutOwningWebView(for: view) {
-                return webView
-            }
-            current = next.nextResponder
-        }
-
-        return nil
-    }
-
-    private func shortcutOwningWebView(for view: NSView) -> WKWebView? {
-        if let webView = view as? WKWebView {
-            return webView
-        }
-
-        var current: NSView? = view.superview
-        while let candidate = current {
-            if let webView = candidate as? WKWebView {
-                return webView
-            }
-            if String(describing: type(of: candidate)).contains("WindowBrowserSlotView"),
-               let portalWebView = shortcutUniqueBrowserWebView(in: candidate) {
-                if view === portalWebView || view.isDescendant(of: portalWebView) {
-                    return portalWebView
-                }
-                if shortcutAllowsPortalSlotTextEntryFocus(view) {
-                    return nil
-                }
-                return portalWebView
-            }
-            current = candidate.superview
-        }
-
-        return nil
-    }
-
-    private func shortcutAllowsPortalSlotTextEntryFocus(_ view: NSView) -> Bool {
-        var current: NSView? = view
-        while let candidate = current {
-            if let textField = candidate as? NSTextField {
-                return textField.isEditable || textField.acceptsFirstResponder
-            }
-            if let textView = candidate as? NSTextView {
-                return textView.isEditable || textView.isSelectable || textView.isFieldEditor
-            }
-            current = candidate.superview
-        }
-        return false
-    }
-
-    private func shortcutUniqueBrowserWebView(in root: NSView) -> WKWebView? {
-        var stack: [NSView] = [root]
-        var found: WKWebView?
-        while let current = stack.popLast() {
-            if let webView = current as? WKWebView {
-                if found == nil {
-                    found = webView
-                } else if found !== webView {
-                    return nil
-                }
-            }
-            stack.append(contentsOf: current.subviews)
-        }
-        return found
     }
 }

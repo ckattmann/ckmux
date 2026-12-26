@@ -647,19 +647,6 @@ extension NotificationSoundSettings {
         case missingFile(path: String)
         case missingFileExtension(path: String)
         case stagingFailed(path: String, details: String)
-
-        var logMessage: String {
-            switch self {
-            case .emptyPath:
-                return "Notification custom sound path is empty"
-            case .missingFile(let path):
-                return "Notification custom sound file does not exist: \(path)"
-            case .missingFileExtension(let path):
-                return "Notification custom sound requires a file extension: \(path)"
-            case .stagingFailed(let path, let details):
-                return "Failed to stage custom notification sound from \(path): \(details)"
-            }
-        }
     }
 
     static func normalizedPath(_ rawPath: String) -> String? {
@@ -678,36 +665,6 @@ extension NotificationSoundSettings {
         return URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Sounds", isDirectory: true)
-    }
-
-    static func stagedName(
-        path: String,
-        stagingDirectory: URL? = nil
-    ) async -> String? {
-        await soundStager.stagedName(
-            path: path,
-            stagingDirectory: stagingDirectory
-        )
-    }
-
-    static func stagedNameIfReady(
-        path: String,
-        stagingDirectory: URL? = nil
-    ) async -> String? {
-        await soundStager.stagedNameIfReady(
-            path: path,
-            stagingDirectory: stagingDirectory
-        )
-    }
-
-    static func prepare(
-        path: String,
-        stagingDirectory: URL? = nil
-    ) async -> Result<String, CustomSoundPreparationIssue> {
-        await soundStager.prepareCustomSound(
-            path: path,
-            stagingDirectory: stagingDirectory
-        )
     }
 
     /// Stages and decodes a picker selection before it is persisted.
@@ -743,19 +700,6 @@ extension NotificationSoundSettings {
 
     static func deferPendingNotificationSound(referenceID: String) async {
         await soundStager.deferPendingArtifactReference(referenceID)
-    }
-
-    static func stageSystemSound(
-        value: String,
-        sourceDirectory: URL = systemSoundDirectoryURL,
-        stagingDirectory: URL? = nil
-    ) async -> String? {
-        await soundStager.stageSystemSound(
-            value: value,
-            allowedValues: Set(systemSounds.map { $0.value }),
-            sourceDirectory: sourceDirectory,
-            stagingDirectory: stagingDirectory
-        )
     }
 
     static func stagedURL(named fileName: String, stagingDirectory: URL? = nil) -> URL {

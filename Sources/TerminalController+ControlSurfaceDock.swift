@@ -54,35 +54,8 @@ extension TerminalController {
         return nil
     }
 
-    /// Checks Dock focus availability without activating a window or changing selection.
-    func canRevealDockForFocus(tabManager: TabManager) -> Bool {
-        let preferredWindow = v2ResolveWindowId(tabManager: tabManager)
-            .flatMap { AppDelegate.shared?.mainWindow(for: $0) }
-        guard let context = AppDelegate.shared?.preferredRegisteredMainWindowContext(
-            preferredWindow: preferredWindow
-        ) else {
-            return false
-        }
-        return context.keyboardFocusCoordinator.canFocusRightSidebar(mode: .dock)
-    }
-
-    @discardableResult
-    func revealDockForFocus(tabManager: TabManager) -> Bool {
-        let preferredWindow = v2ResolveWindowId(tabManager: tabManager)
-            .flatMap { AppDelegate.shared?.mainWindow(for: $0) }
-        return AppDelegate.shared?.focusRightSidebarInActiveMainWindow(
-            mode: .dock,
-            focusFirstItem: false,
-            preferredWindow: preferredWindow
-        ) ?? false
-    }
-
     func dockUnsupportedSurfaceTypeMessage() -> String {
         String(localized: "dock.error.unsupportedSurfaceType", defaultValue: "Dock placement supports terminal, browser, and Chief surfaces")
-    }
-
-    func dockUnavailableMessage() -> String {
-        String(localized: "dock.error.unavailable", defaultValue: "Dock placement is unavailable")
     }
 
     func dockFocusUnavailableMessage() -> String {
@@ -417,15 +390,6 @@ extension TerminalController {
             ordered.append(panel)
         }
         return ordered
-    }
-
-    func dockPanelTitle(_ panel: any Panel, in dock: DockSplitStore) -> String {
-        guard let tabId = dock.surfaceId(forPanelId: panel.id),
-              let paneId = dock.paneId(forPanelId: panel.id),
-              let tab = dock.bonsplitController.tabs(inPane: paneId).first(where: { $0.id == tabId }) else {
-            return panel.displayTitle
-        }
-        return tab.title
     }
 
     func resolvedSurfaceIdForClose(

@@ -10,6 +10,4 @@ struct PaneMemoryGuardrailEngineOutput: Equatable {
     var warnedPaneKeys: Set<PaneMemoryPaneKey>
     /// Panes that dropped below the clear level this tick.
     var clearedPanes: Set<PaneMemoryPaneKey>
-
-    var bannerToPresent: PaneMemoryWarning? { bannersToPresent.first }
 }

@@ -2,13 +2,6 @@ import CmuxSettings
 import Foundation
 
 extension CmuxSettingsFileStore {
-    /// Returns the user-selected socket mode before process environment overrides.
-    static func configuredSocketMode(defaults: UserDefaults = .standard) -> SocketControlMode {
-        let raw = defaults.string(forKey: SocketControlSettings.appStorageKey)
-            ?? SocketControlSettings.defaultMode.rawValue
-        return SocketControlSettings.migrateMode(raw)
-    }
-
     /// Returns the effective socket access policy represented by live defaults.
     static func liveSocketAccessMode(defaults: UserDefaults = .standard) -> SocketControlMode {
         socketControlPolicyResolution(defaults: defaults).mode

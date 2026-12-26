@@ -7,12 +7,6 @@ import Bonsplit
 import CmuxWorkspaces
 import CmuxTerminal
 
-private enum WorkspaceTitlebarInteractionMetrics {
-    // Keep in sync with the minimal-mode titlebar strip so the monitor only
-    // covers titlebar chrome.
-    static let minimalModeTopStripHeight: CGFloat = MinimalModeChromeMetrics.titlebarHeight
-}
-
 enum WorkspacePanelVisibilityPolicy {
     nonisolated static func panelVisibleInUI(
         isWorkspaceVisible: Bool,
@@ -589,16 +583,6 @@ struct WorkspaceContentView: View {
         }
     }
 
-    static func tmuxWorkspacePaneOverlayRect(
-        layoutSnapshot: LayoutSnapshot?,
-        paneId: PaneID?
-    ) -> CGRect? {
-        tmuxPaneOverlayGeometry.overlayRect(
-            layoutSnapshot: layoutSnapshot,
-            paneId: paneId
-        )
-    }
-
     static func tmuxWorkspacePaneWindowOverlayRect(
         layoutSnapshot: LayoutSnapshot?,
         paneId: PaneID?
@@ -616,19 +600,6 @@ struct WorkspaceContentView: View {
         tmuxPaneOverlayGeometry.effectiveSnapshot(
             cachedSnapshot: cachedSnapshot,
             liveSnapshot: liveSnapshot
-        )
-    }
-
-    static func tmuxWorkspacePaneUnreadRects(
-        workspace: Workspace,
-        notificationStore: TerminalNotificationStore,
-        layoutSnapshot: LayoutSnapshot?
-    ) -> [CGRect] {
-        tmuxWorkspacePaneRects(
-            workspace: workspace,
-            notificationStore: notificationStore,
-            layoutSnapshot: layoutSnapshot,
-            includeContainerOffset: false
         )
     }
 
@@ -795,27 +766,6 @@ extension WorkspaceContentView {
     #endif
 }
 
-/// Keeps `isAvailable` in step with the browser availability gate for views
-/// that offer a browser affordance.
-///
-/// `BrowserAvailabilityMonitor` owns watching the gate's entrypoints, so this
-/// follows that one signal instead of subscribing to the underlying sources
-/// again.
-struct BrowserAffordanceAvailabilityTracking: ViewModifier {
-    @Binding var isAvailable: Bool
-
-    func body(content: Content) -> some View {
-        content
-    }
-}
-
-extension View {
-    /// Tracks browser availability for a view that offers a browser affordance.
-    func trackingBrowserAffordanceAvailability(_ isAvailable: Binding<Bool>) -> some View {
-        modifier(BrowserAffordanceAvailabilityTracking(isAvailable: isAvailable))
-    }
-}
-
 /// View shown for empty panes
 struct EmptyPanelView: View {
     @ObservedObject var workspace: Workspace
@@ -849,11 +799,6 @@ struct EmptyPanelView: View {
     private var newSurfaceShortcut: StoredShortcut {
         let _ = keyboardShortcutSettingsObserver.revision
         return KeyboardShortcutSettings.shortcut(for: .newSurface)
-    }
-
-    private var openBrowserShortcut: StoredShortcut {
-        let _ = keyboardShortcutSettingsObserver.revision
-        return KeyboardShortcutSettings.shortcut(for: .openBrowser)
     }
 
     @ViewBuilder

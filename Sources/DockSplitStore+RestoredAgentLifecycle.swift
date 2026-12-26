@@ -317,16 +317,6 @@ extension DockSplitStore {
         }
     }
 
-    func agentHibernationLifecycleState(
-        panelId: UUID,
-        fallback: AgentHibernationLifecycleState?
-    ) -> AgentHibernationLifecycleState {
-        AgentHibernationLifecycleState.aggregate(
-            statusKeyedStates: agentRuntimeByPanelId[panelId]?.agentLifecycleStates ?? [:],
-            fallback: fallback
-        )
-    }
-
     func agentLifecycleStateForTextBoxEscape(panelId: UUID) -> AgentHibernationLifecycleState {
         AgentHibernationLifecycleState.aggregateForTextBoxEscape(
             statusKeyedStates: agentRuntimeByPanelId[panelId]?.agentLifecycleStates ?? [:]

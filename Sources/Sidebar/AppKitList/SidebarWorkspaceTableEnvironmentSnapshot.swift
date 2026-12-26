@@ -20,18 +20,4 @@ struct SidebarWorkspaceTableEnvironmentSnapshot {
             && displayAccessibility == other.displayAccessibility
             && readabilityBackdropHex == other.readabilityBackdropHex
     }
-
-    @ViewBuilder
-    func apply<Content: View>(to content: Content) -> some View {
-#if DEBUG
-        content
-            .environment(\.colorScheme, colorScheme)
-            .environment(\.cmuxGlobalFontMagnificationPercent, globalFontMagnificationPercent)
-            .environment(\.sidebarLazyContractProbe, lazyContractProbe)
-#else
-        content
-            .environment(\.colorScheme, colorScheme)
-            .environment(\.cmuxGlobalFontMagnificationPercent, globalFontMagnificationPercent)
-#endif
-    }
 }

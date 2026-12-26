@@ -10,5 +10,4 @@ struct PaneMemoryWarning: Equatable, Identifiable, Sendable {
     let foregroundCommand: String?
 
     var id: UUID { panelId }
-    var key: PaneMemoryPaneKey { PaneMemoryPaneKey(workspaceId: workspaceId, panelId: panelId) }
 }

@@ -79,24 +79,6 @@ enum FeedJumpResolver {
         return loadSessions(agent: agent, homeDirectory: homeDirectory)?[sessionId]
     }
 
-    /// Returns every possible legacy agent/session split. Keeping this pure
-    /// makes the compatibility behavior easy to exercise without disk I/O.
-    static func legacyCandidates(
-        for workstreamID: String
-    ) -> [(agent: String, sessionID: String)] {
-        guard !workstreamID.isEmpty else { return [] }
-        return workstreamID.indices.compactMap { index in
-            guard workstreamID[index] == "-",
-                  index > workstreamID.startIndex else { return nil }
-            let sessionStart = workstreamID.index(after: index)
-            guard sessionStart < workstreamID.endIndex else { return nil }
-            let agent = String(workstreamID[..<index])
-            let sessionID = String(workstreamID[sessionStart...])
-            guard isSafePathComponent(agent), !sessionID.isEmpty else { return nil }
-            return (agent: agent, sessionID: sessionID)
-        }
-    }
-
     private static func legacyCandidates(
         for workstreamID: String,
         agentIDs: some Collection<String>

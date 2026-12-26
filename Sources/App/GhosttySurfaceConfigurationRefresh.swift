@@ -35,26 +35,6 @@ enum GhosttySurfaceConfigurationRefresh {
         }
     }
 
-    static func applyAfterAppConfigReload(
-        to surface: ghostty_surface_t?,
-        source: String,
-        reloadSurfaceConfiguration: (ghostty_surface_t, Bool, String) -> Void,
-        applySurfaceColorScheme: () -> Void,
-        refreshHostBackground: () -> Void,
-        forceRefresh: (String) -> Void
-    ) {
-        applyConfigurationReload(
-            to: surface,
-            soft: true,
-            source: source,
-            redrawReason: forceRefreshReason,
-            reloadSurfaceConfiguration: reloadSurfaceConfiguration,
-            applySurfaceColorScheme: applySurfaceColorScheme,
-            refreshHostBackground: refreshHostBackground,
-            forceRefresh: forceRefresh
-        )
-    }
-
     static func applyConfigurationReload(
         to surface: ghostty_surface_t?,
         soft: Bool,

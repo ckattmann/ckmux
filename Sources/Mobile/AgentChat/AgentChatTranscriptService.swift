@@ -10,8 +10,6 @@ import Foundation
 /// `chat.message` events to subscribed mobile clients.
 @MainActor
 final class AgentChatTranscriptService {
-    /// The push topic chat clients subscribe to.
-    static let eventTopic = "chat.message"
     nonisolated private static let proseStreamingSnapshotMaxRows = 240
 
     let registry: AgentChatSessionRegistry
@@ -321,23 +319,6 @@ final class AgentChatTranscriptService {
         }
     }
 
-    /// Immediately reflects user input on a terminal that is waiting for an
-    /// agent answer. Hook delivery remains authoritative and reconciles the
-    /// optimistic state on the next event.
-    @discardableResult
-    func noteExplicitInput(surfaceID: String, at: Date = Date()) -> Int {
-        guard !didShutdown else { return 0 }
-        return registry.noteUserInput(surfaceID: surfaceID, at: at)
-    }
-
-    /// Lists chat-capable sessions.
-    ///
-    /// - Parameter workspaceID: Workspace UUID string filter, or `nil`.
-    /// - Returns: Wire descriptors, most recent first.
-    func sessionDescriptors(workspaceID: String?) -> [ChatSessionDescriptor] {
-        registry.sessions(workspaceID: workspaceID).map(\.descriptor)
-    }
-
     /// Lists raw session records for callers that must validate live
     /// terminal bindings before exposing descriptors.
     ///
@@ -345,56 +326,6 @@ final class AgentChatTranscriptService {
     /// - Returns: Matching records, most recent first.
     func sessionRecords(workspaceID: String?) -> [AgentChatSessionRecord] {
         registry.sessions(workspaceID: workspaceID)
-    }
-
-    /// Observe-floor detection: discover live codex/claude sessions from the
-    /// process table (no hooks required) and fold them into the registry.
-    /// Awaitable for tests/debug paths that need the updated registry before
-    /// proceeding.
-    func observeAgentProcesses() async {
-        await registry.observeAgentProcesses()
-    }
-
-    /// Waits briefly for one coalesced observe-floor scan before a list pull.
-    /// Returns false when the scan is still running at the deadline; the caller
-    /// can return the current registry snapshot and let the scan push deltas.
-    func observeAgentProcessesForListing(surfaceIDs: Set<UUID>?, waitUpTo timeout: Duration) async -> Bool {
-        await registry.observeAgentProcessesForListing(surfaceIDs: surfaceIDs, waitUpTo: timeout)
-    }
-
-    /// The registry record for a session (send path needs the terminal
-    /// binding).
-    ///
-    /// - Parameter sessionID: Raw session id.
-    /// - Returns: The record, or `nil` when unknown.
-    func sessionRecord(sessionID: String) -> AgentChatSessionRecord? {
-        registry.record(sessionID: sessionID)
-    }
-
-    /// Whether an ended session can still serve history without expensive
-    /// fallback scans. Live sessions stay visible before their JSONL exists;
-    /// ended sessions with missing JSONL only open to an unrecoverable error.
-    func hasBoundedReadableTranscript(_ record: AgentChatSessionRecord) -> Bool {
-        resolver.boundedTranscriptPath(for: record) != nil
-    }
-
-    /// Whether an ended session should remain visible in the list. Claude can be
-    /// checked cheaply from cwd/recorded path; Codex fallback scans its sessions
-    /// tree, so Codex rows stay listable and resolve fallback history on open.
-    func shouldListEndedSession(_ record: AgentChatSessionRecord) -> Bool {
-        switch record.agentKind {
-        case .codex:
-            return true
-        case .claude, .other:
-            return endedListability.shouldList(record, resolver: resolver, now: now())
-        }
-    }
-
-    /// Re-adopts one session's terminal bindings from the hook store; see
-    /// ``AgentChatSessionRegistry/refreshBindingsFromHookStore(sessionID:)``.
-    @discardableResult
-    func refreshSessionBindings(sessionID: String) async -> AgentChatSessionRecord? {
-        await registry.refreshBindingsFromHookStore(sessionID: sessionID)
     }
 
     /// cmux-authored resume re-bind (see
@@ -419,86 +350,6 @@ final class AgentChatTranscriptService {
             workspaceID: workspaceID,
             workingDirectory: workingDirectory
         )
-    }
-
-    /// Re-stamps a session's stored workspace id to the workspace its surface
-    /// currently lives in. cmux workspace ids regenerate on every Mac relaunch
-    /// while surface ids are stable, so a session created before the last
-    /// relaunch carries a stale `workspaceID`. The caller resolves the session's
-    /// live surface to its current workspace and calls this so the seed and the
-    /// live `descriptorChanged` pushes both scope to that workspace (the iOS
-    /// reducer is workspace-scoped and rejects stale-workspace live updates).
-    ///
-    /// - Parameters:
-    ///   - sessionID: The session to re-stamp.
-    ///   - workspaceID: The surface's current workspace UUID string.
-    func updateSessionWorkspace(sessionID: String, workspaceID: String) {
-        registry.update(sessionID: sessionID) { $0.workspaceID = workspaceID }
-    }
-
-    /// Serves one history page, starting the session's tailer on demand.
-    ///
-    /// - Parameters:
-    ///   - sessionID: The session to read.
-    ///   - beforeSeq: Strict upper bound, or `nil` for the newest page.
-    ///   - limit: Page size cap.
-    /// - Returns: The page, or `nil` when the session or transcript is
-    ///   unknown.
-    func history(sessionID: String, beforeSeq: Int?, limit: Int) async -> ChatHistoryPage? {
-        guard let record = registry.record(sessionID: sessionID) else { return nil }
-        // A user opening the chat is the right moment to retry a previously
-        // failed transcript resolution. Codex's recursive fallback is explicit
-        // history work, so perform it off the main actor.
-        failedResolutions.remove(sessionID)
-        let tailer: AgentChatTranscriptTailer
-        if let existing = tailers[sessionID] {
-            tailer = existing
-        } else {
-            let resolver = resolver
-            let initialPath = resolver.boundedTranscriptPath(for: record)
-            let fallbackPath: String?
-            if let initialPath {
-                fallbackPath = initialPath
-            } else {
-                fallbackPath = await fallbackResolutionCoordinator.resolve(for: record)
-            }
-            guard let currentRecord = registry.record(sessionID: sessionID) else { return nil }
-            failedResolutions.remove(sessionID)
-            guard let resolvedTailer = ensureTailer(for: currentRecord, resolvePath: {
-                resolver.boundedTranscriptPath(for: currentRecord) ?? fallbackPath
-            }) else {
-                return nil
-            }
-            tailer = resolvedTailer
-        }
-        await tailer.start()
-        let page = await tailer.history(beforeSeq: beforeSeq, limit: limit)
-        if record.title == nil, let title = await tailer.title {
-            registry.update(sessionID: sessionID) { $0.title = title }
-        }
-        return page
-    }
-
-    /// Debug-socket dump of every registry record plus tailer liveness.
-    func debugSessionDump() -> [[String: Any]] {
-        registry.sessions(workspaceID: nil).map { record in
-            var entry: [String: Any] = [
-                "session_id": record.sessionID,
-                "agent": record.agentKind.sourceName,
-                "state": String(describing: record.state),
-                "last_activity": record.lastActivityAt.timeIntervalSince1970,
-                "tailer_active": tailers[record.sessionID] != nil,
-                "resolution_failed": failedResolutions.contains(record.sessionID),
-            ]
-            entry["workspace_id"] = record.workspaceID
-            entry["surface_id"] = record.surfaceID
-            entry["transcript_path"] = record.transcriptPath
-            if let pid = record.pid {
-                entry["pid"] = pid
-                entry["pid_alive"] = kill(pid_t(pid), 0) == 0
-            }
-            return entry
-        }
     }
 
     // MARK: - Internals

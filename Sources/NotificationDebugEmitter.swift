@@ -39,11 +39,6 @@ final class NotificationDebugEmitter {
     private init() {}
 
     @discardableResult
-    func emit(kind: String, forceBanner: Bool) -> Bool {
-        emit(kind: kind, forceBanner: forceBanner, target: focusedTarget())
-    }
-
-    @discardableResult
     func emit(kind: String, forceBanner: Bool, target: NotificationDebugTarget?) -> Bool {
         if forceBanner {
             isModeEnabled = true

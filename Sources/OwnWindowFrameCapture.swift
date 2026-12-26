@@ -51,8 +51,6 @@ struct OwnWindowFrameCapture {
             guard activeLease == lease else { return }
             activeLease = nil
         }
-
-        var isClaimed: Bool { activeLease != nil }
     }
 
     private static let operationGate = OperationGate()

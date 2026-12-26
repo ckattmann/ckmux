@@ -10,7 +10,6 @@ import SwiftUI
 enum KeyboardShortcutSettings {
     static let didChangeNotification = Notification.Name("cmux.keyboardShortcutSettingsDidChange")
     static let actionUserInfoKey = "action"
-    static let settingsFileDisplayPath = "~/.config/cmux/cmux.json"
     static var settingsFileStore: KeyboardShortcutSettingsFileStore = .appLive {
         didSet { notifySettingsFileDidChange() }
     }
@@ -914,13 +913,6 @@ enum KeyboardShortcutSettings {
         return .accepted(shortcut)
     }
 
-    private static func normalizedSystemWideHotkeyShortcut(_ shortcut: StoredShortcut, for action: Action) -> StoredShortcut? {
-        guard case let .accepted(normalized) = normalizedSystemWideHotkeyShortcutResult(shortcut, for: action) else {
-            return nil
-        }
-        return normalized
-    }
-
     private static func conflictingAction(
         for proposedShortcut: StoredShortcut,
         excluding currentAction: Action
@@ -1063,18 +1055,6 @@ enum KeyboardShortcutSettings {
         }
     }
 
-    private static func storedShortcutForReplacement(
-        _ shortcut: StoredShortcut,
-        action: Action
-    ) -> StoredShortcut? {
-        switch action.resolvedRecordedShortcutIgnoringConflicts(shortcut) {
-        case let .accepted(normalizedShortcut):
-            return normalizedShortcut
-        case .rejected:
-            return nil
-        }
-    }
-
     private static func persistShortcut(
         _ shortcut: StoredShortcut,
         for action: Action,
@@ -1093,34 +1073,6 @@ enum KeyboardShortcutSettings {
 
         persistShortcut(storedShortcut, for: action)
         postDidChangeNotification(action: action)
-    }
-
-    static func swapShortcutConflict(
-        proposedShortcut: StoredShortcut,
-        currentAction: Action,
-        conflictingAction: Action,
-        previousShortcut: StoredShortcut
-    ) -> Bool {
-        guard !isManagedBySettingsFile(currentAction),
-              !isManagedBySettingsFile(conflictingAction),
-              conflictingAction.conflicts(with: proposedShortcut, proposedAction: currentAction, configuredShortcut: shortcut(for: conflictingAction)),
-              let resolvedCurrentShortcut = storedShortcutForReplacement(
-                proposedShortcut,
-                action: currentAction
-            ),
-            let resolvedConflictingShortcut = storedShortcutForReplacement(
-                previousShortcut,
-                action: conflictingAction
-            )
-        else {
-            return false
-        }
-
-        persistShortcut(resolvedCurrentShortcut, for: currentAction)
-        persistShortcut(resolvedConflictingShortcut, for: conflictingAction)
-        postDidChangeNotification(action: currentAction)
-        postDidChangeNotification(action: conflictingAction)
-        return true
     }
 
     static func notifySettingsFileDidChange(
@@ -1179,8 +1131,6 @@ enum SystemWideHotkeySettings {
     static let defaultEnabled = false
     static let action: KeyboardShortcutSettings.Action = .showHideAllWindows
 
-    static var defaultShortcut: StoredShortcut { action.defaultShortcut }
-
     static func isEnabled(defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: enabledKey) as? Bool ?? defaultEnabled
     }
@@ -1194,23 +1144,8 @@ enum SystemWideHotkeySettings {
         return KeyboardShortcutSettings.shortcut(for: action)
     }
 
-    static func setShortcut(_ shortcut: StoredShortcut) {
-        migrateLegacyShortcutIfNeeded()
-        KeyboardShortcutSettings.setShortcut(shortcut, for: action)
-    }
-
-    static func normalizedRecordedShortcutResult(
-        _ shortcut: StoredShortcut
-    ) -> KeyboardShortcutSettings.RecordedShortcutResolution {
-        action.normalizedRecordedShortcutResult(shortcut)
-    }
-
     static func normalizedRecordedShortcut(_ shortcut: StoredShortcut) -> StoredShortcut? {
         action.normalizedRecordedShortcut(shortcut)
-    }
-
-    static func isManagedBySettingsFile() -> Bool {
-        KeyboardShortcutSettings.isManagedBySettingsFile(action)
     }
 
     static func reset(defaults: UserDefaults = .standard) {
@@ -1232,14 +1167,6 @@ enum SystemWideHotkeySettings {
         let migratedShortcut = normalizedRecordedShortcut(shortcut) ?? shortcut
         guard let migratedData = try? JSONEncoder().encode(migratedShortcut) else { return }
         defaults.set(migratedData, forKey: action.defaultsKey)
-    }
-
-    private static func storedShortcut(defaults: UserDefaults = .standard) -> StoredShortcut? {
-        guard let data = defaults.data(forKey: action.defaultsKey),
-              let shortcut = try? JSONDecoder().decode(StoredShortcut.self, from: data) else {
-            return KeyboardShortcutSettings.settingsFileStore.override(for: action)
-        }
-        return shortcut
     }
 }
 
@@ -2367,11 +2294,6 @@ struct StoredShortcut: Codable, Equatable, Hashable {
         return firstStroke.menuItemKeyEquivalent
     }
 
-    static func from(event: NSEvent) -> StoredShortcut? {
-        guard let stroke = ShortcutStroke.from(event: event) else { return nil }
-        return StoredShortcut(first: stroke)
-    }
-
     func matches(
         event: NSEvent,
         layoutCharacterProvider: (UInt16, NSEvent.ModifierFlags) -> String? = KeyboardLayout.character(forKeyCode:modifierFlags:)
@@ -2608,14 +2530,4 @@ enum KeyboardShortcutRecorderActivity {
         }
     }
 
-#if DEBUG
-    static func resetForTesting(center: NotificationCenter = .default) {
-        // Keep test isolation from broadcasting stop-all UI notifications into unrelated live windows.
-        let wasActive = isAnyRecorderActive
-        activeRecorderCount = 0
-        if wasActive {
-            center.post(name: didChangeNotification, object: nil)
-        }
-    }
-#endif
 }

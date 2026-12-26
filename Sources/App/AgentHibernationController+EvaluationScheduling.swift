@@ -36,13 +36,6 @@ extension AgentHibernationController {
         return true
     }
 
-    func cancelEvaluation() {
-        if case let .running(_, task) = evaluationPhase {
-            task.cancel()
-        }
-        evaluationPhase = .idle
-    }
-
     private func finishEvaluation(id: UUID) {
         guard case let .running(activeID, _) = evaluationPhase,
               activeID == id else {

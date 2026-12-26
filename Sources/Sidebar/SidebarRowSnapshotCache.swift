@@ -17,16 +17,6 @@ final class SidebarRowSnapshotCache {
         return snapshotsById[id]
     }
 
-    /// Reconciles membership and settings from lifecycle events, outside rendering.
-    /// Reusing valid snapshots keeps membership changes scoped to new workspaces.
-    func reconcile(
-        workspaceIds: Set<UUID>,
-        presentationKey: SidebarWorkspaceSnapshotBuilder.PresentationKey,
-        snapshot: (UUID) -> SidebarWorkspaceSnapshotBuilder.Snapshot?
-    ) {
-        reconcile(workspaceIds: workspaceIds, presentationKey: { _ in presentationKey }, snapshot: snapshot)
-    }
-
     /// Same, for a key that differs per row (a row's color is part of its key).
     func reconcile(
         workspaceIds: Set<UUID>,

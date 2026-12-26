@@ -819,12 +819,6 @@ final class WindowTerminalPortal: NSObject {
     private let dividerOverlayView = SplitDividerOverlayView(frame: .zero)
     private let paneSwapOverlayView = PaneSwapSelectionOverlayView(frame: .zero)
 
-#if DEBUG
-    /// Compile-checked overlays for the divider z-order regression tests.
-    /// fileprivate-in-product visibility reached only through @testable.
-    var dividerOverlayForTesting: NSView { dividerOverlayView }
-    var paneSwapOverlayForTesting: NSView { paneSwapOverlayView }
-#endif
     private let chromeComposition = AppWindowChromeComposition()
     private var paneSwapSelectionObservers: [NSObjectProtocol] = []
     private var paneSwapSourceWorkspaceID: UUID?
@@ -1509,8 +1503,6 @@ final class WindowTerminalPortal: NSObject {
         entriesByHostedId[ObjectIdentifier(view)]
     }
 
-
-
     /// Repaints the overlay when what it would paint has changed.
     ///
     /// `SplitDividerOverlayView.draw` walks the whole window view tree from
@@ -1877,21 +1869,6 @@ final class WindowTerminalPortal: NSObject {
     func hostedViewNeedsPortalReattachForVisiblePresentation(withId hostedId: ObjectIdentifier) -> Bool {
         guard let entry = entriesByHostedId[hostedId], let hostedView = entry.hostedView, let anchor = entry.anchorView else { return true }
         return !entry.visibleInUI || anchor.window !== window || anchor.superview == nil || (installedReferenceView.map { !anchor.isDescendant(of: $0) } ?? false) || hostedView.superview !== hostView || hostedView.window !== window
-    }
-
-    func bind(
-        hostedView: GhosttySurfaceScrollView,
-        to anchorView: NSView,
-        visibleInUI: Bool,
-        zPriority: Int = 0
-    ) {
-        bind(
-            hostedView: hostedView,
-            to: anchorView,
-            visibleInUI: visibleInUI,
-            zPriority: zPriority,
-            syncLayout: true
-        )
     }
 
     fileprivate func bindUsingCommittedGeometry(
@@ -2945,11 +2922,6 @@ final class WindowTerminalPortal: NSObject {
         return nil
     }
 
-    func viewAtWindowPoint(_ windowPoint: NSPoint) -> NSView? {
-        guard let hit = hostedScrollViewAtWindowPoint(windowPoint) else { return nil }
-        return hit.view.hitTest(hit.point) ?? hit.view
-    }
-
     func terminalViewAtWindowPoint(_ windowPoint: NSPoint) -> GhosttyNSView? {
         guard let hit = hostedScrollViewAtWindowPoint(windowPoint) else { return nil }
         return hit.view.terminalViewForDrop(at: hit.point)
@@ -3264,13 +3236,6 @@ enum TerminalWindowPortalRegistry {
     }
 #endif
 
-    static func beginInteractiveGeometryResize(in window: NSWindow?) {
-        beginInteractiveGeometryResize(windowId: window.map(ObjectIdentifier.init))
-    }
-
-    static func endInteractiveGeometryResize(in window: NSWindow?) {
-        endInteractiveGeometryResize(windowId: window.map(ObjectIdentifier.init))
-    }
     /// The window of the pointer event AppKit is dispatching, for scoping a
     /// divider drag. `NSApp.currentEvent` keeps the last event AppKit
     /// dequeued, which can be an unrelated `appKitDefined` event from another
@@ -3354,18 +3319,6 @@ enum TerminalWindowPortalRegistry {
             interactiveGeometryResizeCountsByWindowId[windowId] = count - 1
         }
     }
-#if DEBUG
-    /// Test support: clears interactive geometry state after a failed test
-    /// whose balancing end call may not have run.
-    static func resetInteractiveGeometryStateForTesting() {
-        interactiveGeometryResizeCountsByWindowId.removeAll()
-        unscopedInteractiveGeometryResizeCount = 0
-        interactiveGeometryResizeOwnerWindowIds.removeAll()
-        unscopedInteractiveGeometryResizeOwnerIds.removeAll()
-        clearActiveSplitDividerDrag()
-        isPointerDragActiveForTesting = false
-    }
-#endif
 
     static func scheduleExternalGeometrySynchronizeForAllWindows(forceImmediate: Bool = true) {
         // Same latest-request-wins coalescing for callers that don't have a
@@ -3447,10 +3400,6 @@ enum TerminalWindowPortalRegistry {
             return false
         }
         return portal.isPresented(hostedView, hostedId: hostedId)
-    }
-    static func viewAtWindowPoint(_ windowPoint: NSPoint, in window: NSWindow) -> NSView? {
-        let portal = portal(for: window)
-        return portal.viewAtWindowPoint(windowPoint)
     }
     static func terminalViewAtWindowPoint(_ windowPoint: NSPoint, in window: NSWindow) -> GhosttyNSView? {
         let portal = portal(for: window)

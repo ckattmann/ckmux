@@ -22,13 +22,8 @@ enum MinimalModeChromeMetrics {
 enum HeaderChromeControlMetrics {
     static let buttonSize: CGFloat = 20
     static let iconSize: CGFloat = 12
-    static let iconFrameSize: CGFloat = 14
     static let cornerRadius: CGFloat = 6
     static let titlebarControlsLeadingPadding: CGFloat = 4
-
-    static func iconFrameSize(forIconSize iconSize: CGFloat) -> CGFloat {
-        max(Self.iconFrameSize, iconSize + 2)
-    }
 }
 
 enum RightSidebarChromeMetrics {
@@ -81,10 +76,6 @@ enum SidebarWorkspaceListMetrics {
     static let homeRowBottomGap: CGFloat = 12
     /// The Home row's hairline, this far under the row (v2 eval P1-2).
     static let homeRowHairlineGap: CGFloat = 6
-    /// While Home is selected: the "Workspaces" back row under the Home row
-    /// (a medium sidebar row) and the gap above Chief's conversation list.
-    static let homeBackRowHeight: CGFloat = 28
-    static let homeBackRowBottomGap: CGFloat = 4
 
     /// Home uses the ordinary workspace list; no overlay band is reserved.
     static let terminalOverviewRowHeight: CGFloat = 36
@@ -99,14 +90,6 @@ enum SidebarWorkspaceListMetrics {
     /// terminal-matched backdrop that washed out the selected row's top.
     static var topScrimHeight: CGFloat { firstRowTopOffset }
     static let bottomScrimHeight: CGFloat = homeRowTopOffset + 20
-
-    static var trailingAccessoryRightEdgeOffset: CGFloat {
-        rowOuterHorizontalPadding + rowContentHorizontalPadding
-    }
-
-    static func trailingAccessoryCenterOffset(controlWidth: CGFloat) -> CGFloat {
-        trailingAccessoryRightEdgeOffset + (controlWidth / 2)
-    }
 
     static var scrollTopInset: CGFloat {
         max(0, firstRowTopOffset - rowVerticalPadding)

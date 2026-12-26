@@ -692,15 +692,6 @@ extension TerminalController {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// Reads a required string while preserving an explicit empty value. Most
-    /// identifiers use ``surfaceString`` because empty means missing there.
-    /// Rename commands are different: an empty string is the wire-level clear
-    /// operation, while a missing or null value is a malformed request.
-    nonisolated static func surfaceStringPreservingEmpty(_ raw: Any?) -> String? {
-        guard let value = raw as? String else { return nil }
-        return value.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     nonisolated static func surfaceBool(_ raw: Any?) -> Bool? {
         if let value = raw as? Bool { return value }
         if let number = raw as? NSNumber { return number.boolValue }

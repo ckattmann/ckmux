@@ -30,10 +30,6 @@ enum CLISocketEnvironment {
 final class CLISocketSentryTelemetry {
     init(command: String, commandArgs: [String], socketPath: String, processEnv: [String: String]) {}
 
-    static func isFailOpenAgentHookAdmission(command: String, subcommand: String) -> Bool {
-        command == "hooks" && subcommand == "enqueue"
-    }
-
     func breadcrumb(_ message: String, data: [String: Any] = [:]) {}
 
     func captureError(

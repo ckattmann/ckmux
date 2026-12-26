@@ -30,10 +30,4 @@ struct TmuxWorkspacePaneOverlayRenderState: Equatable {
         self.flashReason = flashReason
         self.workspaceAttentionColor = workspaceAttentionColor
     }
-
-    func replacingWorkspaceAttentionColor(with color: WorkspaceAttentionColor) -> Self {
-        var copy = self
-        copy.workspaceAttentionColor = color
-        return copy
-    }
 }

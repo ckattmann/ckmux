@@ -134,10 +134,6 @@ final class SidebarWorkspaceTableController: NSObject, NSTableViewDataSource, NS
 
 #if DEBUG
     var reconfigurationProbe: (() -> Void)?
-    var dropTargetComputationProbe: (() -> Void)? {
-        get { dropTargetGeometry.computationProbe }
-        set { dropTargetGeometry.computationProbe = newValue }
-    }
 #endif
 
     deinit {

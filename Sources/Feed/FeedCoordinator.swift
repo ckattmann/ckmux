@@ -87,20 +87,6 @@ final class FeedCoordinator: @unchecked Sendable {
 
     private init() {}
 
-    /// Preserves the historical mobile Feed revision namespace. The Agent Feed
-    /// now contains workstream rows only, but the low notification lane keeps
-    /// a newly upgraded Mac from sending a revision lower than one cached by
-    /// an older phone. Notification changes do not emit `feed.changed`.
-    static func combinedMobileFeedRevision(
-        workstream: Int,
-        notifications: Int
-    ) -> Int {
-        guard notifications > 0 else { return max(0, workstream) }
-        let high = UInt64(max(0, workstream)) & 0xFFFF_FFFF
-        let low = UInt64(max(0, notifications)) & 0xFFFF_FFFF
-        return Int(truncatingIfNeeded: (high << 32) | low)
-    }
-
     /// Must be called once at app launch to install the store.
     @MainActor
     func install(
@@ -881,63 +867,6 @@ extension FeedCoordinator {
         return target
     }
 
-    /// Optimistically clears the Feed-owned needs-input overlay when the user
-    /// sends input to its terminal. Hook delivery remains authoritative and
-    /// will replace or remove this transient running state on the next event.
-    @MainActor
-    func noteExplicitInput(surfaceID: UUID, at: Date = Date()) {
-        for target in pendingAttentionTargetsBySurfaceID[surfaceID] ?? [] {
-            guard let attentionState = pendingAttentionStates[target] else { continue }
-            let owner = liveAttentionOwner(for: target, fallback: attentionState.fallbackOwner)
-            let ownsSurface: Bool
-            switch owner {
-            case .workspace(let workspace):
-                ownsSurface = target.panelId == surfaceID
-                    || workspace.surfaceOwnershipTarget(for: surfaceID)?.containerPanelID == target.panelId
-            case .dock:
-                ownsSurface = target.panelId == surfaceID
-            }
-            guard ownsSurface else { continue }
-
-            owner.setAgentLifecycle(
-                key: target.statusKey,
-                panelId: target.panelId,
-                lifecycle: .running
-            )
-            owner.setStatusEntry(
-                SidebarStatusEntry(
-                    key: target.statusKey,
-                    value: String(localized: "agent.generic.status.running", defaultValue: "Running"),
-                    icon: "bolt.fill",
-                    color: CmuxAccentColor.builtInAgentStatusHex,
-                    timestamp: at
-                ),
-                key: target.statusKey,
-                panelId: target.panelId
-            )
-            if let baseStatusKey = Self.baseStatusKey(forAttentionStatusKey: target.statusKey) {
-                owner.setAgentLifecycle(key: baseStatusKey, panelId: target.panelId, lifecycle: .running)
-                owner.setStatusEntry(
-                    SidebarStatusEntry(
-                        key: baseStatusKey,
-                        value: String(localized: "agent.generic.status.running", defaultValue: "Running"),
-                        icon: "bolt.fill",
-                        color: CmuxAccentColor.builtInAgentStatusHex,
-                        timestamp: at
-                    ),
-                    key: baseStatusKey,
-                    panelId: target.panelId
-                )
-            }
-            #if DEBUG
-            cmuxDebugLog(
-                "feed.attention.input surface=\(surfaceID.uuidString.prefix(8)) "
-                + "target=\(target.statusKey) state=running"
-            )
-            #endif
-        }
-    }
-
     @MainActor
     private func surfaceTransientAttention(
         event: WorkstreamEvent,
@@ -1009,12 +938,6 @@ extension FeedCoordinator {
         if !sharedWorkspaceStatusStillPending {
             owner.clearStatusEntry(key: target.statusKey, panelId: target.panelId)
         }
-    }
-
-    private static func baseStatusKey(forAttentionStatusKey key: String) -> String? {
-        let prefix = "cmux.feed.attention:"
-        guard key.hasPrefix(prefix) else { return nil }
-        return String(key.dropFirst(prefix.count))
     }
 
     /// Resolves a pending overlay's current mutation owner. A panel target is
@@ -1173,7 +1096,6 @@ private final class AttentionOverlayState {
     }
 }
 
-
 private final class SnapshotSlot: @unchecked Sendable {
     var value: [WorkstreamItem] = []
 }
@@ -1218,7 +1140,6 @@ extension FeedCoordinator {
     nonisolated func resolvePossibleSurfaceAsync(for workstreamId: String) async -> Bool {
         await sessionStoreLookup.resolve(workstreamId) != nil
     }
-
 
     nonisolated func resolveTarget(_ workstreamId: String) async -> FeedJumpResolver.Target? {
         await sessionStoreLookup.resolve(workstreamId)
@@ -1875,50 +1796,6 @@ private func normalizedFeedNotificationCWD(_ cwd: String?) -> String? {
 enum FeedSocketEncoding {
     private static let primaryTextLimit = 8_000
     private static let secondaryTextLimit = 2_000
-
-    /// The mobile Feed is a rendered event stream, so an item must carry at
-    /// least one field the phone can display or act on before it enters the
-    /// response. This gate keeps sparse persistence records from becoming
-    /// blank rows after the client maps them into a presentation model.
-    static func isMobileFeedRenderable(_ item: WorkstreamItem) -> Bool {
-        switch item.payload {
-        case .permissionRequest(let requestID, let toolName, _, _):
-            return hasText(requestID) && hasText(toolName)
-        case .exitPlan(let requestID, _, _):
-            return hasText(requestID)
-        case .question(let requestID, let questions):
-            guard hasText(requestID) else { return false }
-            return questions.contains { question in
-                hasText(question.header)
-                    || hasText(question.prompt)
-                    || question.options.contains { option in
-                        hasText(option.label) || hasText(option.description)
-                    }
-            }
-        case .toolUse, .userPrompt, .sessionStart, .sessionEnd:
-            return false
-        case .toolResult(let toolName, let result, let isError):
-            return isError && (hasText(toolName) || hasText(result))
-        case .assistantMessage(let text):
-            return hasText(text)
-        case .stop(let reason):
-            return hasText(reason)
-                || item.context.map { context in
-                    hasText(context.lastUserMessage)
-                        || hasText(context.assistantPreamble)
-                        || hasText(context.planSummary)
-                        || hasText(context.toolSummary)
-                } == true
-                || hasText(item.reply?.text)
-        case .todos(let todos):
-            return todos.contains { hasText($0.content) }
-        }
-    }
-
-    private static func hasText(_ value: String?) -> Bool {
-        guard let value else { return false }
-        return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 
     static func payload(for result: FeedCoordinator.IngestBlockingResult) -> [String: Any] {
         switch result {

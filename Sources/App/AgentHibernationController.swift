@@ -101,19 +101,6 @@ final class AgentHibernationController {
         updateTimerForCurrentSettings()
     }
 
-    func stop() {
-        timer?.cancel()
-        timer = nil
-        memoryPressureEvaluation?.task.cancel()
-        memoryPressureEvaluation = nil
-        AgentHibernationTrackingGate.setEnabled(false)
-        clearTrackingState()
-        if let settingsObserver {
-            NotificationCenter.default.removeObserver(settingsObserver)
-            self.settingsObserver = nil
-        }
-    }
-
     func recordTerminalInput(workspaceId: UUID, panelId: UUID, recordedAt: Date? = nil) {
         guard AgentHibernationTrackingGate.isEnabled() else { return }
         let key = AgentHibernationPanelKey(workspaceId: workspaceId, panelId: panelId)
@@ -476,20 +463,6 @@ final class AgentHibernationController {
             terminalPanel: terminalPanel,
             lineLimit: 12
         )
-    }
-
-    private func clearTrackingState() {
-        cancelEvaluation()
-        cancelPostTeardownRestoreTasks()
-        teardownValidationGeneration = teardownValidationGeneration &+ 1
-        activityByPanel.removeAll(keepingCapacity: false)
-        terminalInputByPanel.removeAll(keepingCapacity: false)
-        lifecycleChangeByPanel.removeAll(keepingCapacity: false)
-        teardownValidationEpochByPanel.removeAll(keepingCapacity: false)
-        unableToProtectByPanel.removeAll(keepingCapacity: false)
-        teardownInFlightByPanel.removeAll(keepingCapacity: false)
-        confirmations.removeAll(keepingCapacity: false)
-        tailFingerprintSamples.removeAll(keepingCapacity: false)
     }
 
     private func pruneTrackingState(

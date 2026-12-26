@@ -55,10 +55,6 @@ extension GhosttyNSView {
             || localRenderedFrameNotificationDemand.isActive
     }
 
-    var localRenderedFrameNotificationDemandIsActive: Bool {
-        localRenderedFrameNotificationDemand.isActive
-    }
-
     var renderedFrameSequence: UInt64 {
         (layer as? GhosttyMetalLayer)?.renderedFrameSequence ?? 0
     }

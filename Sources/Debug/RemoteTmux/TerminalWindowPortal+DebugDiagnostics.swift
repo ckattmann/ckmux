@@ -12,8 +12,6 @@ import AppKit
 /// boundary rather than the production portal type.
 @MainActor
 enum RemoteTmuxSizingDiagnostics {
-    static var sizingPassCount = 0
-    static var parityRearmCount = 0
     static var fullHierarchySyncCount = 0
     /// Executed external-geometry sync passes (not merely scheduled ones):
     /// the liveness counter for the deferred-hop chain — with static
@@ -24,76 +22,6 @@ enum RemoteTmuxSizingDiagnostics {
     /// whole window view tree in `SplitDividerOverlayView.draw`, so with
     /// static geometry this must not advance.
     static var dividerOverlayRepaintCount = 0
-}
-
-extension WindowTerminalPortal {
-    /// Hosted views whose frame has drifted from their anchor's — the
-    /// definitive "terminal drawn over chrome" detector: the portal paints
-    /// hosted content above SwiftUI at the anchor's rect, so any divergence
-    /// means content is covering chrome or a neighboring pane.
-    func misplacedHostedViewDescriptions(hostedViewIDs: Set<ObjectIdentifier>? = nil) -> [String] {
-        var descriptions: [String] = []
-        for (hostedViewID, entry) in entriesByHostedId {
-            if let hostedViewIDs, !hostedViewIDs.contains(hostedViewID) { continue }
-            guard let hosted = entry.hostedView,
-                  let anchor = entry.anchorView,
-                  entry.visibleInUI,
-                  !hosted.isHidden,
-                  hosted.superview != nil,
-                  anchor.window != nil else { continue }
-            let expected = expectedHostedFrameInHost(for: anchor)
-            let actual = hosted.frame
-            if abs(expected.origin.x - actual.origin.x) > 1.5
-                || abs(expected.origin.y - actual.origin.y) > 1.5
-                || abs(expected.width - actual.width) > 1.5
-                || abs(expected.height - actual.height) > 1.5 {
-                descriptions.append(
-                    "hosted=\(portalDebugToken(hosted))"
-                        + " actual=\(portalDebugFrame(actual))"
-                        + " anchor=\(portalDebugFrame(expected))"
-                )
-            }
-        }
-        return descriptions
-    }
-
-    /// Logs the widest anchor's superview chain so the first view wider than
-    /// its window identifies a content-derived ideal on the SwiftUI side.
-    func debugLogWidestAnchorChain(hostedViewIDs: Set<ObjectIdentifier>? = nil) {
-        let anchors: [NSView] = entriesByHostedId.compactMap { element -> NSView? in
-            let (hostedViewID, entry) = element
-            if let hostedViewIDs, !hostedViewIDs.contains(hostedViewID) { return nil }
-            return entry.anchorView
-        }
-            .filter { $0.window != nil }
-        guard let anchor = anchors.max(by: { $0.bounds.width < $1.bounds.width }) else { return }
-        var node: NSView? = anchor
-        var depth = 0
-        while let current = node, depth < 60 {
-            cmuxDebugLog(
-                "portal.anchor.chain [\(depth)] \(String(describing: type(of: current)))"
-                    + " w=\(Int(current.frame.width))"
-            )
-            node = current.superview
-            depth += 1
-        }
-    }
-}
-
-extension TerminalWindowPortalRegistry {
-    static func misplacedHostedViewDescriptions(
-        for window: NSWindow,
-        hostedViewIDs: Set<ObjectIdentifier>? = nil
-    ) -> [String] {
-        let portal = portalsByWindowId[ObjectIdentifier(window)]
-        let descriptions = portal?.misplacedHostedViewDescriptions(
-            hostedViewIDs: hostedViewIDs
-        ) ?? []
-        if !descriptions.isEmpty {
-            portal?.debugLogWidestAnchorChain(hostedViewIDs: hostedViewIDs)
-        }
-        return descriptions
-    }
 }
 
 extension WindowTerminalPortal {
@@ -162,21 +90,9 @@ extension WindowTerminalPortal {
             visibleInvalidAnchorEntryCount: visibleInvalidAnchorEntryCount
         )
     }
-
-    func debugEntryCount() -> Int {
-        entriesByHostedId.count
-    }
-
-    func debugHostedSubviewCount() -> Int {
-        hostView.subviews.count
-    }
 }
 
 extension TerminalWindowPortalRegistry {
-    static func debugPortalCount() -> Int {
-        portalsByWindowId.count
-    }
-
     static func debugPortalStats() -> [String: Any] {
         var portals: [[String: Any]] = []
         var totals: [String: Int] = [

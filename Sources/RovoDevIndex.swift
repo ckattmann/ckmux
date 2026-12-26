@@ -36,24 +36,4 @@ extension SessionIndexStore {
         }
     }
 
-    #if DEBUG
-    nonisolated static func loadRovoDevEntriesForTesting(
-        sessionsRoot: String,
-        needle: String = "",
-        cwdFilter: String? = nil,
-        offset: Int = 0,
-        limit: Int = 100
-    ) -> SearchOutcome {
-        let bag = ErrorBag()
-        let entries = loadRovoDevEntries(
-            needle: needle,
-            cwdFilter: cwdFilter,
-            offset: offset,
-            limit: limit,
-            errorBag: bag,
-            sessionsRoot: sessionsRoot
-        )
-        return SearchOutcome(entries: entries, errors: bag.snapshot())
-    }
-    #endif
 }

@@ -7,10 +7,6 @@ struct PortListenerScanResult: Sendable {
     let globallyComplete: Bool
     let incompletePIDs: Set<Int>
 
-    var completeness: PortScanCompleteness {
-        globallyComplete && incompletePIDs.isEmpty ? .complete : .incomplete
-    }
-
     func completeness(for pids: Set<Int>) -> PortScanCompleteness {
         guard !pids.isEmpty else { return .complete }
         return globallyComplete && incompletePIDs.isDisjoint(with: pids)

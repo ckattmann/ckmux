@@ -48,15 +48,6 @@ extension Workspace {
     }
 
     func forkAgentConversationContextMenuOpenAvailability(
-        forPanelId panelId: UUID
-    ) -> WorkspaceForkAgentConversationAvailability {
-        forkAgentConversationContextMenuOpenAvailability(
-            forPanelId: panelId,
-            liveAgentIndex: .shared
-        )
-    }
-
-    func forkAgentConversationContextMenuOpenAvailability(
         forPanelId panelId: UUID,
         liveAgentIndex: SharedLiveAgentIndex
     ) -> WorkspaceForkAgentConversationAvailability {

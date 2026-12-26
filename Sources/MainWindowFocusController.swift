@@ -154,14 +154,6 @@ final class MainWindowFocusController {
         publishFeedFocusSnapshot()
     }
 
-    func rememberRightSidebarMode(_ mode: RightSidebarMode) {
-        rememberedRightSidebarMode = mode
-        if mode != .feed {
-            feedSelectedItemId = nil
-        }
-        publishFeedFocusSnapshot()
-    }
-
     func noteTerminalInteraction(workspaceId: UUID, panelId: UUID) {
         noteMainPanelInteraction(workspaceId: workspaceId, panelId: panelId)
     }
@@ -399,16 +391,6 @@ final class MainWindowFocusController {
     func syncAfterResponderChange() {
         syncAfterResponderChange(responder: window?.firstResponder)
     }
-
-#if DEBUG
-    var debugPendingRightSidebarFocusMode: RightSidebarMode? {
-        rightSidebarFocusState.request?.mode
-    }
-
-    func debugSyncAfterResponderChange(responder: NSResponder?) {
-        syncAfterResponderChange(responder: responder)
-    }
-#endif
 
     private func syncAfterResponderChange(responder: NSResponder?) {
         guard let responder else {

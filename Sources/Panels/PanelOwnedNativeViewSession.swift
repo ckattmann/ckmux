@@ -51,18 +51,4 @@ final class PanelOwnedNativeViewSession<View: NSView> {
         }
         ownedView = nil
     }
-
-    @discardableResult
-    func dismantle(_ view: View) -> Bool {
-        let viewId = ObjectIdentifier(view)
-        guard !dismantledViews.contains(viewId) else { return false }
-        retiredViews.insert(viewId)
-        dismantledViews.insert(viewId)
-        let dismantledOwnedView = ownedView === view
-        if dismantledOwnedView {
-            ownedView = nil
-        }
-        dismantleView(view)
-        return dismantledOwnedView
-    }
 }

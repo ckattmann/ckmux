@@ -47,7 +47,6 @@ final class CmuxFeatureFlags {
     private nonisolated static let mobileTaskComposerDefault = true
     private static let goPlanDefault = false
     private static let agentInboxQuickViewDefault = false
-    nonisolated static let cloudMachinesDefault = true
     private nonisolated static let conversationSidebarDefault = false
 
     private static let overrideKeyPrefix = "cmux.flags.override."
@@ -56,7 +55,6 @@ final class CmuxFeatureFlags {
     private static let releaseControlDistinctIDKey = "cmux.flags.releaseControlDistinctID"
     private static let releaseControlDistinctIDPrefix =
         releaseControlProductWideDistinctID + "-"
-    private nonisolated static let maximumPostHogControlPlaneResponseBytes = 1_048_576
 
     // FLAG(key: sidebar-appkit-list-experiment, owner: lawrencecchen,
     //      reviewBy: 2026-11-16, defaultWhenUnavailable: true)
@@ -378,22 +376,6 @@ final class CmuxFeatureFlags {
         effectiveValue(for: Self.appKitSidebarListFlag)
     }
 
-    var isMobileWorkspaceChangesEnabled: Bool {
-        effectiveValue(for: Self.mobileWorkspaceChangesFlag)
-    }
-
-    var isMobileTerminalFilesChipEnabled: Bool {
-        effectiveValue(for: Self.mobileTerminalFilesChipFlag)
-    }
-
-    var isMobileTaskComposerEnabled: Bool {
-        effectiveValue(for: Self.mobileTaskComposerFlag)
-    }
-
-    var isGoPlanEnabled: Bool {
-        effectiveValue(for: Self.goPlanFlag)
-    }
-
     var isAgentInboxQuickViewEnabled: Bool {
         effectiveValue(for: Self.agentInboxQuickViewFlag)
     }
@@ -545,22 +527,6 @@ final class CmuxFeatureFlags {
         postChangeIfNeeded(previousResolutions: previousResolutions)
     }
 
-    static func postHogControlPlaneRequest(
-        telemetryEnabled: Bool = TelemetrySettings.enabledForCurrentLaunch,
-        defaults: UserDefaults = .standard,
-        bundle: Bundle = .main
-    ) -> URLRequest? {
-        let target = releaseControlTarget(
-            telemetryEnabled: telemetryEnabled,
-            defaults: defaults,
-            bundle: bundle
-        )
-        return postHogControlPlaneRequest(
-            distinctID: target.distinctID,
-            personProperties: target.personProperties
-        )
-    }
-
     private static func releaseControlTarget(
         telemetryEnabled: Bool,
         defaults: UserDefaults,
@@ -616,66 +582,12 @@ final class CmuxFeatureFlags {
         #endif
     }
 
-    nonisolated private static func postHogControlPlaneRequest(
-        distinctID: String,
-        personProperties: [String: String]
-    ) -> URLRequest? {
-        guard let url = URL(string: "https://cmux.com/api/client-config") else { return nil }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 10
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let context: [String: Any] = personProperties.isEmpty
-            ? [:]
-            : ["personProperties": personProperties]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "distinctId": distinctID,
-            "context": context,
-        ])
-        return request
-    }
-
     nonisolated private static func loadPostHogControlPlaneFlags(
         distinctID: String,
         personProperties: [String: String]
     ) async -> [String: Bool]? {
         _ = (distinctID, personProperties)
         return nil
-    }
-
-    nonisolated static func boundedPostHogControlPlaneData<Bytes: AsyncSequence>(
-        from bytes: Bytes,
-        maximumByteCount: Int
-    ) async throws -> Data? where Bytes.Element == UInt8 {
-        guard maximumByteCount >= 0 else { return nil }
-        var data = Data()
-        data.reserveCapacity(min(maximumByteCount, 16 * 1_024))
-        for try await byte in bytes {
-            guard data.count < maximumByteCount else { return nil }
-            data.append(byte)
-        }
-        return data
-    }
-
-    nonisolated static func postHogControlPlaneFlagValues(
-        from data: Data
-    ) -> [String: Bool]? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              object["errorsWhileComputingFlags"] as? Bool == false,
-              let values = object["featureFlags"] as? [String: Any] else { return nil }
-        return values.reduce(into: [String: Bool]()) { result, entry in
-            if let value = entry.value as? Bool {
-                result[entry.key] = value
-            } else if let value = entry.value as? NSNumber {
-                result[entry.key] = value.boolValue
-            } else if let value = entry.value as? String {
-                switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-                case "true", "1", "yes", "on": result[entry.key] = true
-                case "false", "0", "no", "off": result[entry.key] = false
-                default: break
-                }
-            }
-        }
     }
 
     func effectiveValue(for definition: CmuxFeatureFlagDefinition) -> Bool {
@@ -693,10 +605,6 @@ final class CmuxFeatureFlags {
 
     func overrideValue(for definition: CmuxFeatureFlagDefinition) -> Bool? {
         localOverridesByKey[definition.key]
-    }
-
-    func remoteValue(for definition: CmuxFeatureFlagDefinition) -> Bool? {
-        remoteValuesByKey[definition.key]
     }
 
     func setOverride(_ value: Bool?, for definition: CmuxFeatureFlagDefinition) {
@@ -724,21 +632,6 @@ final class CmuxFeatureFlags {
             defaults.removeObject(forKey: Self.overrideDefaultsKey(for: definition.key))
         }
         guard clearedAnyOverride else { return }
-        recomputeEffectiveValues()
-        postChangeIfNeeded(previousResolutions: previousResolutions)
-    }
-
-    func applyLoadedFlags() {
-        let previousResolutions = resolutionsByKey
-        for definition in Self.allFlags {
-            if let value = Self.coerceBoolFlagValue(remoteFlagValueProvider(definition.key)) {
-                remoteValuesByKey[definition.key] = value
-                defaults.set(value, forKey: Self.remoteCacheKey(for: definition.key))
-            } else if remoteValuesByKey[definition.key] == true {
-                remoteValuesByKey.removeValue(forKey: definition.key)
-                defaults.removeObject(forKey: Self.remoteCacheKey(for: definition.key))
-            }
-        }
         recomputeEffectiveValues()
         postChangeIfNeeded(previousResolutions: previousResolutions)
     }
@@ -786,35 +679,6 @@ final class CmuxFeatureFlags {
         if let numberValue = value as? NSNumber {
             return numberValue.boolValue
         }
-        return nil
-    }
-
-    nonisolated static func coerceBoolFlagValue(_ value: Any?, default fallback: Bool) -> Bool {
-        coerceBoolFlagValue(value) ?? fallback
-    }
-
-    nonisolated static func coerceBoolFlagValue(_ value: Any?) -> Bool? {
-        guard let value else { return nil }
-
-        if let boolValue = value as? Bool {
-            return boolValue
-        }
-
-        if let numberValue = value as? NSNumber {
-            return numberValue.boolValue
-        }
-
-        if let stringValue = value as? String {
-            switch stringValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-            case "true":
-                return true
-            case "false":
-                return false
-            default:
-                return nil
-            }
-        }
-
         return nil
     }
 }

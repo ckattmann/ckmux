@@ -56,20 +56,6 @@ final class TerminalClipboardInputSequencer<Event, RequestID: Hashable & Sendabl
         }
     }
 
-    func beginRequest(
-        id: RequestID,
-        epoch: UInt64 = 0,
-        onOverflow: @escaping () -> Void = {}
-    ) {
-        activeRequests[id] = ActiveRequest(
-            epoch: epoch,
-            defersInput: true,
-            reservationOrder: nextRegistrationOrder(),
-            onOverflow: onOverflow,
-            readyCompletion: nil
-        )
-    }
-
     /// Tracks a non-paste clipboard request without blocking terminal input.
     func beginUnsequencedRequest(
         id: RequestID,
@@ -285,14 +271,6 @@ final class TerminalClipboardInputSequencer<Event, RequestID: Hashable & Sendabl
                 .filter { $0.epoch == epoch }
                 .map(\.order)
                 .min()
-        }
-    }
-
-    private nonisolated func nextRegistrationOrder() -> UInt64 {
-        reservedAdmissions.withLock { state in
-            let order = state.nextOrder
-            state.nextOrder &+= 1
-            return order
         }
     }
 

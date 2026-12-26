@@ -90,15 +90,6 @@ struct WindowInputRoutingContext: Equatable {
             || eventType == .mouseMoved
     }
 
-    var allowsBrowserPortalDragRouting: Bool {
-        switch eventKind {
-        case .pointerDrag, .pointerHover:
-            return true
-        case .noEvent, .keyboard, .pointerDown, .pointerUp, .scroll, .appKitRouting, .other:
-            return false
-        }
-    }
-
     var allowsTerminalPortalDragRouting: Bool {
         eventKind == .pointerDrag || eventKind == .pointerUp
     }
@@ -117,10 +108,6 @@ struct WindowInputRoutingContext: Equatable {
 
     static func allowsWorkspaceDropOverlayHitTesting(eventType: NSEvent.EventType?) -> Bool {
         WindowInputRoutingContext(eventType: eventType).allowsWorkspaceDropOverlayHitTesting
-    }
-
-    static func allowsTerminalPortalDragRouting(eventType: NSEvent.EventType?) -> Bool {
-        WindowInputRoutingContext(eventType: eventType).allowsTerminalPortalDragRouting
     }
 
     private static func kind(for eventType: NSEvent.EventType?) -> EventKind {

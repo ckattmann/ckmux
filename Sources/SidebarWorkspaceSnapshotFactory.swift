@@ -422,43 +422,6 @@ struct SidebarWorkspaceSnapshotFactory {
         }
     }
 
-    private func compactDirectoryCandidatesList(orderedPanelIds: [UUID]) -> [String] {
-        let home = SidebarPathFormatter.homeDirectoryPath
-        let directories = workspace.sidebarDisplayedDirectoriesInDisplayOrder(orderedPanelIds: orderedPanelIds)
-        guard !directories.isEmpty else { return [] }
-        if !settings.usesLastSegmentPath {
-            let joined = directories
-                .map {
-                    $0.isDisplayLabel
-                        ? $0.text
-                        : SidebarPathFormatter.shortenedPath($0.text, homeDirectoryPath: home)
-                }
-                .filter { !$0.isEmpty }
-                .joined(separator: " | ")
-            return joined.isEmpty ? [] : [joined]
-        }
-        let candidates = directories
-            .map {
-                $0.isDisplayLabel
-                    ? [$0.text]
-                    : SidebarPathFormatter.pathCandidates($0.text, homeDirectoryPath: home)
-            }
-            .filter { !$0.isEmpty }
-        guard !candidates.isEmpty else { return [] }
-
-        var indices = Array(repeating: 0, count: candidates.count)
-        var result: [String] = []
-        while true {
-            let joined = zip(indices, candidates).map { $1[$0] }.joined(separator: " | ")
-            if !joined.isEmpty, result.last != joined { result.append(joined) }
-            guard let index = indices.indices.last(where: {
-                indices[$0] < candidates[$0].count - 1
-            }) else { break }
-            indices[index] += 1
-        }
-        return result
-    }
-
     /// Inputs for the compact status glyph. Read independently of detail
     /// visibility: like the loading spinner, the glyph is a live status
     /// signal that stays on the title line when the detail rows are hidden.

@@ -88,14 +88,6 @@ extension Workspace {
         return false
     }
 
-    /// Fails a pending wake check directly. The normal paths are the
-    /// command-ended signal and the deadline; this entry point keeps the
-    /// failure presentation testable without driving a real resume.
-    func failAgentWakeVerification(panelId: UUID, reason: AgentWakeFailureReason) {
-        guard agentWakeVerificationsByPanelId[panelId]?.state == .pending else { return }
-        applyAgentWakeVerificationState(.failed(reason), panelId: panelId)
-    }
-
     /// Closes the failure banner and forgets the check.
     func dismissAgentWakeFailure(panelId: UUID) {
         discardAgentWakeVerification(panelId: panelId)

@@ -63,11 +63,6 @@ extension CmuxTopProcessSnapshot {
         }
     }
 
-    static func allProcesses(includeProcessDetails: Bool, includeCMUXScope: Bool) async -> [CmuxTopProcessInfo] {
-        let snapshot = await capture(includeProcessDetails: includeProcessDetails, includeCMUXScope: includeCMUXScope, includeResources: false)
-        return Array(snapshot.processesByPID.values)
-    }
-
     private static func defaultProcessSnapshotService() -> ProcessSnapshotService<CmuxTopProcessCapture, CmuxTopProcessFields> {
         AppDelegate.shared?.processSnapshotService ?? makeProcessSnapshotService()
     }

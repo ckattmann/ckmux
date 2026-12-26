@@ -58,14 +58,6 @@ final class SidebarWorkspaceTableRowHeightCache {
         )
     }
 
-    func prepareHostedRowsIfWidthChanged(
-        _ rows: [SidebarWorkspaceTableRowConfiguration],
-        columnWidth: CGFloat
-    ) -> IndexSet? {
-        guard columnWidth > 0, preparedColumnWidth != columnWidth else { return nil }
-        return prepareHostedRows(rows, columnWidth: columnWidth)
-    }
-
     /// Measures only missing or invalid entries. Call from render updates or
     /// viewport-width notifications, never from `heightOfRow`.
     ///

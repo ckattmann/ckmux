@@ -1451,24 +1451,6 @@ struct TitlebarDoubleClickMonitorView: NSViewRepresentable {
     }
 }
 
-func shouldHandleMinimalModeTitlebarDoubleClick(
-    isEnabled: Bool,
-    clickCount: Int,
-    point: NSPoint,
-    bounds: NSRect,
-    topStripHeight: CGFloat
-) -> Bool {
-    guard clickCount >= 2 else {
-        return false
-    }
-    return isPointInMinimalModeTitlebarBand(
-        isEnabled: isEnabled,
-        point: point,
-        bounds: bounds,
-        topStripHeight: topStripHeight
-    )
-}
-
 func isPointInMinimalModeTitlebarBand(
     isEnabled: Bool,
     point: NSPoint,
@@ -1531,24 +1513,6 @@ func isMainWorkspaceWindow(_ window: NSWindow) -> Bool {
     return raw == "cmux.main" || raw.hasPrefix("cmux.main.")
 }
 
-func shouldHandleMinimalModeWindowTitlebarDoubleClick(
-    isMinimalMode: Bool,
-    isFullScreen: Bool,
-    isMainWindow: Bool,
-    clickCount: Int,
-    locationInWindow: NSPoint,
-    contentBounds: NSRect,
-    titlebarBandHeight: CGFloat
-) -> Bool {
-    shouldHandleMinimalModeTitlebarDoubleClick(
-        isEnabled: isMinimalMode && !isFullScreen && isMainWindow,
-        clickCount: clickCount,
-        point: locationInWindow,
-        bounds: contentBounds,
-        topStripHeight: titlebarBandHeight
-    )
-}
-
 func isMinimalModeWindowTitlebarClickCandidate(
     isMinimalMode: Bool,
     isFullScreen: Bool,
@@ -1562,49 +1526,6 @@ func isMinimalModeWindowTitlebarClickCandidate(
         point: locationInWindow,
         bounds: contentBounds,
         topStripHeight: titlebarBandHeight
-    )
-}
-
-func shouldHandleMinimalModeWindowTitlebarDoubleClick(
-    window: NSWindow,
-    event: NSEvent,
-    defaults: UserDefaults = .standard
-) -> Bool {
-    let contentBounds = window.contentView?.bounds ?? NSRect(
-        x: 0,
-        y: 0,
-        width: window.frame.width,
-        height: window.frame.height
-    )
-    return shouldHandleMinimalModeWindowTitlebarDoubleClick(
-        isMinimalMode: WorkspacePresentationModeSettings.isMinimal(defaults: defaults),
-        isFullScreen: window.styleMask.contains(.fullScreen),
-        isMainWindow: isMainWorkspaceWindow(window),
-        clickCount: event.clickCount,
-        locationInWindow: event.locationInWindow,
-        contentBounds: contentBounds,
-        titlebarBandHeight: minimalModeTitlebarDoubleClickBandHeight(for: window)
-    )
-}
-
-func isMinimalModeWindowTitlebarClickCandidate(
-    window: NSWindow,
-    event: NSEvent,
-    defaults: UserDefaults = .standard
-) -> Bool {
-    let contentBounds = window.contentView?.bounds ?? NSRect(
-        x: 0,
-        y: 0,
-        width: window.frame.width,
-        height: window.frame.height
-    )
-    return isMinimalModeWindowTitlebarClickCandidate(
-        isMinimalMode: WorkspacePresentationModeSettings.isMinimal(defaults: defaults),
-        isFullScreen: window.styleMask.contains(.fullScreen),
-        isMainWindow: isMainWorkspaceWindow(window),
-        locationInWindow: event.locationInWindow,
-        contentBounds: contentBounds,
-        titlebarBandHeight: minimalModeTitlebarDoubleClickBandHeight(for: window)
     )
 }
 

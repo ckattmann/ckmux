@@ -8,24 +8,6 @@ struct WorkspaceTerminalFontSizeDrainBudget {
     private(set) var liveActionUpperBound = 0
     private(set) var requestVisitCount = 0
 
-    mutating func reserve(
-        panelHasLiveSurface: Bool,
-        nativeActionUpperBound: Int
-    ) -> Bool {
-        guard nativeActionUpperBound >= 0,
-              panelVisitCount < Self.maximumPanelVisitsPerDrain,
-              !panelHasLiveSurface
-                || liveActionUpperBound + nativeActionUpperBound
-                    <= Self.maximumLiveActionsPerDrain else {
-            return false
-        }
-        panelVisitCount += 1
-        if panelHasLiveSurface {
-            liveActionUpperBound += nativeActionUpperBound
-        }
-        return true
-    }
-
     mutating func reservePanelVisit() -> Bool {
         guard panelVisitCount < Self.maximumPanelVisitsPerDrain else {
             return false

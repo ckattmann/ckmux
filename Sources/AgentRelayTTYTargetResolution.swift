@@ -50,25 +50,6 @@ extension Workspace {
         }
     }
 
-    /// Resolves one authenticated remote workspace without inspecting another
-    /// relay's TTY namespace.
-    func agentDeliveryTarget(forReportedTTYName ttyName: String) -> AgentDeliveryTargetCandidate? {
-        guard isRemoteWorkspace else { return nil }
-        var candidates = runtimeReportedRemoteTTYCandidates(
-            authenticatedWorkspaceID: id
-        )
-        for dock in DockSplitStore.liveRemoteTerminalStores(
-            presentationWorkspaceID: id
-        ) {
-        }
-        let resolver = TerminalCallerTTYResolver(reportedCandidates: candidates)
-        guard let binding = resolver.binding(for: ttyName) else { return nil }
-        return AgentDeliveryTargetCandidate(
-            workspaceId: binding.workspaceId,
-            surfaceId: binding.surfaceId
-        )
-    }
-
     /// Keeps the launch attempt with a live remote terminal even when its new
     /// container is an ordinary workspace with no remote configuration.
     func restoreTransferredRelayTTYIdentity(from transfer: DetachedSurfaceTransfer) {

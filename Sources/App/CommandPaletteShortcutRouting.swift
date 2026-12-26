@@ -44,23 +44,6 @@ func commandPaletteSelectionDeltaForKeyboardNavigation(
 }
 
 @MainActor
-func commandPaletteSelectionDeltaForKeyboardNavigation(
-    flags: NSEvent.ModifierFlags,
-    chars: String,
-    keyCode: UInt16,
-    layoutCharacterProvider: (UInt16, NSEvent.ModifierFlags) -> String? = KeyboardLayout.character(forKeyCode:modifierFlags:)
-) -> Int? {
-    commandPaletteSelectionDeltaForKeyboardNavigation(
-        flags: flags,
-        chars: chars,
-        keyCode: keyCode,
-        nextShortcut: KeyboardShortcutSettings.shortcutIfBound(for: .commandPaletteNext),
-        previousShortcut: KeyboardShortcutSettings.shortcutIfBound(for: .commandPalettePrevious),
-        layoutCharacterProvider: layoutCharacterProvider
-    )
-}
-
-@MainActor
 func contextAwareCommandPaletteSelectionDelta(
     for event: NSEvent
 ) -> Int? {

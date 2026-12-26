@@ -118,52 +118,6 @@ final class TerminalImageTransferOperation: @unchecked Sendable {
 }
 
 enum TerminalImageTransferPlanner {
-    static func plan(
-        pasteboard: NSPasteboard,
-        mode: TerminalImageTransferMode,
-        target: TerminalImageTransferTarget
-    ) -> TerminalImageTransferPlan {
-        plan(
-            preparedContent: prepareSynchronously(pasteboard: pasteboard, mode: mode),
-            target: target,
-            mode: mode
-        )
-    }
-
-    static func plan(
-        pasteboard: NSPasteboard,
-        mode: TerminalImageTransferMode,
-        resolveTarget: () -> TerminalImageTransferTarget
-    ) -> TerminalImageTransferPlan {
-        let preparedContent = prepareSynchronously(pasteboard: pasteboard, mode: mode)
-        switch preparedContent {
-        case .insertText, .reject, .rejectOversizedImage:
-            return plan(preparedContent: preparedContent, target: .local, mode: mode)
-        case .fileURLs:
-            return plan(preparedContent: preparedContent, target: resolveTarget(), mode: mode)
-        }
-    }
-
-    static func prepare(
-        pasteboard: NSPasteboard,
-        mode: TerminalImageTransferMode
-    ) -> TerminalImageTransferPreparedContent {
-        prepareSynchronously(pasteboard: pasteboard, mode: mode)
-    }
-
-    @MainActor
-    static func prepare(
-        pasteboard: NSPasteboard,
-        mode: TerminalImageTransferMode,
-        using preparationService: TerminalImageTransferPreparationService
-    ) async -> TerminalImageTransferPreparedContent {
-        let request = TerminalPasteboardReadRequest(pasteboard: pasteboard)
-        return await preparationService.prepare(
-            request: request,
-            mode: mode
-        )
-    }
-
     /// Like ``prepare(pasteboard:mode:using:)``, but also reports why an
     /// accepted request produced no content (for example, a worker timeout).
     @MainActor
@@ -217,21 +171,6 @@ enum TerminalImageTransferPlanner {
     }
 
     static func plan(
-        preparedContent: TerminalImageTransferPreparedContent,
-        target: TerminalImageTransferTarget,
-        mode: TerminalImageTransferMode = .paste
-    ) -> TerminalImageTransferPlan {
-        switch preparedContent {
-        case .insertText(let text):
-            return .insertText(text)
-        case .fileURLs(let fileURLs):
-            return plan(fileURLs: fileURLs, target: target, mode: mode)
-        case .reject, .rejectOversizedImage:
-            return .reject
-        }
-    }
-
-    static func plan(
         fileURLs: [URL],
         target: TerminalImageTransferTarget,
         mode: TerminalImageTransferMode = .paste
@@ -257,27 +196,6 @@ enum TerminalImageTransferPlanner {
             }
             return .uploadFiles(fileURLs, remoteTarget)
         }
-    }
-
-    @discardableResult
-    static func executeForTesting(
-        plan: TerminalImageTransferPlan,
-        operation: TerminalImageTransferOperation? = nil,
-        uploadWorkspaceRemote: ([URL], TerminalImageTransferOperation, @escaping (Result<[String], Error>) -> Void) -> Void,
-        insertText: @escaping (String) -> Void,
-        scheduleAfter: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-        },
-        onFailure: @escaping (Error) -> Void
-    ) -> TerminalImageTransferOperation? {
-        execute(
-            plan: plan,
-            operation: operation,
-            uploadWorkspaceRemote: uploadWorkspaceRemote,
-            insertText: insertText,
-            scheduleAfter: scheduleAfter,
-            onFailure: onFailure
-        )
     }
 
     @discardableResult

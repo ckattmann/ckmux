@@ -461,13 +461,6 @@ final class FilePreviewDragRegistry {
         return id
     }
 
-    func consume(id: UUID, now: Date = Date()) -> FilePreviewDragEntry? {
-        lock.lock()
-        defer { lock.unlock() }
-        sweepExpiredLocked(now: now)
-        return pending.removeValue(forKey: id)?.entry
-    }
-
     func contains(id: UUID, now: Date = Date()) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -491,12 +484,6 @@ final class FilePreviewDragRegistry {
     func discardExpired(now: Date = Date()) {
         lock.lock()
         sweepExpiredLocked(now: now)
-        lock.unlock()
-    }
-
-    func discardAll() {
-        lock.lock()
-        pending.removeAll()
         lock.unlock()
     }
 
@@ -606,18 +593,6 @@ final class FilePreviewDragPasteboardWriter: NSPasteboardItem {
             return nil
         }
         return transfer.tab.id
-    }
-
-    static func dragID(
-        from pasteboard: NSPasteboard,
-        registry: TabDragTransferRegistry? = nil
-    ) -> UUID? {
-        if let registry {
-            return registry.resolve(from: pasteboard)?.tab.id.uuid
-        }
-        return AppDelegate.shared?.liveTabDragCapabilityResolver
-            .resolve(from: pasteboard)?
-            .tab.id.uuid
     }
 
     /// Captures this writer's exact native cleanup identity after AppKit has
@@ -973,10 +948,6 @@ enum FilePreviewKindResolver {
         mode(for: url)
     }
 
-    static func tabIconName(for url: URL) -> String {
-        iconName(for: mode(for: url))
-    }
-
     static func initialTabIconName(for url: URL) -> String {
         iconName(for: initialMode(for: url))
     }
@@ -1243,7 +1214,6 @@ enum FilePreviewTextLoader {
     }
 }
 
-
 @MainActor
 final class FilePreviewPanel: Panel, ObservableObject, FilePreviewTextEditingPanel {
     let id: UUID
@@ -1290,10 +1260,6 @@ final class FilePreviewPanel: Panel, ObservableObject, FilePreviewTextEditingPan
 
     var fileURL: URL {
         URL(fileURLWithPath: filePath)
-    }
-
-    var previewRevision: Int {
-        previewRevisionState.value
     }
 
     var textContentRevision: Int {
@@ -1417,10 +1383,6 @@ final class FilePreviewPanel: Panel, ObservableObject, FilePreviewTextEditingPan
 
     func retryPendingFocus() {
         focusCoordinator.fulfillPendingFocusIfNeeded()
-    }
-
-    func attachPDFPreview(root: NSView, primaryResponder: NSView) {
-        attachPreviewFocus(root: root, primaryResponder: primaryResponder, intent: .pdfCanvas)
     }
 
     func attachPreviewFocus(
@@ -2715,7 +2677,6 @@ final class FilePreviewPDFContainerView: NSView, NSSplitViewDelegate, NSOutlineV
         static let maximumSidebarWidth = FilePreviewPDFSizing.maximumSidebarWidth
         static let floatingChromeHeight: CGFloat = 40
         static let floatingControlsWidth: CGFloat = 394
-        static let floatingChromeCornerRadius: CGFloat = 20
     }
 
     private let splitView = NSSplitView()

@@ -53,8 +53,6 @@ extension KeyboardShortcutSettings.Action {
         case canvasLayout
         case canvasLayoutOutsideFocusedContent
 
-        var isAlwaysAvailable: Bool { self == .application }
-
         var forwardsMenuEquivalentToFocusedTerminal: Bool {
             switch self {
             case .browserPanel, .browserOrFilePreviewTextEditor:
@@ -93,20 +91,6 @@ extension KeyboardShortcutSettings.Action {
                     && !focusedSimulatorPanel
                     && !focusedFilePreviewTextEditor
             }
-        }
-
-        /// Projects the event’s responder snapshot into this shortcut scope.
-        func isAvailable(_ context: ShortcutEventFocusContext) -> Bool {
-            return isAvailable(
-                focusedBrowserPanel: false,
-                focusedMarkdownPanel: context.markdownPanel != nil,
-                focusedSimulatorPanel: context.shortcutContext.bool(ShortcutContextKnownKey.simulatorFocus.rawValue),
-                focusedFilePreviewTextEditor: self == .filePreviewTextEditor
-                    ? context.fileEditorFocused
-                    : context.filePreviewTextEditorFocused,
-                rightSidebarFocused: context.rightSidebarFocused,
-                workspaceCanvasLayout: context.shortcutContext.bool(ShortcutContextKnownKey.workspaceCanvasLayout.rawValue)
-            )
         }
 
         /// Evaluates command availability against the palette’s captured panel context.
@@ -156,68 +140,6 @@ extension KeyboardShortcutSettings.Action {
                     )
                 )
             }
-        }
-
-        /// Reports whether two built-in shortcut scopes can be active together.
-        func overlaps(_ other: ShortcutContext) -> Bool {
-            if self == .application || other == .application || self == other {
-                return true
-            }
-            if self == .outsideBrowserPanel || other == .outsideBrowserPanel {
-                let paired = self == .outsideBrowserPanel ? other : self
-                return paired != .browserPanel
-            }
-            if (self == .markdownPanel && other == .nonBrowserPanel)
-                || (self == .nonBrowserPanel && other == .markdownPanel) {
-                return true
-            }
-            if self == .viewerPanel || other == .viewerPanel {
-                let paired = self == .viewerPanel ? other : self
-                switch paired {
-                case .browserPanel, .browserOrFilePreviewTextEditor, .markdownPanel, .nonBrowserPanel, .canvasLayout:
-                    return true
-                default:
-                    return false
-                }
-            }
-            if self == .browserOrFilePreviewTextEditor || other == .browserOrFilePreviewTextEditor {
-                let paired = self == .browserOrFilePreviewTextEditor ? other : self
-                switch paired {
-                case .browserPanel, .nonBrowserPanel, .filePreviewTextEditor, .canvasLayout:
-                    return true
-                default:
-                    return false
-                }
-            }
-            if self == .filePreviewTextEditor || other == .filePreviewTextEditor {
-                let paired = self == .filePreviewTextEditor ? other : self
-                switch paired {
-                case .nonBrowserPanel, .filePreviewTextEditor, .canvasLayout:
-                    return true
-                default:
-                    return false
-                }
-            }
-            if self == .canvasLayout || other == .canvasLayout {
-                return true
-            }
-            if self == .canvasLayoutOutsideFocusedContent || other == .canvasLayoutOutsideFocusedContent {
-                return self != .browserPanel
-                    && other != .browserPanel
-                    && self != .browserOrFilePreviewTextEditor
-                    && other != .browserOrFilePreviewTextEditor
-                    && self != .filePreviewTextEditor
-                    && other != .filePreviewTextEditor
-                    && self != .markdownPanel
-                    && other != .markdownPanel
-                    && self != .viewerPanel
-                    && other != .viewerPanel
-            }
-            if self == .simulatorPanel || other == .simulatorPanel {
-                let paired = self == .simulatorPanel ? other : self
-                return paired == .nonBrowserPanel || paired == .canvasLayout
-            }
-            return false
         }
     }
 

@@ -32,12 +32,6 @@ final class SessionDragRegistry {
         return entry
     }
 
-    func consume(id: UUID) -> SessionEntry? {
-        guard let entry = entry(id: id) else { return nil }
-        state = .idle
-        return entry
-    }
-
     func discard(id: UUID) {
         guard contains(id: id) else { return }
         state = .idle

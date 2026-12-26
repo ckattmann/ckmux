@@ -18,9 +18,6 @@ extension CMUXCLI {
         let legacyCommand: String?
         let legacyForkCommand: String?
 
-        /// Compatibility alias matching the wire field name `fork_command`.
-        var forkCommand: String? { legacyForkCommand }
-
         func repairingHermesCheckpoint(
             _ checkpointID: String,
             fallbackLaunchCommand: AgentLaunchCommand?

@@ -58,12 +58,6 @@ extension AppDelegate {
         return context.fileExplorerState?.rightSidebarOwnsInputFocus ?? false
     }
 
-    /// Finds the live Dock that owns a pane through the bounded Dock registry.
-    /// Used by portal drop targets to route into the Dock's own controller.
-    func dockForPane(_ paneId: PaneID) -> DockSplitStore? {
-        DockSplitStore.liveStore(containingPane: paneId.id)
-    }
-
     /// Finds a Dock-hosted source for a Bonsplit tab (ignoring workspace panes).
     /// Used by `moveBonsplitTab` to route a Dock→main-area drop.
     func locateDockSurface(tabId: UUID) -> (dock: DockSplitStore, panelId: UUID)? {

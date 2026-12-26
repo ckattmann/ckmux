@@ -92,10 +92,6 @@ enum TextBoxAgentDetection: CaseIterable {
         return isClaude && containsNewline ? "ctrl+enter" : "return"
     }
 
-    static func composedPromptSubmitKey(containsNewline: Bool, agentKind: ChatAgentKind) -> String {
-        agentKind == .claude && containsNewline ? "ctrl+enter" : "return"
-    }
-
     static func boundedLaunchCommandContext(from rawCommand: String) -> String? {
         let command = rawCommand.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !command.isEmpty else { return nil }

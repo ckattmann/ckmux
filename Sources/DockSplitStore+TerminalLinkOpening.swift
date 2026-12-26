@@ -3,10 +3,6 @@ import CmuxPanes
 import Foundation
 
 extension DockSplitStore: TerminalLinkOpenContainer {
-    var terminalLinkContainerDebugName: String {
-        "dock:\(workspaceId.uuidString)"
-    }
-
     func terminalLinkWorkingDirectory(for sourcePanelId: UUID) -> String? {
         guard let panelId = panelID(forTerminalLinkSourceID: sourcePanelId) else {
             return nil

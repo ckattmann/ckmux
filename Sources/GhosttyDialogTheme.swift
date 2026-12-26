@@ -12,9 +12,7 @@ struct GhosttyDialogTheme: Equatable {
     /// The scheme system controls (buttons, progress, dynamic colors) resolve in.
     let colorScheme: ColorScheme
 
-    var secondaryForeground: NSColor { foreground.withAlphaComponent(0.65) }
     var border: NSColor { foreground.withAlphaComponent(0.2) }
-    var separator: NSColor { foreground.withAlphaComponent(0.12) }
 
     static func resolved(background: NSColor, foreground: NSColor) -> GhosttyDialogTheme {
         let opaqueBackground = (background.usingColorSpace(.sRGB) ?? background).withAlphaComponent(1)

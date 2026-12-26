@@ -327,10 +327,6 @@ final class SidebarRowChecklistSection: NSView {
         needsLayout = true
     }
 
-    func suspendPresentation(commitEdits: Bool) {
-        detachPresentation(commitEdits: commitEdits)?()
-    }
-
     func detachPresentation(commitEdits: Bool) -> (@MainActor () -> Void)? {
         var postUpdateActions: [@MainActor () -> Void] = []
         if let addAction = addRow.detachPresentation(commitEdits: commitEdits) {

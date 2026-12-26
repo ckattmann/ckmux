@@ -33,7 +33,6 @@ extension SurfaceCatalog {
         projections.first { $0.panelID == panelID }
     }
 
-
     /// Restored projections retain their owner even before the provider reconnects.
     func machineOwningPanel(_ panelID: UUID) -> SurfaceMachineID? {
         projectionIncludingPendingRestore(forPanel: panelID)?.resource.machine
@@ -74,10 +73,7 @@ extension SurfaceCatalog {
         }
     }
 
-    func ownershipRejection(for resources: [SurfaceResourceID]) -> SurfaceTransferRejection? { nil }
-
 }
-
 
 /// Local-only replacements for the cloud projection machinery.
 struct CloudTerminalPaneReservation {
@@ -98,7 +94,6 @@ struct SurfaceTransferRejection: Error {
 }
 
 struct SurfaceOwnershipPolicy {
-    var cloudMachine: SurfaceMachineID? { nil }
     func rejection(for machine: SurfaceMachineID?, kind: SurfaceResourceKind? = nil) -> SurfaceTransferRejection? { nil }
 }
 
@@ -130,7 +125,6 @@ extension DockSplitStore {
 
 @MainActor
 extension AppDelegate {
-    var policy: SurfaceOwnershipPolicy { SurfaceOwnershipPolicy() }
     func ownershipRejection(forBonsplitTab tabID: UUID, policy: SurfaceOwnershipPolicy) -> SurfaceTransferRejection? { nil }
 }
 

@@ -34,9 +34,4 @@ final class SurfaceResumeRunPromptBatch {
         guard activePassDepth > 0 else { return }
         stickyDecision = decision
     }
-
-    func reset() {
-        activePassDepth = 0
-        stickyDecision = nil
-    }
 }

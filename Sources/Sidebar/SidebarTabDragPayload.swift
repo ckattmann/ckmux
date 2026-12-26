@@ -74,16 +74,4 @@ struct SidebarTabDragPayload {
         )
         return item
     }
-
-    func provider() -> NSItemProvider {
-        let provider = NSItemProvider()
-        let data = Data(pasteboardValue.utf8)
-        provider.registerDataRepresentation(forTypeIdentifier: Self.typeIdentifier, visibility: .ownProcess) { completion in
-            // Data is already materialized, so a synchronous pasteboard request
-            // never waits on work scheduled back to the main actor.
-            completion(data, nil)
-            return nil
-        }
-        return provider
-    }
 }

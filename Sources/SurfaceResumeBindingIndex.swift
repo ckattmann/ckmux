@@ -82,24 +82,4 @@ struct SurfaceResumeBindingIndex: Sendable {
         guard !ambiguousPanelIds.contains(panelId) else { return nil }
         return bindingsByPanelId[panelId] ?? exact
     }
-
-    static func loadProcessDetectedBindingsSynchronously(
-        processSnapshot: CmuxTopProcessSnapshot,
-        fileManager: FileManager = .default
-    ) -> SurfaceResumeBindingIndex {
-        let detectedBindings = processDetectedTmuxBindings(fileManager: fileManager, processSnapshot: processSnapshot, capturedAt: processSnapshot.sampledAt.timeIntervalSince1970)
-        return SurfaceResumeBindingIndex(bindingsByPanel: detectedBindings.mapValues(\.binding))
-    }
-
-    #if compiler(>=6.2)
-    @concurrent
-    #else
-    @Sendable
-    #endif
-    static func loadIncludingProcessDetectedBindings(
-        fileManager: FileManager = .default
-    ) async -> SurfaceResumeBindingIndex {
-        let snapshot = await CmuxTopProcessSnapshot.capture(includeProcessDetails: true, includeResources: false)
-        return loadProcessDetectedBindingsSynchronously(processSnapshot: snapshot, fileManager: fileManager)
-    }
 }

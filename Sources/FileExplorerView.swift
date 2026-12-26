@@ -413,8 +413,6 @@ struct FileExplorerPanelView: NSViewRepresentable {
             }
         }
 
-        @MainActor func openSelectedItem(in outlineView: NSOutlineView) { openNode(in: outlineView, at: outlineView.selectedRow) }
-
         private func expandSelectedItemOrMoveToChild(in outlineView: NSOutlineView) {
             guard let row = resolvedSelectionRow(in: outlineView),
                   let node = outlineView.item(atRow: row) as? FileExplorerNode,
@@ -1786,7 +1784,6 @@ final class FileExplorerContainerView: NSView {
 
         searchResultsView.reloadData()
     }
-
 
 #if DEBUG
     private func debugSearchNumber(_ value: CGFloat) -> String {

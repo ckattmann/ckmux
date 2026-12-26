@@ -197,18 +197,6 @@ struct VaultObservedAgentProcess: Sendable {
             basename == "open-code"
     }
 
-    static func argumentLooksLikeTmux(_ argument: String) -> Bool {
-        TmuxResumeParser.argumentLooksLikeTmux(argument)
-    }
-
-    static func argumentLooksLikeTmuxProcessTitle(_ argument: String) -> Bool {
-        TmuxResumeParser.argumentLooksLikeTmuxProcessTitle(argument)
-    }
-
-    static func argumentLooksLikeTmuxServerProcessTitle(_ argument: String) -> Bool {
-        TmuxResumeParser.argumentLooksLikeTmuxServerProcessTitle(argument)
-    }
-
     private static func wrapperLooksLikeJavaScriptRuntime(_ basename: String) -> Bool {
         switch basename.lowercased() {
         case "node", "bun", "deno", "tsx", "ts-node":

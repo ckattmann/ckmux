@@ -97,12 +97,6 @@ enum RightSidebarTabPreferences {
         notifyChanged()
     }
 
-    static func resetToDefaults(defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey: orderKey)
-        defaults.removeObject(forKey: hiddenKey)
-        notifyChanged()
-    }
-
     private static func notifyChanged() {
         NotificationCenter.default.post(name: didChangeNotification, object: nil)
         NotificationCenter.default.post(name: KeyboardShortcutSettings.didChangeNotification, object: nil)

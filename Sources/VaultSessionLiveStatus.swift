@@ -23,46 +23,6 @@ enum VaultSessionLiveStatus: Equatable, Sendable {
         guard isProcessRunning else { return .exited }
         return now.timeIntervalSince(lastActivity) <= liveActivityWindow ? .live : .idle
     }
-
-    var label: String {
-        switch self {
-        case .live:
-            return String(localized: "sessionIndex.status.live", defaultValue: "Live")
-        case .idle:
-            return String(localized: "sessionIndex.status.idle", defaultValue: "Idle")
-        case .exited:
-            return String(localized: "sessionIndex.status.exited", defaultValue: "Ended")
-        }
-    }
-
-    /// The compact session list intentionally communicates a binary state.
-    /// An idle process remains available to the Live filter, but it is not
-    /// currently doing work and therefore uses the inactive treatment here.
-    var isActiveForIndicator: Bool {
-        self == .live
-    }
-
-    /// Accessibility/help copy for the same binary state shown by the dot.
-    /// Keep this separate from ``label`` because the latter still describes
-    /// the richer live/idle/ended state used by the filter and socket API.
-    var indicatorLabel: String {
-        switch self {
-        case .live:
-            return String(
-                localized: "sessionIndex.status.activeIndicator",
-                defaultValue: "Active"
-            )
-        case .idle, .exited:
-            return String(
-                localized: "sessionIndex.status.inactiveIndicator",
-                defaultValue: "Inactive"
-            )
-        }
-    }
-
-    var dotColor: Color {
-        isActiveForIndicator ? .green : Color.secondary.opacity(0.55)
-    }
 }
 
 /// Join keys between disk-indexed `SessionEntry` values and the process-side

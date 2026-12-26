@@ -14,10 +14,6 @@ enum GhosttyCrashBreadcrumb {
     private static let sessionLaunchSentinelFileName = "running.sentinel"
     private static let fallbackBundleIdentifier = "com.cmuxterm.app"
 
-    nonisolated static var defaultCrashDirectoryURL: URL {
-        SessionPersistencePolicy.defaultCmuxCrashDirectoryURL()
-    }
-
     nonisolated static var defaultCrashDirectoryURLs: [URL] {
         SessionPersistencePolicy.cmuxCrashDirectoryURLs()
     }
@@ -31,20 +27,6 @@ enum GhosttyCrashBreadcrumb {
         await Task.detached(priority: .utility) {
             pendingCrash(in: defaultCrashDirectoryURLs)
         }.value
-    }
-
-    nonisolated static func pendingCrash(
-        in crashDirectoryURL: URL = defaultCrashDirectoryURL,
-        defaults: UserDefaults = .standard,
-        fileManager: FileManager = .default,
-        currentExecutableURL: URL? = Bundle.main.executableURL
-    ) -> PendingCrash? {
-        pendingCrash(
-            in: [crashDirectoryURL],
-            defaults: defaults,
-            fileManager: fileManager,
-            currentExecutableURL: currentExecutableURL
-        )
     }
 
     nonisolated static func pendingCrash(

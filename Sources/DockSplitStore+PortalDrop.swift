@@ -224,35 +224,6 @@ extension DockSplitStore {
         return openedPanels
     }
 
-    /// Creates one file-preview tab and preserves or moves Dock focus as requested.
-    @discardableResult
-    func newFilePreviewSurface(
-        inPane paneId: PaneID,
-        filePath: String,
-        focus: Bool,
-        targetIndex: Int? = nil
-    ) -> FilePreviewPanel? {
-        guard !isRetired, containsPane(paneId.id) else { return nil }
-        let previousFocus = focusedDockPaneSelection()
-        guard let panel = newFilePreviewSurfaceInValidatedPane(
-            inPane: paneId,
-            filePath: filePath,
-            targetIndex: targetIndex
-        ) else {
-            restoreDockPaneSelection(previousFocus)
-            return nil
-        }
-        if focus {
-            focusPanelFromDockInteraction(
-                panel.id,
-                window: NSApp.keyWindow ?? NSApp.mainWindow
-            )
-        } else {
-            restoreDockPaneSelection(previousFocus)
-        }
-        return panel
-    }
-
     /// Creates one preview without performing a separate pane lookup or focus change.
     private func newFilePreviewSurfaceInValidatedPane(
         inPane paneId: PaneID,

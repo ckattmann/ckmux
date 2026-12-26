@@ -61,28 +61,8 @@ enum WorkspaceTabColorSettings {
         return palette(defaults: defaults).filter { !builtInNames.contains($0.name) }
     }
 
-    static func defaultColorHex(named name: String) -> String? {
-        defaultPalette.first(where: { $0.name == name })?.hex
-    }
-
     static func currentColorHex(named name: String, defaults: UserDefaults = .standard) -> String? {
         effectivePaletteMap(defaults: defaults)[name]
-    }
-
-    static func setColor(named name: String, hex: String, defaults: UserDefaults = .standard) {
-        guard let normalizedName = normalizedColorName(name),
-              let normalizedHex = normalizedHex(hex) else { return }
-
-        var palette = editablePaletteMap(defaults: defaults)
-        palette[normalizedName] = normalizedHex
-        persistPaletteMap(palette, defaults: defaults)
-    }
-
-    static func removeColor(named name: String, defaults: UserDefaults = .standard) {
-        guard let normalizedName = normalizedColorName(name) else { return }
-        var palette = editablePaletteMap(defaults: defaults)
-        palette.removeValue(forKey: normalizedName)
-        persistPaletteMap(palette, defaults: defaults)
     }
 
     static func persistPaletteMap(_ rawPalette: [String: String], defaults: UserDefaults = .standard) {
@@ -142,23 +122,6 @@ enum WorkspaceTabColorSettings {
             return false
         }
         return normalizedCurrent == normalizedEntry
-    }
-
-    static func displayColor(
-        hex: String,
-        colorScheme: ColorScheme,
-        forceBright: Bool = false,
-        brightenInDarkMode: Bool = true
-    ) -> Color? {
-        guard let color = displayNSColor(
-            hex: hex,
-            colorScheme: colorScheme,
-            forceBright: forceBright,
-            brightenInDarkMode: brightenInDarkMode
-        ) else {
-            return nil
-        }
-        return Color(nsColor: color)
     }
 
     static func displayNSColor(

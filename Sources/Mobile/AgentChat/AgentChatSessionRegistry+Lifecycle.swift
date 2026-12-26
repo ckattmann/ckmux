@@ -4,42 +4,6 @@ import CmuxAgentChat
 import CmuxFoundation
 import Foundation
 
-/// A coding-agent session discovered by observing the process table, with no
-/// dependency on hooks firing. Identity (and, for codex, the transcript path)
-/// comes from the agent's own argv, environment, or open transcript file, so a
-/// session launched through any indirection (a subrouter, a wrapper) is still
-/// found.
-struct ObservedAgentSession: Sendable {
-    let sessionID: String
-    let agentKind: ChatAgentKind
-    let surfaceID: String
-    let workspaceID: String?
-    let pid: Int
-    let workingDirectory: String?
-    let transcriptPath: String?
-    let sampledAt: Date
-
-    init(
-        sessionID: String,
-        agentKind: ChatAgentKind,
-        surfaceID: String,
-        workspaceID: String?,
-        pid: Int,
-        workingDirectory: String?,
-        transcriptPath: String?,
-        sampledAt: Date = Date()
-    ) {
-        self.sessionID = sessionID
-        self.agentKind = agentKind
-        self.surfaceID = surfaceID
-        self.workspaceID = workspaceID
-        self.pid = pid
-        self.workingDirectory = workingDirectory
-        self.transcriptPath = transcriptPath
-        self.sampledAt = sampledAt
-    }
-}
-
 extension AgentChatSessionRegistry {
     func stampLifecycleTransition(
         previous: AgentChatSessionRecord?,

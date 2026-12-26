@@ -23,24 +23,6 @@ struct SidebarBonsplitTabWorkspaceDropOverlay: NSViewRepresentable {
         }
     }
 
-    struct TargetWriter: View {
-        let targetBridge: TargetBridge
-        let targets: [SidebarDropPlanner.WorkspaceDropTarget]
-
-        var body: some View {
-            Color.clear
-                .onAppear {
-                    targetBridge.updateTargets(targets)
-                }
-                .onChange(of: targets) { _, newTargets in
-                    targetBridge.updateTargets(newTargets)
-                }
-                .onDisappear {
-                    targetBridge.clearTargets()
-                }
-        }
-    }
-
     let currentSelectedTabId: () -> UUID?
     let sidebarIndexForTabId: (UUID) -> Int?
     let moveToExistingWorkspace: (UUID, BonsplitTabDragPayload.Transfer) -> Bool

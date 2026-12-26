@@ -217,25 +217,8 @@ struct CLISocketPathResolver {
         )
     }
 
-    private static func userScopedStableSocketPath(currentUserID: uid_t = getuid()) -> String {
-        stableSocketDirectoryURL()?
-            .appendingPathComponent("cmux-\(currentUserID).sock", isDirectory: false)
-            .path ?? legacyUserScopedStableSocketPath(currentUserID: currentUserID)
-    }
-
     private static func legacyUserScopedStableSocketPath(currentUserID: uid_t = getuid()) -> String {
         "/tmp/cmux-\(currentUserID).sock"
-    }
-
-    static func isImplicitDefaultPath(
-        _ path: String,
-        bundleIdentifier: String? = currentAppBundleIdentifier(),
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        containsPath(
-            knownImplicitDefaultPaths(bundleIdentifier: bundleIdentifier, environment: environment),
-            path
-        )
     }
 
     /// Resolves a socket using one ordered, liveness-aware discovery pass.
@@ -424,29 +407,6 @@ struct CLISocketPathResolver {
             return nil
         }
         return String(data: data, encoding: .utf8)
-    }
-
-    private static func knownImplicitDefaultPaths(
-        bundleIdentifier: String?,
-        environment: [String: String]
-    ) -> [String] {
-        let variant = SocketPathMarkerFiles.variant(bundleIdentifier: bundleIdentifier, environment: environment)
-        let defaultPath = defaultSocketPath(bundleIdentifier: bundleIdentifier, environment: environment)
-        if case .stable = variant {
-            return stableImplicitDefaultPaths()
-        }
-        return dedupe(
-            [defaultPath] + stableImplicitDefaultPaths()
-        )
-    }
-
-    private static func stableImplicitDefaultPaths() -> [String] {
-        dedupe([
-            stableDefaultSocketPath,
-            legacyDefaultSocketPath,
-            userScopedStableSocketPath(),
-            legacyUserScopedStableSocketPath(),
-        ])
     }
 
     private static func containsPath(_ paths: [String], _ path: String) -> Bool {

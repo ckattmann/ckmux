@@ -3,24 +3,6 @@ import Foundation
 
 /// Builds shell commands for agents whose upstream CLI can only start a fresh conversation.
 struct AgentRelaunchCommandBuilder {
-    /// Returns a sanitized command-level restore in the captured working directory.
-    ///
-    /// Ollama has no session identifier or resume verb. Relaunch restores the
-    /// executable, model, safe flags, and cwd, but starts a fresh conversation.
-    func shellCommand(
-        kind: RestorableAgentKind,
-        launchCommand: AgentLaunchCommandSnapshot?,
-        workingDirectory: String?,
-        includeWorkingDirectoryPrefix: Bool = true
-    ) -> String? {
-        shellCommand(
-            kind: kind,
-            launchCommand: launchCommand,
-            resolvedWorkingDirectory: workingDirectory ?? launchCommand?.workingDirectory,
-            includeWorkingDirectoryPrefix: includeWorkingDirectoryPrefix
-        )
-    }
-
     /// Builds a relaunch command after the caller has applied its cwd fallback policy.
     func shellCommand(
         kind: RestorableAgentKind,

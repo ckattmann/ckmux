@@ -121,24 +121,6 @@ func terminalKeyboardCopyModeShouldBypassForShortcut(modifierFlags: NSEvent.Modi
     )
 }
 
-func terminalKeyboardCopyModeAction(
-    keyCode: UInt16,
-    charactersIgnoringModifiers: String?,
-    modifierFlags: NSEvent.ModifierFlags,
-    hasSelection: Bool,
-    asciiCharacterProvider: (UInt16, NSEvent.ModifierFlags) -> String? = KeyboardLayout.character(forKeyCode:modifierFlags:)
-) -> TerminalKeyboardCopyModeAction? {
-    CmuxTerminalCore.terminalKeyboardCopyModeAction(
-        keyCode: keyCode,
-        charactersIgnoringModifiers: charactersIgnoringModifiers,
-        modifiers: TerminalKeyboardCopyModeModifiers(modifierFlags: modifierFlags),
-        hasSelection: hasSelection,
-        asciiCharacterProvider: { keyCode in
-            asciiCharacterProvider(keyCode, [])
-        }
-    )
-}
-
 func terminalKeyboardCopyModeResolve(
     keyCode: UInt16,
     charactersIgnoringModifiers: String?,
@@ -370,19 +352,6 @@ class GhosttyApp {
     /// reads the user's config files, so the config file watcher records
     /// exactly what that load sees.
     @MainActor var configurationFilesWillLoad: (@MainActor () -> Void)?
-#if DEBUG
-    /// Installs `newConfig` as the app config and returns the previous one,
-    /// which the caller then owns. Tests change a setting on a clone through
-    /// this instead of re-loading into the live config, which is finalized.
-    func swapConfigForTesting(_ newConfig: ghostty_config_t) -> ghostty_config_t? {
-        if let app {
-            ghostty_app_update_config_without_surface_propagation(app, newConfig)
-        }
-        let previous = config
-        config = newConfig
-        return previous
-    }
-#endif
     /// Coalesce wakeup → tick dispatches.  The I/O thread may fire wakeup_cb
     /// thousands of times per second during bulk output.  We only need one
     /// pending tick on the main queue at any time.
@@ -1447,26 +1416,6 @@ class GhosttyApp {
         )
     }
 
-    /// Whether cmux should inject its managed symbol-glyph fallback.
-    /// Forwards to ``GhosttyConfigDiscovery``.
-    static func shouldInjectSymbolFontFallback(
-        configPaths: [String]? = nil,
-        codepointCoverageProbe: ((String, UInt32) -> Bool)? = nil
-    ) -> Bool {
-        configDiscovery.shouldInjectSymbolFontFallback(
-            configPaths: configPaths,
-            codepointCoverageProbe: codepointCoverageProbe
-        )
-    }
-
-    /// Returns (range, font) pairs for CJK font fallback based on the system's
-    /// preferred languages. Forwards to ``GhosttyConfigDiscovery``.
-    static func cjkFontMappings(
-        preferredLanguages: [String] = Locale.preferredLanguages
-    ) -> [(String, String)]? {
-        configDiscovery.cjkFontMappings(preferredLanguages: preferredLanguages)
-    }
-
     /// Returns only the CJK mappings cmux should auto-inject. Forwards to
     /// ``GhosttyConfigDiscovery``.
     static func autoInjectedCJKFontMappings(
@@ -1478,43 +1427,6 @@ class GhosttyApp {
             preferredLanguages: preferredLanguages,
             configPaths: configPaths,
             rangeCoverageProbe: rangeCoverageProbe
-        )
-    }
-
-    /// Whether the user's Ghostty config files already contain a CJK
-    /// `font-codepoint-map` entry. Forwards to ``GhosttyConfigDiscovery``.
-    static func userConfigContainsCJKCodepointMap(
-        configPaths: [String]? = nil
-    ) -> Bool {
-        configDiscovery.userConfigContainsCJKCodepointMap(configPaths: configPaths)
-    }
-
-    static func userConfigHasExplicitFontFamilyFallbackChain(
-        configPaths: [String]? = nil
-    ) -> Bool {
-        configDiscovery.userConfigHasExplicitFontFamilyFallbackChain(configPaths: configPaths)
-    }
-
-    static func shouldInjectCJKFontFallback(
-        preferredLanguages: [String] = Locale.preferredLanguages,
-        configPaths: [String]? = nil,
-        rangeCoverageProbe: ((String, String) -> Bool)? = nil
-    ) -> Bool {
-        configDiscovery.shouldInjectCJKFontFallback(
-            preferredLanguages: preferredLanguages,
-            configPaths: configPaths,
-            rangeCoverageProbe: rangeCoverageProbe
-        )
-    }
-
-    static func shouldApplyManagedDefaultAppearance(
-        configPaths: [String]? = nil,
-        adaptiveDefaultThemeEnabled: Bool =
-            TerminalAdaptiveDefaultThemeSettings().isEnabled
-    ) -> Bool {
-        configDiscovery.shouldApplyManagedDefaultAppearance(
-            configPaths: configPaths,
-            adaptiveDefaultThemeEnabled: adaptiveDefaultThemeEnabled
         )
     }
 
@@ -1541,16 +1453,6 @@ class GhosttyApp {
         configDiscovery.resolvedInjectedCJKFontName(named: name, size: size)
     }
 
-    /// Mirror Ghostty's family-name CoreText discovery path. Forwards to
-    /// ``GhosttyConfigDiscovery``.
-    static func discoveredCTFont(
-        named name: String,
-        size: CGFloat = 12,
-        weightTrait: CGFloat? = nil
-    ) -> CTFont? {
-        configDiscovery.discoveredFont(named: name, size: size, weightTrait: weightTrait)
-    }
-
     /// Returns the top-level Ghostty config paths cmux may load before recursive
     /// `config-file` processing. Forwards to ``GhosttyConfigDiscovery``.
     static func loadedGhosttyConfigScanPaths(
@@ -1566,34 +1468,11 @@ class GhosttyApp {
         )
     }
 
-    static func loadedCJKScanPaths(
-        currentBundleIdentifier: String? = Bundle.main.bundleIdentifier,
-        appSupportDirectory: URL? = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first
-    ) -> [String] {
-        configDiscovery.loadedCJKScanPaths(
-            currentBundleIdentifier: currentBundleIdentifier,
-            appSupportDirectory: appSupportDirectory
-        )
-    }
-
     static func shouldLoadLegacyGhosttyConfig(
         newConfigFileSize: Int?,
         legacyConfigFileSize: Int?
     ) -> Bool {
         configDiscovery.shouldLoadLegacyGhosttyConfig(
-            newConfigFileSize: newConfigFileSize,
-            legacyConfigFileSize: legacyConfigFileSize
-        )
-    }
-
-    static func shouldIncludeLegacyGhosttyConfigInScanPaths(
-        newConfigFileSize: Int?,
-        legacyConfigFileSize: Int?
-    ) -> Bool {
-        configDiscovery.shouldIncludeLegacyGhosttyConfigInScanPaths(
             newConfigFileSize: newConfigFileSize,
             legacyConfigFileSize: legacyConfigFileSize
         )
@@ -2279,21 +2158,6 @@ class GhosttyApp {
     }
 
     @MainActor
-    var isConfigurationReloadActive: Bool {
-        configurationReloadCoordinator.isReloadActive
-    }
-
-#if DEBUG
-    /// Where the app-scoped reload transaction is, so tests can assert that a
-    /// reload is held at the font-work barrier instead of inferring it from a
-    /// notification that has not arrived yet.
-    @MainActor
-    var debugConfigurationReloadPhase: TerminalConfigurationReloadPhase {
-        configurationReloadCoordinator.phase
-    }
-#endif
-
-    @MainActor
     func terminalFontConfigurationSnapshot()
         -> WorkspaceTerminalFontConfigurationSnapshot {
         terminalFontConfigurationSnapshot(
@@ -2804,14 +2668,6 @@ class GhosttyApp {
         return ScrollbarVisibility(rawValue: String(cString: value)) ?? .system
     }
 
-    func appleScriptAutomationEnabled() -> Bool {
-        guard let config else { return false }
-        var enabled = false
-        let key = "macos-applescript"
-        _ = ghostty_config_get(config, &enabled, key, UInt(key.lengthOfBytes(using: .utf8)))
-        return enabled
-    }
-
     private func bellFeatures() -> CUnsignedInt {
         guard let config else { return 0 }
         var features: CUnsignedInt = 0
@@ -3166,14 +3022,6 @@ class GhosttyApp {
         appRegistryLock.lock()
         initializingRuntimeApp = runtimeApp
         appRegistryLock.unlock()
-    }
-
-    private static func runtimeApp(for app: ghostty_app_t?) -> GhosttyApp? {
-        guard let app else { return nil }
-        let key = UInt(bitPattern: app)
-        appRegistryLock.lock()
-        defer { appRegistryLock.unlock() }
-        return appRegistry[key]
     }
 
     private static func runtimeAppForActionCallback(_ app: ghostty_app_t?) -> GhosttyApp? {
@@ -3828,11 +3676,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         }
         return UserDefaults.standard.bool(forKey: "cmuxFocusDebug")
     }()
-    internal enum DropPlan: Equatable {
-        case insertText(String)
-        case uploadFiles([URL])
-        case reject
-    }
 
     private static let dropTypes: Set<NSPasteboard.PasteboardType> = PasteboardFileURLReader.fileURLPasteboardTypes.union([
         .string,
@@ -3903,7 +3746,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         NSLog("[FOCUSDBG] %@", message)
         #endif
     }
-
 
     weak var terminalSurface: TerminalSurface?
     /// View-scoped ingress keeps title churn independent across terminal surfaces.
@@ -4285,14 +4127,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
     /// AppKit forwarding and clipboard sequencing feed this ledger rather than
     /// maintaining independent pressed-button mirrors.
     private let ghosttyMouseSessionLedger = GhosttyMouseSessionLedger()
-    /// Compatibility projection for the find overlay; ownership remains in
-    /// the surface ledger rather than a second mutable flag.
-    private var hasPendingLeftMouseRelease: Bool {
-        ghosttyMouseSessionLedger.hasSession(
-            for: .left,
-            on: currentGhosttyMouseSurfaceIdentity
-        )
-    }
     /// Lifecycle cleanup runs after the current AppKit/SwiftUI callback so a
     /// potentially blocking Ghostty release never stalls portal reconciliation.
     /// The captured session tokens keep the task safe across a new press or
@@ -5010,10 +4844,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         pendingExplicitKeyDownKeyCodes[event.keyCode, default: 0] += 1
     }
 
-    fileprivate func replayPendingExplicitKeyDownEventsIfReady() {
-        replayPendingInputIfReady()
-    }
-
     fileprivate func discardPendingExplicitKeyDownEvents() {
         removePendingInputReplayActions { action in
             switch action {
@@ -5157,10 +4987,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
             pendingPastePayloadBytesByID[preparationID] = payloadBytes
         }
         pendingPastePreparedPayloadsByID[preparationID] = payload
-        replayPendingInputIfReady()
-    }
-
-    fileprivate func replayPendingPasteAfterSurfaceReadyIfNeeded() {
         replayPendingInputIfReady()
     }
 
@@ -5472,13 +5298,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         )
     }
 
-    fileprivate func updateOcclusionState() {
-        // Intentionally no-op at the VIEW level: view visibility flaps during
-        // portal reparenting and would cause transient clears. Occlusion is
-        // driven by portal visibility (`setVisibleInUI`) combined with the
-        // window-level observer registered in `viewDidMoveToWindow`.
-    }
-
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         if let window {
@@ -5685,12 +5504,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         _ = reapplyPaneGeometry()
     }
 
-#if DEBUG
-    fileprivate func debugPendingSurfaceSize() -> CGSize? { pendingSurfaceSize }
-    func debugLastDrawableSizeForTesting() -> CGSize { lastDrawableSize }
-    func debugDeferredSurfaceSizeRetryQueuedForTesting() -> Bool { deferredSurfaceSizeRetryQueued }
-#endif
-
     /// Re-applies the current pane size and drawable for refresh paths.
     /// The drawable-size cache stays intact so redundant refreshes do not
     /// reallocate Metal drawables when the pixel size is unchanged.
@@ -5701,13 +5514,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
 
     private func nearlyEqual(_ lhs: CGFloat, _ rhs: CGFloat, epsilon: CGFloat = 0.0001) -> Bool {
         abs(lhs - rhs) <= epsilon
-    }
-
-    func expectedPixelSize(for pointsSize: CGSize) -> CGSize {
-        // Mirrors the surface-size derivation: window backing scale only, so
-        // ancestor magnification (canvas zoom) never re-typesets the grid.
-        let scale = max(1.0, window?.backingScaleFactor ?? layer?.contentsScale ?? 1.0)
-        return CGSize(width: pointsSize.width * scale, height: pointsSize.height * scale)
     }
 
     // Convenience accessor for the ghostty surface
@@ -6782,17 +6588,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         )
     }
 
-    private func applyConfiguredMenuShortcut(_ shortcut: StoredShortcut, to item: NSMenuItem) {
-        guard let keyEquivalent = shortcut.menuItemKeyEquivalent else {
-            item.keyEquivalent = ""
-            item.keyEquivalentModifierMask = []
-            return
-        }
-
-        item.keyEquivalent = keyEquivalent
-        item.keyEquivalentModifierMask = shortcut.modifierFlags
-    }
-
     /// Validates whether edit menu items (copy, paste, split) should be enabled.
     func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
@@ -7027,19 +6822,8 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
     }
 #if DEBUG
     // Test-only accessors for keyTextAccumulator to verify CJK IME composition behavior.
-    func setKeyTextAccumulatorForTesting(_ value: [String]?) {
-        keyTextAccumulator = value
-    }
-    var keyTextAccumulatorForTesting: [String]? {
-        keyTextAccumulator
-    }
-    func shouldSuppressShiftSpaceFallbackTextForTesting(event: NSEvent, markedTextBefore: Bool) -> Bool {
-        shouldSuppressShiftSpaceFallbackText(event: event, markedTextBefore: markedTextBefore)
-    }
     // Test-only IME point override so firstRect behavior can be regression tested.
     private var imePointOverrideForTesting: (x: Double, y: Double, width: Double, height: Double)?
-    func setIMEPointForTesting(x: Double, y: Double, width: Double, height: Double) { imePointOverrideForTesting = (x, y, width, height) }
-    func clearIMEPointForTesting() { imePointOverrideForTesting = nil }
 #endif
 
 #if DEBUG
@@ -8714,22 +8498,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         return (consumed, runtimeOutcome, resolution)
     }
 
-    /// Attempt to open the word under the mouse cursor as a file path, resolved
-    /// against the terminal panel's current working directory.
-    private func tryOpenWordAsPath(at point: NSPoint? = nil) {
-        guard let resolution = resolveWordUnderCursorPath(at: point) else { return }
-
-        #if DEBUG
-        cmuxDebugLog("link.wordFallback resolved=\(resolution.path) source=\(resolution.source.rawValue)")
-        #endif
-
-        if TerminalFolderOpener.isFolder(resolution.path) {
-            TerminalFolderOpener.open(resolution.path)
-            return
-        }
-        PreferredEditorService(defaults: .standard).open(URL(fileURLWithPath: resolution.path))
-    }
-
     /// Check if the word under the mouse cursor resolves to an existing file/directory
     /// in the terminal panel's CWD. Returns the resolved absolute path, or nil.
     func resolveWordUnderCursorAsPath(at point: NSPoint? = nil) -> String? {
@@ -8954,19 +8722,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         ) else { return nil }
         return workspace.controlTerminalPanel(for: terminalSurface.id)
     }
-
-#if DEBUG
-    func debugWordPathSnapshotTerminalPanelID() -> UUID? {
-        guard let terminalSurface,
-              let workspace = terminalSurface.owningWorkspace() else {
-            return nil
-        }
-        return wordPathSnapshotTerminalPanel(
-            workspace: workspace,
-            terminalSurface: terminalSurface
-        )?.id
-    }
-#endif
 
     private func resolveVisibleWordPathFromViewportOffset(
         _ viewportOffsetStart: Int,
@@ -9942,12 +9697,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         mouseDragged(with: event)
     }
 
-#if DEBUG
-    func debugHasPendingLeftMouseReleaseForTesting() -> Bool {
-        hasPendingLeftMouseRelease
-    }
-#endif
-
     override func scrollWheel(with event: NSEvent) {
         if routeInputDuringClipboardRead(event) { return }
         reconcileGhosttyMouseButtons(reason: "scrollWheel")
@@ -10151,83 +9900,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         scheduleBackingScaleReconciliation()
     }
 
-    fileprivate static func escapeDropForShell(_ value: String) -> String {
-        TerminalImageTransferPlanner.escapeForShell(value)
-    }
-
-    static func dropPlanForTesting(
-        pasteboard: NSPasteboard,
-        isRemoteTerminalSurface: Bool
-    ) -> DropPlan {
-        let target: TerminalImageTransferTarget = isRemoteTerminalSurface ? .remote(.workspaceRemote) : .local
-        switch TerminalImageTransferPlanner.plan(
-            pasteboard: pasteboard,
-            mode: .drop,
-            target: target
-        ) {
-        case .insertText(let text):
-            return .insertText(text)
-        case .insertTextSegments(let segments, _):
-            return .insertText(segments.joined())
-        case .uploadFiles(let fileURLs, _):
-            return .uploadFiles(fileURLs)
-        case .reject, .pasteCloudImages:
-            return .reject
-        }
-    }
-
-    static func performRemoteDropUploadForTesting(
-        upload: (@escaping (Result<[String], Error>) -> Void) -> Void,
-        sendText: @escaping (String) -> Void,
-        onFailure: @escaping () -> Void
-    ) {
-        upload { result in
-            switch result {
-            case .success(let remotePaths):
-                let content = remotePaths
-                    .map { Self.escapeDropForShell($0) }
-                    .joined(separator: " ")
-                guard !content.isEmpty else {
-                    onFailure()
-                    return
-                }
-                sendText(content)
-            case .failure:
-                onFailure()
-            }
-        }
-    }
-
-    @discardableResult
-    static func handleDropForTesting(
-        pasteboard: NSPasteboard,
-        isRemoteTerminalSurface: Bool,
-        uploadRemote: ([URL], @escaping (Result<[String], Error>) -> Void) -> Void,
-        sendText: @escaping (String) -> Void,
-        onFailure: @escaping () -> Void
-    ) -> Bool {
-        let target: TerminalImageTransferTarget = isRemoteTerminalSurface ? .remote(.workspaceRemote) : .local
-        let plan = TerminalImageTransferPlanner.plan(
-            pasteboard: pasteboard,
-            mode: .drop,
-            target: target
-        )
-        guard plan != .reject else { return false }
-
-        TerminalImageTransferPlanner.execute(
-            plan: plan,
-            uploadWorkspaceRemote: { urls, _, finish in
-                uploadRemote(urls) { result in
-                    finish(result)
-                    GhosttyApp.terminalPasteboard.cleanupTransferredTemporaryImageFiles(urls)
-                }
-            },
-            insertText: sendText,
-            onFailure: { _ in onFailure() }
-        )
-        return true
-    }
-
     func executeImageTransferPlan(
         _ plan: TerminalImageTransferPlan,
         operation: TerminalImageTransferOperation? = nil,
@@ -10309,14 +9981,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         return true
     }
 
-    func resolvedImageTransferTarget(mode: TerminalImageTransferMode) -> TerminalImageTransferTarget {
-        MainActor.assumeIsolated {
-            terminalSurface?.resolvedImageTransferTarget(mode: mode) ?? .local
-        }
-    }
-
-
-
 #if DEBUG
     fileprivate enum DebugDropPayloadKind {
         case fileURLs
@@ -10358,9 +10022,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
         return NSPasteboard.PasteboardType(utType.identifier)
     }
 
-    fileprivate func debugRegisteredDropTypes() -> [String] {
-        (registeredDraggedTypes ?? []).map(\.rawValue)
-    }
 #endif
 
     // MARK: NSDraggingDestination
@@ -10658,16 +10319,6 @@ final class GhosttySurfaceScrollView: NSView {
         (drawCounts[surfaceId, default: 0], lastDrawTimes[surfaceId, default: 0])
     }
 
-    static func resetDrawStats() {
-        drawCounts.removeAll()
-        lastDrawTimes.removeAll()
-    }
-
-    static func recordSurfaceDraw(_ surfaceId: UUID) {
-        drawCounts[surfaceId, default: 0] += 1
-        lastDrawTimes[surfaceId] = CACurrentMediaTime()
-    }
-
     private static func contentsKey(for layer: CALayer?) -> String {
         guard let modelLayer = layer else { return "nil" }
         // Prefer the presentation layer to better reflect what the user sees on screen.
@@ -10784,14 +10435,6 @@ final class GhosttySurfaceScrollView: NSView {
         return terminalSurface.canAcceptPortalBinding(
             expectedSurfaceId: expectedSurfaceId,
             expectedGeneration: expectedGeneration
-        )
-    }
-
-    func releaseOwnedPortalHost(hostId: ObjectIdentifier, instanceSerial: UInt64, reason: String) {
-        surfaceView.terminalSurface?.releasePortalHostIfOwned(
-            hostId: hostId,
-            instanceSerial: instanceSerial,
-            reason: reason
         )
     }
 
@@ -12249,9 +11892,6 @@ final class GhosttySurfaceScrollView: NSView {
 
     var isVisibleInUI: Bool { surfaceView.isVisibleInUI }
 
-    /// Whether the window portal owns this view's pane geometry.
-    var paneGeometryIsPortalOwned: Bool { surfaceView.paneGeometryIsPortalOwned }
-
     /// Hands pane-geometry ownership to the portal, or back to AppKit layout.
     /// Leaving the portal forgets the committed size; the next presenting
     /// host commits the next one.
@@ -12505,74 +12145,7 @@ final class GhosttySurfaceScrollView: NSView {
         surfaceView.debugSimulateFileDrop(paths: paths, asImageData: asImageData)
     }
 
-    func debugPendingSurfaceSize() -> CGSize? {
-        surfaceView.debugPendingSurfaceSize()
-    }
-
-    func debugRegisteredDropTypes() -> [String] {
-        surfaceView.debugRegisteredDropTypes()
-    }
-
-    func debugInactiveOverlayState() -> (isHidden: Bool, alpha: CGFloat) {
-        (
-            inactiveOverlayView.isHidden,
-            inactiveOverlayView.layer?.backgroundColor.flatMap { NSColor(cgColor: $0)?.alphaComponent } ?? 0
-        )
-    }
-
-    func debugNotificationRingState() -> (isHidden: Bool, opacity: Float) {
-        (
-            notificationRingOverlayView.isHidden,
-            notificationRingLayer.opacity
-        )
-    }
-
-    struct DebugDropZoneOverlayState {
-        let isHidden: Bool
-        let frame: CGRect
-        let isAttachedToHostedView: Bool
-        let isAttachedToParentContainer: Bool
-    }
-
-    func debugDropZoneOverlayState() -> DebugDropZoneOverlayState {
-        DebugDropZoneOverlayState(
-            isHidden: dropZoneOverlayView.isHidden,
-            frame: dropZoneOverlayView.frame,
-            isAttachedToHostedView: dropZoneOverlayView.superview === self,
-            isAttachedToParentContainer: dropZoneOverlayView.superview === superview
-        )
-    }
-
-    func debugHasSearchOverlay() -> Bool {
-        guard let overlay = searchOverlayHostingView else { return false }
-        return overlay.superview === self && !overlay.isHidden
-    }
-
-    func debugCanApplyMountedSearchFieldFocusRequest() -> Bool {
-        canApplyMountedSearchFieldFocusRequest()
-    }
-
-    func debugSearchOverlayHostingViewForTesting() -> NSView? {
-        guard let overlay = searchOverlayHostingView,
-              overlay.superview === self else {
-            return nil
-        }
-        return overlay
-    }
-
-    func debugSurfaceHasPendingLeftMouseReleaseForTesting() -> Bool {
-        surfaceView.debugHasPendingLeftMouseReleaseForTesting()
-    }
-
-    func debugHasKeyboardCopyModeIndicator() -> Bool {
-        keyboardCopyModeBadgeContainerView.superview === self && !keyboardCopyModeBadgeContainerView.isHidden
-    }
-
 #endif
-
-    fileprivate var hasActiveDropZoneOverlay: Bool {
-        activeDropZone != nil || pendingDropZone != nil
-    }
 
     /// Handle file/URL drops, forwarding to the terminal as shell-escaped paths.
     func handleDroppedURLs(_ urls: [URL], pasteboard: NSPasteboard? = nil) -> Bool {
@@ -13001,27 +12574,6 @@ final class GhosttySurfaceScrollView: NSView {
         guard let window = uiWindow, let fr = window.firstResponder as? NSView else { return false }
         return fr === surfaceView || fr.isDescendant(of: surfaceView)
     }
-
-#if DEBUG
-    func debugIsSuppressingReparentFocusForTesting() -> Bool {
-        surfaceView.suppressingReparentFocus
-    }
-
-    func debugHasPendingAutomaticFirstResponderApplyForTesting() -> Bool {
-        pendingAutomaticFirstResponderApply
-    }
-
-    /// Runs the body of the queued automatic first-responder apply now, so a
-    /// test can pin the geometry it sees. On the real queue a layout pass can
-    /// land between scheduling and running and restore the surface frame.
-    func debugApplyFirstResponderNowForTesting() {
-        applyFirstResponderIfNeeded()
-    }
-
-    func debugHasPendingSuppressedFirstResponderFocusReapplyForTesting() -> Bool {
-        pendingSuppressedFirstResponderFocusReapply
-    }
-#endif
 
     private func currentTerminalSurfaceOwnsFirstResponder() -> Bool {
         guard let window = uiWindow, let firstResponder = window.firstResponder as? NSView else { return false }

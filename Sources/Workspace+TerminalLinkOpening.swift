@@ -4,10 +4,6 @@ import CmuxSurfaceCatalogModel
 import Foundation
 
 extension Workspace: TerminalLinkOpenContainer {
-    var terminalLinkContainerDebugName: String {
-        "workspace:\(id.uuidString)"
-    }
-
     func terminalLinkWorkingDirectory(for sourcePanelId: UUID) -> String? {
         guard let target = surfaceOwnershipTarget(for: sourcePanelId) else { return nil }
         return CommandClickFileOpenRouter.resolveWorkingDirectory(

@@ -93,7 +93,6 @@ struct SetHookCommand: SharedLegacyFacadeCommand {
 
 private protocol TmuxCompatUnsupportedCommand: SharedLegacyFacadeCommand {
     static var commandName: String { get }
-    var arguments: [String] { get set }
 }
 
 extension TmuxCompatUnsupportedCommand {

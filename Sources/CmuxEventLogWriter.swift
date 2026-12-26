@@ -64,57 +64,6 @@ final class CmuxEventLogWriter: @unchecked Sendable {
         }
     }
 
-#if DEBUG
-    func flushForTesting() {
-        scheduleFlushIfNeeded()
-        Self.queue.sync {}
-    }
-
-    func setFlushSuspendedForTesting(_ suspended: Bool) {
-        lock.lock()
-        flushSuspendedForTesting = suspended
-        lock.unlock()
-        if !suspended {
-            scheduleFlushIfNeeded()
-        }
-    }
-
-    func backlogSnapshotForTesting() -> (pending: Int, dropped: Int) {
-        lock.lock()
-        defer { lock.unlock() }
-        return (pendingLines.count, droppedLineCount)
-    }
-
-    func resetForTesting() {
-        lock.lock()
-        pendingLines.removeAll()
-        flushScheduled = false
-        droppedLineCount = 0
-        flushSuspendedForTesting = false
-        lock.unlock()
-    }
-#endif
-
-    private func scheduleFlushIfNeeded() {
-        var shouldSchedule = false
-        lock.lock()
-#if DEBUG
-        guard !flushSuspendedForTesting else {
-            lock.unlock()
-            return
-        }
-#endif
-        if !pendingLines.isEmpty, !flushScheduled {
-            flushScheduled = true
-            shouldSchedule = true
-        }
-        lock.unlock()
-
-        if shouldSchedule {
-            Self.queue.async { [self] in flushPendingLines() }
-        }
-    }
-
     private func flushPendingLines() {
         while true {
             let lines: [String]

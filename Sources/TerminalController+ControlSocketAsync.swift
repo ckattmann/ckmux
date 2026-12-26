@@ -433,68 +433,6 @@ extension TerminalController {
         )
     }
 
-    /// Applies one deadline to the complete cloud rename transaction. The
-    /// provider can perform several refreshes, compare-and-set writes, retries,
-    /// and compensation writes, so a per-command timeout alone does not bound
-    /// the socket request. The operation task is cancelled when the deadline
-    /// wins; the provider's next cancellation check or command boundary then
-    /// stops further writes, while the canonical graph remains the authority
-    /// for any command that was already in flight.
-    private nonisolated func socketCloudRenameResponseWithDeadline(
-        id: JSONValue?,
-        operation: @escaping @Sendable () async -> String
-    ) async -> String {
-        let (responses, continuation) = AsyncStream<String>.makeStream(
-            bufferingPolicy: .bufferingOldest(1)
-        )
-        let operationTask = Task {
-            let response = await operation()
-            continuation.yield(response)
-            continuation.finish()
-        }
-        let timeoutTask = Task {
-            do {
-                try await ContinuousClock().sleep(for: .seconds(120))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled else { return }
-            continuation.yield(Self.v2Encoder.error(
-                id: id,
-                code: "timeout",
-                message: String(
-                    localized: "socket.vm.renameTimedOut",
-                    defaultValue: "The remote rename timed out after 120 seconds. Refresh and try again."
-                )
-            ))
-            continuation.finish()
-        }
-        continuation.onTermination = { @Sendable _ in
-            operationTask.cancel()
-            timeoutTask.cancel()
-        }
-
-        let response = await withTaskCancellationHandler(
-            operation: {
-                var iterator = responses.makeAsyncIterator()
-                return await iterator.next()
-            },
-            onCancel: {
-                operationTask.cancel()
-                timeoutTask.cancel()
-                continuation.finish()
-            }
-        )
-        operationTask.cancel()
-        timeoutTask.cancel()
-        continuation.finish()
-        return response ?? Self.v2Encoder.error(
-            id: id,
-            code: "request_error",
-            message: "Request failed before returning a result"
-        )
-    }
-
     /// Applies the cloud-display request deadline without parking a socket
     /// worker thread. Cancellation reaches the catalog task when the deadline
     /// or the client connection wins the race.
@@ -607,21 +545,6 @@ extension TerminalController {
         return trimmed.split(separator: " ", maxSplits: 1)
             .first
             .map { String($0).lowercased() }
-    }
-
-    private nonisolated static func snapshotMaximumAgeNanoseconds(
-        for method: String
-    ) -> UInt64? {
-        switch method {
-        case "surface.read_text":
-            return 100_000_000
-        case "system.top":
-            return 500_000_000
-        case "system.memory":
-            return 2_000_000_000
-        default:
-            return nil
-        }
     }
 
     private nonisolated static func socketRateLimitedResponse(

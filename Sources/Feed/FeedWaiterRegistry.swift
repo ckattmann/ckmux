@@ -247,8 +247,6 @@ final class FeedWaiterRegistry: Sendable {
         groups.withLock { $0 = $0.filter { !$0.value.subscribers.isEmpty } }
     }
 
-    func subscriberCount(_ requestID: String) -> Int { groups.withLock { $0[requestID]?.subscribers.count ?? 0 } }
-
     private static func matches(_ lhs: WorkstreamEvent, _ rhs: WorkstreamEvent) -> Bool {
         lhs.source == rhs.source
             && FeedWorkstreamIdentifier.canonicalizedRawValue(agentID: lhs.source, rawValue: lhs.sessionId)

@@ -28,7 +28,6 @@ enum TextBoxLayout {
     static let buttonBottomPadding: CGFloat = 3
     static let leadingButtonHorizontalOffset: CGFloat = -2
     static let trailingButtonHorizontalOffset: CGFloat = 2
-    static let attachmentControlSpacing: CGFloat = 2
     static var attachmentImageSize: CGFloat {
         GlobalFontMagnification.scaledSize(16)
     }
@@ -272,10 +271,6 @@ struct TextBoxAttachment: Identifiable {
         if thumbnail != nil { return true }
         guard let localURL else { return false }
         return TextBoxAttachment.isImageFileURL(localURL)
-    }
-
-    var escapedSubmissionPath: String {
-        TerminalImageTransferPlanner.escapeForShell(submissionPath)
     }
 
     var submitsLocalFilePath: Bool {
@@ -577,38 +572,7 @@ private enum TextBoxDraftAttachmentStorage {
         return directory
     }
 
-#if DEBUG
-    static func debugPrepareDurableCopySynchronously(for attachment: TextBoxAttachment) -> URL? {
-        guard let localURL = attachment.localURL,
-              GhosttyApp.terminalPasteboard.isOwnedTemporaryImageFile(localURL) else {
-            return nil
-        }
-        let originalURL = localURL.standardizedFileURL
-        guard let durableURL = copyToDurableStorage(originalURL) else {
-            return nil
-        }
-        draftCopyState.withLock { state in
-            state.pendingOriginalPaths.remove(originalURL.path)
-            state.cancelledOriginalPaths.remove(originalURL.path)
-            state.copiedDraftPathByOriginalPath[originalURL.path] = durableURL.path
-        }
-        return durableURL
-    }
-#endif
 }
-
-#if DEBUG
-extension TextBoxAttachment {
-    func debugPrepareSessionDraftCopySynchronouslyForTesting() -> URL? {
-        TextBoxDraftAttachmentStorage.debugPrepareDurableCopySynchronously(for: self)
-    }
-
-    func debugCancelSessionDraftCopyForTesting() {
-        guard let localURL else { return }
-        TextBoxDraftAttachmentStorage.removeCopiedDraftForOriginalTemporaryFile(localURL)
-    }
-}
-#endif
 
 extension TextBoxInputTextView {
     static func flushPendingSessionDraftAttachmentCopies() {
@@ -695,10 +659,6 @@ enum TextBoxSubmissionFormatter {
         return result.trimmingCharacters(in: .newlines)
     }
 
-    static func formattedText(from attributed: NSAttributedString) -> String {
-        formattedText(from: parts(from: attributed))
-    }
-
     static func hasSubmittableContent(_ parts: [TextBoxSubmissionPart]) -> Bool {
         parts.contains { part in
             switch part {
@@ -708,50 +668,6 @@ enum TextBoxSubmissionFormatter {
                 return true
             }
         }
-    }
-}
-
-struct TextBoxPasteboardRestorationToken: Equatable {
-    let changeCount: Int
-    let fileURL: URL
-}
-
-enum TextBoxPasteboardRestorationGuard {
-    static func token(
-        afterWritingTemporaryFileURL fileURL: URL,
-        to pasteboard: NSPasteboard
-    ) -> TextBoxPasteboardRestorationToken {
-        TextBoxPasteboardRestorationToken(
-            changeCount: pasteboard.changeCount,
-            fileURL: fileURL.standardizedFileURL
-        )
-    }
-
-    static func shouldRestore(
-        pasteboard: NSPasteboard,
-        token: TextBoxPasteboardRestorationToken?
-    ) -> Bool {
-        guard let token else {
-            return false
-        }
-        let temporaryPath = token.fileURL.standardizedFileURL.path
-        let currentFileURLPaths = Set(
-            PasteboardFileURLReader.fileURLs(from: pasteboard).map { $0.standardizedFileURL.path }
-        )
-        guard currentFileURLPaths.contains(temporaryPath) else {
-            return false
-        }
-        guard pasteboard.changeCount == token.changeCount else {
-            return currentFileURLPaths == [temporaryPath]
-        }
-        return true
-    }
-
-    static func isCurrentTemporaryWrite(
-        pasteboard: NSPasteboard,
-        token: TextBoxPasteboardRestorationToken?
-    ) -> Bool {
-        shouldRestore(pasteboard: pasteboard, token: token)
     }
 }
 
@@ -933,56 +849,6 @@ private final class TextBoxAttachmentPreviewController: NSHostingController<Text
     }
 }
 
-private struct TextBoxAttachmentChip: View {
-    let attachment: TextBoxAttachment
-    let foreground: Color
-    let onRemove: () -> Void
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let thumbnail = attachment.thumbnail {
-                Image(nsImage: thumbnail)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(
-                        width: TextBoxLayout.attachmentImageSize,
-                        height: TextBoxLayout.attachmentImageSize
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            } else {
-                CmuxSystemSymbolImage(magnified: "doc", pointSize: 12, weight: .medium, tint: foreground.opacity(0.88))
-                    .frame(
-                        width: TextBoxLayout.attachmentImageSize,
-                        height: TextBoxLayout.attachmentImageSize
-                    )
-            }
-
-            Text(attachment.displayName)
-                .cmuxFont(size: 11, weight: .medium)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 118, alignment: .leading)
-
-            Button(action: onRemove) {
-                CmuxSystemSymbolImage(magnified: "xmark", pointSize: 8, weight: .bold, tint: foreground.opacity(0.62))
-                    .frame(width: 14, height: 14)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(foreground.opacity(0.62))
-            .help(String(localized: "textbox.removeAttachment.tooltip", defaultValue: "Remove Attachment"))
-            .accessibilityLabel(String(localized: "textbox.removeAttachment.tooltip", defaultValue: "Remove Attachment"))
-        }
-        .foregroundStyle(foreground.opacity(0.88))
-        .padding(.leading, 0)
-        .padding(.trailing, 4)
-        .frame(height: TextBoxLayout.attachmentChipHeight)
-        .background(
-            Capsule(style: .continuous)
-                .fill(foreground.opacity(0.10))
-        )
-    }
-}
-
 enum TextBoxTerminalKey: String {
     case arrowUp = "up"
     case arrowDown = "down"
@@ -1159,18 +1025,6 @@ enum TextBoxSubmit {
 #if DEBUG
     static var debugWaitTimeoutSecondsOverride: TimeInterval?
 
-    static func debugRunDispatchEvents(
-        _ events: [DispatchEvent],
-        via surface: TextBoxSubmitSurfaceControlling,
-        onComplete: ((CompletionContext) -> Void)? = nil
-    ) {
-        TextBoxSubmitEventRunner.run(events, via: surface, onComplete: onComplete)
-    }
-
-    static func debugResetForTesting() {
-        TextBoxSubmitEventRunner.resetForTesting()
-        debugWaitTimeoutSecondsOverride = nil
-    }
 #endif
 
     private static let visibleTextWaitMaxCharacters = 160
@@ -1189,12 +1043,6 @@ enum TextBoxSubmit {
         case waitForVisibleText(String)
         case captureClaudeImageTokenBaseline
         case waitForClaudeImageToken(String)
-    }
-
-    static func submittedPasteText(for text: String) -> String? {
-        let trimmedForEnabledState = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedForEnabledState.isEmpty else { return nil }
-        return text.trimmingCharacters(in: .newlines)
     }
 
     static func submittedParts(_ parts: [TextBoxSubmissionPart]) -> [TextBoxSubmissionPart]? {
@@ -1252,30 +1100,6 @@ enum TextBoxSubmit {
             .pasteText(launchCommand),
             .namedKey(TextBoxTerminalKey.returnKey.rawValue),
         ]
-    }
-
-    static func send(
-        _ text: String,
-        via surface: TerminalSurface,
-        terminalAgentContext: String,
-        onComplete: ((CompletionContext) -> Void)? = nil
-    ) {
-        let parts = submittedPasteText(for: text).map { [TextBoxSubmissionPart.text($0)] } ?? []
-        send(parts, via: surface, terminalAgentContext: terminalAgentContext, onComplete: onComplete)
-    }
-
-    static func send(
-        _ parts: [TextBoxSubmissionPart],
-        via surface: TerminalSurface,
-        terminalAgentContext: String,
-        onComplete: ((CompletionContext) -> Void)? = nil
-    ) {
-        let events = dispatchEvents(
-            for: parts,
-            terminalAgentContext: terminalAgentContext,
-            imageTransferTarget: surface.resolvedImageTransferTarget()
-        )
-        TextBoxSubmitEventRunner.run(events, via: surface, onComplete: onComplete)
     }
 
     static func sendEvents(
@@ -1839,27 +1663,6 @@ private final class TextBoxSubmitEventRunner {
             }
         }
     }
-
-#if DEBUG
-    static func resetForTesting() {
-        for runner in active.values {
-            runner.cancelForTesting()
-        }
-        active.removeAll()
-        activeRunIDBySurface.removeAll()
-        queuedRunsBySurface.removeAll()
-        queuedSurfaceOrder.removeAll()
-        activePasteboardRunID = nil
-        isDrainingQueuedRuns = false
-    }
-
-    private func cancelForTesting() {
-        removeObservers()
-        cancelPendingPasteboardMutation()
-        restorePasteboardIfNeeded()
-        onComplete = nil
-    }
-#endif
 
     private func waitForVisibleText(_ expectedText: String) {
         if visibleTextReady(expectedText) {
@@ -2528,24 +2331,6 @@ struct TextBoxInputContainer: View {
         .help(String(localized: "textbox.addFiles.tooltip", defaultValue: "Add Files"))
         .accessibilityLabel(String(localized: "textbox.addFiles.tooltip", defaultValue: "Add Files"))
         .frame(width: TextBoxLayout.iconButtonSize, height: TextBoxLayout.iconButtonSize)
-    }
-
-    private func attachmentStrip(foreground: Color) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(attachments) { attachment in
-                    TextBoxAttachmentChip(
-                        attachment: attachment,
-                        foreground: foreground,
-                        onRemove: {
-                            attachments.removeAll { $0.id == attachment.id }
-                        }
-                    )
-                }
-            }
-        }
-        .frame(maxWidth: 280)
-        .frame(height: TextBoxLayout.attachmentChipHeight)
     }
 
     @State private var showPendingCommentsPreview = false
@@ -3824,18 +3609,6 @@ final class TextBoxInputTextView: NSTextView {
         return attributed
     }
 
-    func insertAttachments(_ attachments: [TextBoxAttachment]) {
-        guard !attachments.isEmpty else { return }
-        window?.makeFirstResponder(self)
-
-        insertAttachments(attachments, replacementRange: selectedRange())
-    }
-
-    func insertPendingAttachmentUploadPlaceholder(id: UUID) {
-        window?.makeFirstResponder(self)
-        _ = beginPendingPasteReservation(id: id)
-    }
-
     @discardableResult
     func replacePendingAttachmentUploadPlaceholder(
         id: UUID,
@@ -3889,10 +3662,6 @@ final class TextBoxInputTextView: NSTextView {
             result.append(attachment.textBoxAttachment)
         }
         return result
-    }
-
-    func submissionText() -> String {
-        TextBoxSubmissionFormatter.formattedText(from: attributedString())
     }
 
     func submissionParts() -> [TextBoxSubmissionPart] {
@@ -4898,59 +4667,6 @@ final class TextBoxInputTextView: NSTextView {
         enclosingScrollView?.needsDisplay = true
         window?.viewsNeedDisplay = true
     }
-
-#if DEBUG
-    func debugSetMentionCompletionState(
-        query: TextBoxMentionQuery?,
-        suggestions: [TextBoxMentionSuggestion],
-        rootDirectory: String? = nil,
-        isLoading: Bool = false
-    ) {
-        mentionCompletionController.debugSetState(
-            query: query,
-            suggestions: suggestions,
-            rootDirectory: rootDirectory,
-            isLoading: isLoading
-        )
-    }
-
-    func debugMentionSuggestionCount() -> Int {
-        mentionCompletionController.debugSuggestionCount
-    }
-
-    func debugMentionSuggestionTitles() -> [String] {
-        mentionCompletionController.debugSuggestionTitles
-    }
-
-    func debugMentionSuggestionsAreCurrent() -> Bool {
-        mentionCompletionController.debugHasCurrentSuggestions
-    }
-
-    func debugMentionCompletionsShouldShowPopover() -> Bool {
-        mentionCompletionController.debugShouldShowPopover
-    }
-
-    func debugMentionSelectionIndex() -> Int {
-        mentionCompletionController.selectionIndex
-    }
-
-    func debugAcceptMentionCompletion() -> Bool {
-        acceptMentionCompletion()
-    }
-
-    func debugAcceptMentionCompletion(suggestion: TextBoxMentionSuggestion) -> Bool {
-        acceptMentionCompletion(suggestion)
-    }
-
-    func debugControlKey(for event: NSEvent) -> String? {
-        controlKey(for: event)
-    }
-
-    func debugMentionCompletionControlNavigationKey(for event: NSEvent) -> String? {
-        mentionCompletionControlNavigationKey(for: event)
-    }
-
-#endif
 
     func handleConfiguredTextBoxShortcut(_ event: NSEvent) -> Bool {
         guard event.type == .keyDown,
