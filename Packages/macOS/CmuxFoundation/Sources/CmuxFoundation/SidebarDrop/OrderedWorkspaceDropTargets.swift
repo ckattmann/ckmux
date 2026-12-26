@@ -1,3 +1,6 @@
+public import CoreGraphics
+public import Foundation
+
 extension SidebarDropPlanner {
     /// Sidebar workspace drop targets sorted once for repeated pointer hit testing.
     public struct OrderedWorkspaceDropTargets: Equatable {
@@ -15,6 +18,11 @@ extension SidebarDropPlanner {
         /// Returns whether there are no workspace targets to hit test.
         public var isEmpty: Bool {
             targets.isEmpty
+        }
+
+        /// Returns the row frame of a workspace target, if it is present.
+        public func frame(forWorkspaceId workspaceId: UUID) -> CGRect? {
+            targets.first { $0.workspaceId == workspaceId }?.frame
         }
     }
 }

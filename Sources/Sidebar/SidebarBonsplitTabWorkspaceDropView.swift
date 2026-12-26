@@ -35,6 +35,30 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { false }
 
+    private lazy var dropHighlightView: SidebarWorkspaceDropHighlightView = {
+        let view = SidebarWorkspaceDropHighlightView()
+        view.isHidden = true
+        addSubview(view)
+        return view
+    }()
+
+    private func clearDropFeedback() {
+        dropHighlightView.isHidden = true
+        setDropIndicator(nil)
+    }
+
+    private func showDropHighlight(workspaceId: UUID) {
+        guard let rowFrame = targets.frame(forWorkspaceId: workspaceId) else {
+            dropHighlightView.isHidden = true
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dropHighlightView.frame = rowFrame.insetBy(dx: SidebarWorkspaceListMetrics.rowOuterHorizontalPadding, dy: 1)
+        dropHighlightView.isHidden = false
+        CATransaction.commit()
+    }
+
     override func draggingEnded(_ sender: any NSDraggingInfo) {
         // The reorder view does not implement `draggingEnded:`; forwarding it
         // would raise an unrecognized selector.
@@ -53,7 +77,7 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         pendingDrop = nil
         isRequestingWorkspaceDropTargets = false
         setWorkspaceDropTargetCollectionActive(false)
-        setDropIndicator(nil)
+        clearDropFeedback()
         targetBridge?.clearTargets()
     }
 
@@ -87,14 +111,14 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         ownershipFeedback.clear()
         guard pendingDrop == nil else {
             completeOrClearPendingDropAfterDragTeardown()
-            setDropIndicator(nil)
+            clearDropFeedback()
             return
         }
         updateWorkspaceDropTargetCollection(sender, isActive: false)
 #if DEBUG
         dlog("sidebar.workspaceDropOverlay.exited clear=1")
 #endif
-        setDropIndicator(nil)
+        clearDropFeedback()
     }
 
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
@@ -123,7 +147,7 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
             }
             pendingDrop = nil
             updateWorkspaceDropTargetCollection(sender, isActive: false)
-            setDropIndicator(nil)
+            clearDropFeedback()
 #if DEBUG
             dlog(
                 "sidebar.workspaceDropOverlay.perform moved=\(moved ? 1 : 0) " +
@@ -149,7 +173,7 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         }
 
         updateWorkspaceDropTargetCollection(sender, isActive: false)
-        setDropIndicator(nil)
+        clearDropFeedback()
 #if DEBUG
         dlog(
             "sidebar.workspaceDropOverlay.perform moved=0 reason=notAccepted " +
@@ -169,7 +193,7 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         self.pendingDrop = nil
         defer {
             updateWorkspaceDropTargetCollection(nil, isActive: false)
-            setDropIndicator(nil)
+            clearDropFeedback()
         }
 
         guard let action = SidebarDropPlanner().workspaceAction(for: pendingDrop.point, targets: targets),
@@ -218,14 +242,14 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         ownershipFeedback.clear()
         guard pendingDrop == nil else {
             completeOrClearPendingDropAfterDragTeardown()
-            setDropIndicator(nil)
+            clearDropFeedback()
             return
         }
         updateWorkspaceDropTargetCollection(sender, isActive: false)
 #if DEBUG
         dlog("sidebar.workspaceDropOverlay.concluded clear=1")
 #endif
-        setDropIndicator(nil)
+        clearDropFeedback()
     }
 
     private func updateDrag(_ sender: any NSDraggingInfo, phase: String) -> NSDragOperation {
@@ -237,14 +261,14 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
                from: sender.draggingPasteboard,
                registry: AppDelegate.shared?.tabDragTransferRegistry
            ) != nil {
-            setDropIndicator(nil)
+            clearDropFeedback()
 #if DEBUG
             dlog("sidebar.workspaceDropOverlay.\(phase) accepted=1 pendingTargets=1")
 #endif
             return .move
         }
         guard acceptedTransfer(sender, action: action) != nil, let action else {
-            setDropIndicator(nil)
+            clearDropFeedback()
 #if DEBUG
             dlog(
                 "sidebar.workspaceDropOverlay.\(phase) accepted=0 clear=1 " +
@@ -257,9 +281,11 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         updateAutoscroll()
         switch action {
         case .newWorkspace(_, let indicator):
+            dropHighlightView.isHidden = true
             setDropIndicator(indicator)
-        case .existingWorkspace:
+        case .existingWorkspace(let workspaceId):
             setDropIndicator(nil)
+            showDropHighlight(workspaceId: workspaceId)
         }
 
 #if DEBUG
@@ -295,7 +321,7 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
 
             self.clearPendingDrop()
             self.setWorkspaceDropTargetCollectionActive(false)
-            self.setDropIndicator(nil)
+            self.clearDropFeedback()
 #if DEBUG
             dlog("sidebar.workspaceDropOverlay.pendingTeardown clear=1")
 #endif
@@ -394,4 +420,38 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         String(id.uuidString.prefix(5))
     }
 #endif
+}
+
+/// Accent outline drawn over the workspace row a dragged tab would move into.
+final class SidebarWorkspaceDropHighlightView: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.cornerRadius = 7
+        layer?.borderWidth = 2
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyColors()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyColors()
+    }
+
+    private func applyColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.borderColor = NSColor.controlAccentColor.cgColor
+            layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.28).cgColor
+        }
+    }
 }
