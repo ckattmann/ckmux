@@ -267,11 +267,7 @@ extension AppDelegate {
                 // Dock has an equivalent owner, keep the live panel with that owner.
                 return false
             }
-            guard workspace.isRemoteTmuxMirror else { return true }
-            // Remote tmux mirror panes are manually driven by the mirror
-            // workspace. Dock has no mirror-owned I/O routing yet, so moving one
-            // would leave the Dock panel detached from its remote owner.
-            return false
+            return true
         case .dock(let dock, let panelId):
             return dock.panels[panelId]?.panelType != .simulator
         }

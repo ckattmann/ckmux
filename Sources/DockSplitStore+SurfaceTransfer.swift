@@ -125,8 +125,7 @@ extension DockSplitStore {
         // actual cwd at detach time. Local panes only: a remote pane's
         // foreground process is the local relay, not the remote shell.
         let liveTerminalDirectory: String?
-        if preservedTransfer?.isRemoteTerminal != true,
-           let terminal = panel as? TerminalPanel {
+        if let terminal = panel as? TerminalPanel {
             liveTerminalDirectory = terminalWorkingDirectoryResolver
                 .liveForegroundProcessWorkingDirectory(for: terminal)
         } else {
@@ -317,14 +316,7 @@ extension DockSplitStore {
             resumeBinding: resumeBinding,
             deferredAgentResumeRestore: deferredAgentResumeRestore,
             managedAgentResumeBinding: managedResumeBinding,
-            agentRuntime: agentProvenExited ? nil : cachedRuntime,
-            isRemoteTerminal: preservedTransfer?.isRemoteTerminal ?? false,
-            remoteTerminalLifecycleID: preservedTransfer?.remoteTerminalLifecycleID,
-            remoteTerminalAttemptID: preservedTransfer?.remoteTerminalAttemptID,
-            remoteRelayPort: preservedTransfer?.remoteRelayPort,
-            remoteRelayNamespaceConfiguration: preservedTransfer?.remoteRelayNamespaceConfiguration,
-            remotePTYSessionID: preservedTransfer?.remotePTYSessionID,
-            remoteCleanupConfiguration: preservedTransfer?.remoteCleanupConfiguration
+            agentRuntime: agentProvenExited ? nil : cachedRuntime
         )
         adoptManualUnreadState(false, panelId: panelId)
         clearSessionRestoreState(panelId: panelId)

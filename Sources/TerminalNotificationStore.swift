@@ -1385,7 +1385,7 @@ final class TerminalNotificationStore: ObservableObject {
             ),
             scrollPosition: scrollPosition,
             hooks: resolvedHooks ?? (origin.isRemote ? [] : cmuxConfigStore?.notificationHooks(
-                startingFrom: workspace?.isRemoteWorkspace == true ? nil : cwd
+                startingFrom: cwd
             )) ?? [],
             globalConfigPath: cmuxConfigStore?.globalConfigPath
         )
@@ -1934,16 +1934,6 @@ final class TerminalNotificationStore: ObservableObject {
         removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: [id.uuidString])
         let supersededDrained: [String] = []
         emitNotificationsDismissed(ids: [id.uuidString], drainedSuperseded: supersededDrained)
-    }
-
-    func clearNotifications(forTabId tabId: UUID, correlationKey: String) {
-        inFlightPolicyRequests.discard(forTabId: tabId, correlationKey: correlationKey)
-        let ids = notifications.compactMap {
-            $0.tabId == tabId && $0.correlationKey == correlationKey ? $0.id : nil
-        }
-        ids.forEach(remove)
-        // `remove(id:)` already performs the combined UserNotifications clear
-        // for each active record; do not issue a second pending-removal batch.
     }
 
     /// Clears the oldest unread agent prompt on a surface when a later hook

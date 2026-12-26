@@ -79,10 +79,6 @@ enum CommandClickFileOpenRouter {
                 panelId: surfaceId,
                 preferredWorkspaceId: preferredWorkspaceId
             )?.workspace ?? workspace
-            guard !resolvedWorkspace.isRemoteTerminalSurface(surfaceId) else {
-                fallback?()
-                return
-            }
             guard shouldRouteInCmux(path: filePath, defaults: defaults) else {
                 fallback?()
                 return

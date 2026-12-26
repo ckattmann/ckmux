@@ -16,13 +16,6 @@ extension Workspace {
         let progress = self.progress.map {
             CustomSidebarWorkspaceSnapshot.Progress(value: $0.value, label: $0.label)
         }
-        let remote = remoteDisplayTarget.map { target in
-            CustomSidebarWorkspaceSnapshot.Remote(
-                target: target,
-                stateRawValue: remoteConnectionState.rawValue,
-                isConnected: remoteConnectionState == .connected
-            )
-        }
         return CustomSidebarWorkspaceSnapshot(
             id: id,
             title: displayTitle,
@@ -45,7 +38,7 @@ extension Workspace {
             latestConversationMessage: latestConversationMessage,
             latestSubmittedMessage: latestSubmittedMessage,
             latestSubmittedAt: latestSubmittedAt,
-            remote: remote,
+            remote: nil,
             agents: customSidebarAgentSnapshots(),
             groupId: groupId,
             taskStatus: effectiveTaskStatus.rawValue,

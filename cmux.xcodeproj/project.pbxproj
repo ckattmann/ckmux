@@ -118,7 +118,6 @@
 		D12805000000000000000006 /* AgentQuitProcessOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12805000000000000000005 /* AgentQuitProcessOwnership.swift */; };
 		F8A82244E6BA26464ABD2D61 /* AgentQuitTerminationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A54CB92C4419559CC96B5B6 /* AgentQuitTerminationCoordinator.swift */; };
 		0A1107110000000000000012 /* AgentRelaunchCommandBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A1107110000000000000013 /* AgentRelaunchCommandBuilder.swift */; };
-		93840003AA11BB22CC33EE03 /* AgentRelayTTYTargetResolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93840004AA11BB22CC33EE04 /* AgentRelayTTYTargetResolution.swift */; };
 		815536281D8502E4EFA683F0 /* AgentRestoreAdmissionInputs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7692B43CED35D70F292C8537 /* AgentRestoreAdmissionInputs.swift */; };
 		15042AA9E67B074D4C03CA18 /* AgentRestoreCodexEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922A32567AAA6DD33BCE05CF /* AgentRestoreCodexEvidence.swift */; };
 		5166F999E9205E6CEB90AA79 /* AgentRestoreEvidenceObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34AE0530BC772C9E4DC2BE33 /* AgentRestoreEvidenceObservation.swift */; };
@@ -2206,7 +2205,6 @@
 		D12805000000000000000005 /* AgentQuitProcessOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/AgentQuitProcessOwnership.swift"; sourceTree = "<group>"; };
 		7A54CB92C4419559CC96B5B6 /* AgentQuitTerminationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/AgentQuitTerminationCoordinator.swift"; sourceTree = "<group>"; };
 		0A1107110000000000000013 /* AgentRelaunchCommandBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentRelaunchCommandBuilder.swift; sourceTree = "<group>"; };
-		93840004AA11BB22CC33EE04 /* AgentRelayTTYTargetResolution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentRelayTTYTargetResolution.swift; sourceTree = "<group>"; };
 		7692B43CED35D70F292C8537 /* AgentRestoreAdmissionInputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AgentRestoreAdmissionInputs.swift"; sourceTree = "<group>"; };
 		922A32567AAA6DD33BCE05CF /* AgentRestoreCodexEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AgentRestoreCodexEvidence.swift"; sourceTree = "<group>"; };
 		34AE0530BC772C9E4DC2BE33 /* AgentRestoreEvidenceObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AgentRestoreEvidenceObservation.swift"; sourceTree = "<group>"; };
@@ -5429,7 +5427,6 @@
 				F1A0C0DE0000000000000001 /* FindTextFieldSupport.swift */,
 				A5A5A502A1B2C3D4E5F60718 /* TerminalNotificationQueue.swift */,
 				79390006AA11BB22CC33DD06 /* AgentDeliveryTargetResolution.swift */,
-				93840004AA11BB22CC33EE04 /* AgentRelayTTYTargetResolution.swift */,
 				89930002AABBCCDDEEFF0003 /* AgentProcessBindingResolution.swift */,
 				8362A0020000000000000002 /* TerminalCallerTTYResolver.swift */,
 				8362A0040000000000000004 /* TerminalCallerTTYBinding.swift */,
@@ -6663,7 +6660,6 @@
 				D12805000000000000000006 /* AgentQuitProcessOwnership.swift in Sources */,
 				F8A82244E6BA26464ABD2D61 /* AgentQuitTerminationCoordinator.swift in Sources */,
 				0A1107110000000000000012 /* AgentRelaunchCommandBuilder.swift in Sources */,
-				93840003AA11BB22CC33EE03 /* AgentRelayTTYTargetResolution.swift in Sources */,
 				815536281D8502E4EFA683F0 /* AgentRestoreAdmissionInputs.swift in Sources */,
 				15042AA9E67B074D4C03CA18 /* AgentRestoreCodexEvidence.swift in Sources */,
 				5166F999E9205E6CEB90AA79 /* AgentRestoreEvidenceObservation.swift in Sources */,

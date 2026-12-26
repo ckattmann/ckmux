@@ -20,8 +20,6 @@ extension TabManager {
         }
         guard let appDelegate = AppDelegate.shared,
               let windowId = appDelegate.windowId(for: self) else { return false }
-        if workspace.isRemoteTmuxMirror {
-        }
         guard appDelegate.closeMainWindow(windowId: windowId, recordHistory: recordHistory) else {
             return false
         }

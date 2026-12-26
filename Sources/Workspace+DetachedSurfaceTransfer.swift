@@ -71,13 +71,6 @@ extension Workspace {
         /// process-detected binding.
         let managedAgentResumeBinding: SurfaceResumeBindingSnapshot?
         var agentRuntime: DetachedAgentRuntimeState?
-        let isRemoteTerminal: Bool
-        var remoteTerminalLifecycleID: UUID? = nil
-        var remoteTerminalAttemptID: UUID? = nil
-        let remoteRelayPort: Int?
-        var remoteRelayNamespaceConfiguration: WorkspaceRemoteConfiguration? = nil
-        let remotePTYSessionID: String?
-        let remoteCleanupConfiguration: WorkspaceRemoteConfiguration?
 
         var sessionRestoreWorkspaceId: UUID {
             sessionRestoreSourceWorkspaceId ?? sourceWorkspaceId

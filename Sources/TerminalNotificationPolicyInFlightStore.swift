@@ -131,14 +131,6 @@ final class TerminalNotificationPolicyInFlightStore {
         identities.forEach(drainCompletedRequests)
     }
 
-    func discard(forTabId tabId: UUID, correlationKey: String) {
-        let idsToDiscard: [UUID] = requests.compactMap { id, entry in
-            entry.indexedTabId == tabId && entry.request.correlationKey == correlationKey ? id : nil
-        }
-        let identities = Set(idsToDiscard.compactMap(discardRequest))
-        identities.forEach(drainCompletedRequests)
-    }
-
     /// Discards policy work for one surface and correlation key without
     /// affecting another request that happens to share the same destination.
     func discard(

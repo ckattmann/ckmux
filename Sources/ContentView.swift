@@ -722,11 +722,6 @@ private final class SelectedWorkspaceDirectoryObserver: ObservableObject {
     private struct Snapshot: Equatable {
         let workspaceId: UUID?
         let currentDirectory: String?
-        let remoteConfiguration: WorkspaceRemoteConfiguration?
-        let remoteConnectionState: WorkspaceRemoteConnectionState?
-        let remoteConnectionDetail: String?
-        let remoteDaemonStatus: WorkspaceRemoteDaemonStatus?
-        let activeRemoteTerminalSessionCount: Int
     }
 
     @Published private(set) var directoryChangeGeneration: UInt64 = 0
@@ -744,54 +739,14 @@ private final class SelectedWorkspaceDirectoryObserver: ObservableObject {
             .removeDuplicates(by: { $0?.id == $1?.id })
             .map { workspace -> AnyPublisher<(Snapshot, UInt64), Never> in
                 guard let workspace else {
-                    return Just(
-                        Snapshot(
-                            workspaceId: nil,
-                            currentDirectory: nil,
-                            remoteConfiguration: nil,
-                            remoteConnectionState: nil,
-                            remoteConnectionDetail: nil,
-                            remoteDaemonStatus: nil,
-                            activeRemoteTerminalSessionCount: 0
-                        )
-                    )
+                    return Just(Snapshot(workspaceId: nil, currentDirectory: nil))
                     .map { ($0, UInt64(0)) }
                     .eraseToAnyPublisher()
                 }
                 let directoryChangeRevision = workspace.currentDirectoryChangeRevisionPublisher()
                 return workspace.$currentDirectory
-                    .combineLatest(
-                        workspace.$remoteConfiguration,
-                        workspace.$remoteConnectionState,
-                        workspace.$remoteConnectionDetail
-                    )
-                    .combineLatest(
-                        workspace.$remoteDaemonStatus,
-                        workspace.$activeRemoteTerminalSessionCount
-                    )
-                    .map { values in
-                        let (
-                            previousValues,
-                            remoteDaemonStatus,
-                            activeRemoteTerminalSessionCount
-                        ) = values
-                        let (
-                            currentDirectory,
-                            remoteConfiguration,
-                            remoteConnectionState,
-                            remoteConnectionDetail
-                        ) = previousValues
-                        return Snapshot(
-                            workspaceId: workspace.id,
-                            currentDirectory: workspace.isRemoteWorkspace
-                                ? workspace.presentedCurrentDirectory
-                                : currentDirectory,
-                            remoteConfiguration: remoteConfiguration,
-                            remoteConnectionState: remoteConnectionState,
-                            remoteConnectionDetail: remoteConnectionDetail,
-                            remoteDaemonStatus: remoteDaemonStatus,
-                            activeRemoteTerminalSessionCount: activeRemoteTerminalSessionCount
-                        )
+                    .map { [workspaceId = workspace.id] currentDirectory in
+                        Snapshot(workspaceId: workspaceId, currentDirectory: currentDirectory)
                     }
                     .combineLatest(directoryChangeRevision)
                     .eraseToAnyPublisher()
@@ -836,38 +791,6 @@ struct SidebarUnreadSnapshotObserver: View {
             .onChange(of: source.snapshot) { _, snapshot in
                 action(snapshot)
             }
-    }
-}
-
-private struct SidebarOriginPresentationInput: Equatable {
-    let id: UUID
-    let title: String
-    let destination: String?
-    let cloudVMID: String?
-}
-
-@MainActor
-private final class SidebarOriginPresentationCache {
-    var workspaceInputs: [UUID: SidebarOriginPresentationInput] = [:]
-    var workspaceIds: Set<UUID> = []
-    var mirrorWorkspaceIds: Set<UUID> = []
-    var mirrorDestinations: [UUID: String] = [:]
-    var mirrorDestinationsGeneration: UInt64?
-    var hasLoadedMirrorDestinations = false
-    var colorsEnabled = false
-    var hostTitlesEnabled = false
-    var hostTitleSuffixes: [UUID: String] = [:]
-
-    func reset() {
-        workspaceInputs = [:]
-        workspaceIds = []
-        mirrorWorkspaceIds = []
-        mirrorDestinations = [:]
-        mirrorDestinationsGeneration = nil
-        hasLoadedMirrorDestinations = false
-        colorsEnabled = false
-        hostTitlesEnabled = false
-        hostTitleSuffixes = [:]
     }
 }
 
@@ -2431,7 +2354,6 @@ struct ContentView: View {
             return nil
         }
         if let focusedPanelId = tab.focusedPanelId,
-           !tab.isRemoteTerminalSurface(focusedPanelId),
            let panelDir = tab.reportedPanelDirectory(panelId: focusedPanelId)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !panelDir.isEmpty {
             return panelDir
@@ -5998,7 +5920,6 @@ struct ContentView: View {
         subcommand: String
     ) {
         guard let workspace = tabManager.selectedWorkspace,
-              !workspace.isRemoteWorkspace,
               let cliURL = CLIForwardingLaunchRouter.bundledCLIURL() else {
             NSSound.beep()
             return
@@ -6018,8 +5939,7 @@ struct ContentView: View {
 
             await MainActor.run {
                 guard let selectedWorkspace = tabManager.selectedWorkspace,
-                      selectedWorkspace.id == workspaceID,
-                      !selectedWorkspace.isRemoteWorkspace else {
+                      selectedWorkspace.id == workspaceID else {
                     return
                 }
                 guard isAvailable else {
@@ -6351,7 +6271,7 @@ struct ContentView: View {
 
         let workspaceId = panelContext.workspace.id
         let panelId = panelContext.panelId
-        let isRemoteTerminal = panelContext.workspace.isRemoteTerminalSurface(panelId)
+        let isRemoteTerminal = false
         let panelKey = Self.commandPaletteForkableAgentPanelKey(workspaceId: workspaceId, panelId: panelId)
         let panelChanged = commandPaletteForkableAgentActivePanelKey != panelKey
         commandPaletteForkableAgentActivePanelKey = panelKey
@@ -7066,7 +6986,7 @@ struct ContentView: View {
             let pinTarget = WorkspaceActionDispatcher.Target.single(workspace.id)
             let pinState = WorkspaceActionDispatcher.pinState(in: tabManager, target: pinTarget)
             snapshot.setBool(CommandPaletteContextKeys.hasWorkspace, true)
-            snapshot.setBool(Self.commandPaletteWorkspaceIsRemoteKey, workspace.isRemoteWorkspace)
+            snapshot.setBool(Self.commandPaletteWorkspaceIsRemoteKey, false)
             snapshot.setBool(
                 CommandPaletteContextKeys.workspaceIsCloud,
                 workspace.isManagedCloudVMWorkspace || workspace.cloudVMID != nil
@@ -7117,7 +7037,7 @@ struct ContentView: View {
             let workspace = panelContext.workspace
             let panelId = panelContext.panelId
             let panelIsTerminal = panelContext.panel.panelType == .terminal
-            let panelIsRemoteTerminal = workspace.isRemoteTerminalSurface(panelId)
+            let panelIsRemoteTerminal = false
             snapshot.setBool(CommandPaletteContextKeys.hasFocusedPanel, true)
             snapshot.setString(CommandPaletteContextKeys.panelName, panelDisplayName(workspace: workspace, panelId: panelId, fallback: panelContext.panel.displayTitle))
             snapshot.setBool(CommandPaletteContextKeys.panelIsBrowser, panelContext.panel.panelType == .browser)
@@ -10298,7 +10218,6 @@ struct ContentView: View {
                     return requestedDirectory
                 }
             }
-            guard !workspace.isRemoteWorkspace else { return "" }
             return workspace.currentDirectory
         }()
         let trimmed = rawDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -10531,7 +10450,6 @@ struct VerticalTabsSidebar: View, Equatable {
     // receive only values and action closures. This is the ownership boundary
     // that prevents layout/realization from publishing row state (#6707).
     @State var workspaceSnapshotCache = SidebarRowSnapshotCache()
-    @State private var sidebarOriginPresentationCache = SidebarOriginPresentationCache()
     /// Bumped once per interactive-resize end: an apply during the drag
     /// is deferred by the AppKit controller. The bump projects one final
     /// authoritative snapshot after mouse-up so state that changed mid-drag
@@ -10576,11 +10494,6 @@ struct VerticalTabsSidebar: View, Equatable {
     @LiveSetting(\.betaFeatures.conversationSidebar) private var conversationSidebarExperimentalEnabled
     @LiveSetting(\.customSidebars.renderer) private var customSidebarRenderer
     @LiveSetting(\.shortcuts.showModifierHoldHints) private var showModifierHoldHints
-    // Per-host origin colors (beta). Read here so toggling the flag re-evaluates
-    // the sidebar and rebuilds each row's snapshot with the resolved color.
-    @LiveSetting(\.betaFeatures.remoteTmuxOriginColors) private var remoteTmuxOriginColorsEnabled
-    // Names the remote host after a workspace title another workspace shares (beta).
-    @LiveSetting(\.betaFeatures.remoteTmuxOriginHostTitles) private var remoteTmuxOriginHostTitlesEnabled
 #if DEBUG
     @Environment(\.minimalModeInvalidationProbe) private var minimalModeInvalidationProbe
     @Environment(\.sidebarLazyContractProbe) private var sidebarLazyContractProbe
@@ -10854,9 +10767,6 @@ struct VerticalTabsSidebar: View, Equatable {
         let workspaceById: [UUID: Workspace]
         let workspaceGroupIdByWorkspaceId: [UUID: UUID?]
         let selectedContextTargetIds: [UUID]
-        let selectedRemoteContextMenuWorkspaceIds: [UUID]
-        let allSelectedRemoteContextMenuTargetsConnecting: Bool
-        let allSelectedRemoteContextMenuTargetsDisconnected: Bool
         let workspaceGroups: [WorkspaceGroup]
         let workspaceGroupById: [UUID: WorkspaceGroup]
         let memberWorkspaceIdsByGroupId: [UUID: [UUID]]
@@ -10966,16 +10876,6 @@ struct VerticalTabsSidebar: View, Equatable {
         )
         let orderedSelectedTabs = tabs.filter { selectedTabIds.contains($0.id) }
         let selectedContextTargetIds = orderedSelectedTabs.map(\.id)
-        let selectedRemoteContextMenuTargets = orderedSelectedTabs.filter {
-            $0.isRemoteWorkspace && !$0.isManagedCloudVMWorkspace
-        }
-        let selectedRemoteContextMenuWorkspaceIds = selectedRemoteContextMenuTargets.map(\.id)
-        let allSelectedRemoteContextMenuTargetsConnecting = !selectedRemoteContextMenuTargets.isEmpty &&
-            selectedRemoteContextMenuTargets.allSatisfy {
-                $0.remoteConnectionState == .connecting || $0.remoteConnectionState == .reconnecting
-            }
-        let allSelectedRemoteContextMenuTargetsDisconnected = !selectedRemoteContextMenuTargets.isEmpty &&
-            selectedRemoteContextMenuTargets.allSatisfy { $0.remoteConnectionState == .disconnected }
         let workspaceGroups = isPresented ? tabManager.workspaceGroups : []
         let workspaceGroupById = Dictionary(uniqueKeysWithValues: workspaceGroups.map { ($0.id, $0) })
         let workspaceGroupIdByWorkspaceId = SidebarWorkspaceRenderItem.effectiveGroupIdByWorkspaceId(
@@ -11044,9 +10944,6 @@ struct VerticalTabsSidebar: View, Equatable {
             workspaceById: workspaceById,
             workspaceGroupIdByWorkspaceId: workspaceGroupIdByWorkspaceId,
             selectedContextTargetIds: selectedContextTargetIds,
-            selectedRemoteContextMenuWorkspaceIds: selectedRemoteContextMenuWorkspaceIds,
-            allSelectedRemoteContextMenuTargetsConnecting: allSelectedRemoteContextMenuTargetsConnecting,
-            allSelectedRemoteContextMenuTargetsDisconnected: allSelectedRemoteContextMenuTargetsDisconnected,
             workspaceGroups: workspaceGroups,
             workspaceGroupById: workspaceGroupById,
             memberWorkspaceIdsByGroupId: memberWorkspaceIdsByGroupId,
@@ -11234,17 +11131,6 @@ struct VerticalTabsSidebar: View, Equatable {
             if isPresented {
                 refreshWorkspaceSnapshots()
             }
-        }
-        .onChange(of: remoteTmuxOriginColorsEnabled) { _, _ in
-            // The origin color feeds the snapshot's effective color, so a flag
-            // toggle must repopulate the cache like any other presentation change;
-            // otherwise every row keeps missing the cache and rebuilds its
-            // snapshot on each evaluation.
-            refreshWorkspaceSnapshots()
-        }
-        .onChange(of: remoteTmuxOriginHostTitlesEnabled) { _, _ in
-            // The host after a colliding title is part of each snapshot's presentation key too.
-            refreshWorkspaceSnapshots()
         }
         .onDisappear {
             workspaceSnapshotRefreshCoalescer.cancel()
@@ -11617,7 +11503,7 @@ struct VerticalTabsSidebar: View, Equatable {
             selectedContextTargetIds: renderContext.selectedContextTargetIds,
             anchorWorkspaceIds: Set(renderContext.workspaceGroups.compactMap(\.liveAnchorWorkspaceId)),
             workspaceGroupMenuSnapshot: renderContext.workspaceGroupMenuSnapshot,
-            canCreateEmptyGroup: tabManager.selectedTab?.isRemoteTmuxMirror != true,
+            canCreateEmptyGroup: true,
             notificationIndex: notificationIndex
         )
         return renderContext.workspaceRenderItems.compactMap { item -> SidebarWorkspaceTableRowConfiguration? in
@@ -11878,9 +11764,6 @@ struct VerticalTabsSidebar: View, Equatable {
             notificationStore: notificationStore,
             index: input.index,
             contextMenuWorkspaceIds: rowSnapshot.contextMenu.targetWorkspaceIds,
-            remoteContextMenuWorkspaceIds: rowSnapshot.contextMenu.remoteTargetWorkspaceIds,
-            allRemoteContextMenuTargetsConnecting: rowSnapshot.contextMenu.allRemoteTargetsConnecting,
-            allRemoteContextMenuTargetsDisconnected: rowSnapshot.contextMenu.allRemoteTargetsDisconnected,
             contextMenuPinState: rowSnapshot.contextMenu.pinState,
             workspaceGroupMenuSnapshot: rowSnapshot.contextMenu.groupMenuSnapshot,
             colorScheme: environment.colorScheme,
@@ -12254,29 +12137,12 @@ struct VerticalTabsSidebar: View, Equatable {
         let settings = tabItemSettingsStore.snapshot
         let showsAgentActivity = settings.details.showAgentActivity
             && CmuxFeatureFlags.shared.isSidebarWorkspaceAgentSpinnerEnabled
-        let presentation = originPresentationValues(
-            tabs: tabManager.tabs,
-            changedWorkspaceIds: workspaceIds
-        )
-        let mirrorDestinations = presentation.mirrorDestinations
-        let hostTitleSuffixes = presentation.hostTitleSuffixes
-        // A rename can start or end a title collision, which changes the host shown on OTHER rows.
-        // Rebuild every row whose saved snapshot carries a different host than it should now.
-        let staleHostIds = tabManager.tabs.compactMap { workspace -> UUID? in
-            guard let saved = workspaceSnapshotCache.snapshotsById[workspace.id],
-                  saved.hostTitleSuffix != hostTitleSuffixes[workspace.id] else { return nil }
-            return workspace.id
-        }
-        workspaceSnapshotCache.refresh(
-            workspaceIds: workspaceIds.union(staleHostIds).union(presentation.changedMirrorWorkspaceIds)
-        ) { workspaceId in
+        workspaceSnapshotCache.refresh(workspaceIds: workspaceIds) { workspaceId in
             guard let workspace = workspaceById[workspaceId] else { return nil }
             return makeWorkspaceSnapshot(
                 workspace: workspace,
                 settings: settings,
-                showsAgentActivity: showsAgentActivity,
-                mirrorDestinations: mirrorDestinations,
-                hostTitleSuffixes: hostTitleSuffixes
+                showsAgentActivity: showsAgentActivity
             )
         }
     }
@@ -12287,23 +12153,14 @@ struct VerticalTabsSidebar: View, Equatable {
         let settings = tabItemSettingsStore.snapshot
         let showsAgentActivity = settings.details.showAgentActivity
             && CmuxFeatureFlags.shared.isSidebarWorkspaceAgentSpinnerEnabled
-        let presentation = originPresentationValues(tabs: tabs)
-        let mirrorDestinations = presentation.mirrorDestinations
-        let hostTitleSuffixes = presentation.hostTitleSuffixes
-        // The origin color and the host after a colliding title differ per row, so each row's
-        // cached snapshot is reused only when its own key still matches.
         workspaceSnapshotCache.reconcile(
             workspaceIds: Set(workspaceById.keys),
             presentationKey: { workspaceId in
                 SidebarWorkspaceSnapshotFactory.presentationKey(
                     settings: settings,
                     showsAgentActivity: showsAgentActivity,
-                    customColorHex: workspaceById[workspaceId].flatMap { workspace in
-                        workspace.customColor
-                            ?? originColorHex(for: workspace, mirrorDestinations: mirrorDestinations)
-                    },
-                    hasManualCustomColor: workspaceById[workspaceId]?.customColor != nil,
-                    hostTitleSuffix: hostTitleSuffixes[workspaceId]
+                    customColorHex: workspaceById[workspaceId]?.customColor,
+                    hasManualCustomColor: workspaceById[workspaceId]?.customColor != nil
                 )
             }
         ) { workspaceId in
@@ -12311,9 +12168,7 @@ struct VerticalTabsSidebar: View, Equatable {
             return makeWorkspaceSnapshot(
                 workspace: workspace,
                 settings: settings,
-                showsAgentActivity: showsAgentActivity,
-                mirrorDestinations: mirrorDestinations,
-                hostTitleSuffixes: hostTitleSuffixes
+                showsAgentActivity: showsAgentActivity
             )
         }
     }
@@ -12321,9 +12176,7 @@ struct VerticalTabsSidebar: View, Equatable {
     private func makeWorkspaceSnapshot(
         workspace: Workspace,
         settings: SidebarTabItemSettingsSnapshot,
-        showsAgentActivity: Bool,
-        mirrorDestinations: [UUID: String]?,
-        hostTitleSuffixes: [UUID: String]
+        showsAgentActivity: Bool
     ) -> SidebarWorkspaceSnapshotBuilder.Snapshot {
 #if DEBUG
         sidebarLazyContractProbe.workspaceSnapshotBuild?()
@@ -12331,121 +12184,8 @@ struct VerticalTabsSidebar: View, Equatable {
         return SidebarWorkspaceSnapshotFactory(
             workspace: workspace,
             settings: settings,
-            showsAgentActivity: showsAgentActivity,
-            originColorHex: originColorHex(for: workspace, mirrorDestinations: mirrorDestinations),
-            hostTitleSuffix: hostTitleSuffixes[workspace.id]
+            showsAgentActivity: showsAgentActivity
         ).makeSnapshot()
-    }
-
-    /// Per-host origin color (beta), resolved here — above the row boundary — to
-    /// a plain value. Nil when the flag is off or the workspace has no host.
-    ///
-    /// Mirror workspaces carry their host only through the session mirror, so callers
-    /// pass `mirrorDestinations` and the mirrors get walked once for a whole refresh
-    /// rather than once per row. That map comes from `mirrorDestinationsForOriginPresentation()`.
-    private func originColorHex(
-        for workspace: Workspace,
-        mirrorDestinations: [UUID: String]?
-    ) -> String? {
-        guard remoteTmuxOriginColorsEnabled,
-              let destination = originDestination(for: workspace, mirrorDestinations: mirrorDestinations)
-        else { return nil }
-        return nil
-    }
-
-    /// Hosts to name after colliding workspace titles (beta), over the whole workspace list because
-    /// whether a title collides depends on every other title. Empty while the flag is off.
-    private func hostTitleSuffixes(tabs: [Workspace], mirrorDestinations: [UUID: String]?) -> [UUID: String] {
-        guard remoteTmuxOriginHostTitlesEnabled else { return [:] }
-        return [:]
-    }
-
-    /// The remote destination a workspace comes from, or nil for a local workspace or a mirror whose
-    /// host has not resolved yet.
-    private func originDestination(for workspace: Workspace, mirrorDestinations: [UUID: String]?) -> String? {
-        var destination = workspace.remoteConfiguration?.destination
-        if destination == nil, workspace.isRemoteTmuxMirror {
-            destination = mirrorDestinations?[workspace.id]
-        }
-        guard let destination, !destination.isEmpty else { return nil }
-        return destination
-    }
-
-    /// Resolves the shared origin inputs once per changed batch. Mirror destinations are retained
-    /// until the mirror set or an affected mirror changes; title suffixes are recomputed only when
-    /// their `(id, title, destination, cloudVMID)` inputs differ.
-    private func originPresentationValues(
-        tabs: [Workspace],
-        changedWorkspaceIds: Set<UUID>? = nil
-    ) -> (
-        mirrorDestinations: [UUID: String]?,
-        hostTitleSuffixes: [UUID: String],
-        changedMirrorWorkspaceIds: Set<UUID>
-    ) {
-        let colorsEnabled = remoteTmuxOriginColorsEnabled
-        let hostTitlesEnabled = remoteTmuxOriginHostTitlesEnabled
-        guard colorsEnabled || hostTitlesEnabled else {
-            sidebarOriginPresentationCache.reset()
-            return (nil, [:], [])
-        }
-
-        let mirrorWorkspaceIds = Set(tabs.filter(\.isRemoteTmuxMirror).map(\.id))
-        let mirrorDestinationsGeneration: UInt64 = 0
-        let flagsChanged = sidebarOriginPresentationCache.colorsEnabled != colorsEnabled
-            || sidebarOriginPresentationCache.hostTitlesEnabled != hostTitlesEnabled
-        let mirrorSetChanged = sidebarOriginPresentationCache.mirrorWorkspaceIds != mirrorWorkspaceIds
-        let affectedMirrorChanged = changedWorkspaceIds?.contains { mirrorWorkspaceIds.contains($0) } == true
-        let mirrorDestinationsGenerationChanged = false
-        let shouldReloadMirrorDestinations = !sidebarOriginPresentationCache.hasLoadedMirrorDestinations
-            || flagsChanged
-            || mirrorSetChanged
-            || affectedMirrorChanged
-            || mirrorDestinationsGenerationChanged
-        let previousMirrorDestinations = sidebarOriginPresentationCache.mirrorDestinations
-        if shouldReloadMirrorDestinations {
-            sidebarOriginPresentationCache.mirrorDestinations = [:]
-            sidebarOriginPresentationCache.mirrorDestinationsGeneration = mirrorDestinationsGeneration
-            sidebarOriginPresentationCache.hasLoadedMirrorDestinations = true
-        }
-
-        let mirrorDestinations = sidebarOriginPresentationCache.mirrorDestinations
-        let changedMirrorWorkspaceIds = Set(
-            Set(previousMirrorDestinations.keys)
-                .union(mirrorDestinations.keys)
-                .filter { previousMirrorDestinations[$0] != mirrorDestinations[$0] }
-        )
-        let inputs = Dictionary(uniqueKeysWithValues: tabs.map { workspace in
-            let destination = originDestination(for: workspace, mirrorDestinations: mirrorDestinations)
-            return (
-                workspace.id,
-                SidebarOriginPresentationInput(
-                    id: workspace.id,
-                    title: workspace.title,
-                    destination: destination,
-                    cloudVMID: workspace.cloudVMID
-                )
-            )
-        })
-        if hostTitlesEnabled {
-            if flagsChanged || sidebarOriginPresentationCache.workspaceInputs != inputs {
-                sidebarOriginPresentationCache.hostTitleSuffixes = hostTitleSuffixes(
-                    tabs: tabs,
-                    mirrorDestinations: mirrorDestinations
-                )
-            }
-        } else {
-            sidebarOriginPresentationCache.hostTitleSuffixes = [:]
-        }
-        sidebarOriginPresentationCache.workspaceInputs = inputs
-        sidebarOriginPresentationCache.workspaceIds = Set(inputs.keys)
-        sidebarOriginPresentationCache.mirrorWorkspaceIds = mirrorWorkspaceIds
-        sidebarOriginPresentationCache.colorsEnabled = colorsEnabled
-        sidebarOriginPresentationCache.hostTitlesEnabled = hostTitlesEnabled
-        return (
-            colorsEnabled || hostTitlesEnabled ? mirrorDestinations : nil,
-            hostTitlesEnabled ? sidebarOriginPresentationCache.hostTitleSuffixes : [:],
-            changedMirrorWorkspaceIds
-        )
     }
 
     private func clearExtensionSidebarObservationPublishers() {
@@ -12638,14 +12378,6 @@ struct VerticalTabsSidebar: View, Equatable {
                 tabManager.selectWorkspace(workspace)
             }
             let panel = workspace.newTerminalSurfaceInFocusedPane(focus: true, initialInput: nil)
-            if panel == nil, workspace.isRemoteTmuxMirror {
-                // Routed to the remote as a tmux `new-window`; the tab arrives
-                // asynchronously via the mirror, so this is success, not failure.
-                return CmuxSidebarActionResult(
-                    accepted: true,
-                    message: String(localized: "sidebar.extensions.action.remoteTmuxWindowRequested", defaultValue: "Remote tmux window requested")
-                )
-            }
             return panel.map { CmuxSidebarActionResult(accepted: true, message: $0.id.uuidString) }
                 ?? .rejected(String(localized: "sidebar.extensions.action.surfaceCreateRejected", defaultValue: "Surface could not be created"))
 
@@ -12792,8 +12524,8 @@ struct VerticalTabsSidebar: View, Equatable {
             rootPath: rootPath,
             projectRootPath: workspace.extensionSidebarProjectRootPath,
             branchSummary: workspace.sidebarGitBranchesInDisplayOrder().first?.branch,
-            remoteDisplayTarget: workspace.remoteDisplayTarget,
-            remoteConnectionState: workspace.remoteConnectionState.rawValue,
+            remoteDisplayTarget: nil,
+            remoteConnectionState: WorkspaceRemoteConnectionState.disconnected.rawValue,
             unreadCount: unreadSnapshot.unreadCount(forWorkspaceId: workspace.id),
             latestNotificationText: unreadSnapshot.latestNotificationText(forWorkspaceId: workspace.id),
             latestSubmittedMessage: workspace.latestSubmittedMessage,
@@ -13510,7 +13242,7 @@ struct VerticalTabsSidebar: View, Equatable {
             selectedContextTargetIds: renderContext.selectedContextTargetIds,
             anchorWorkspaceIds: Set(renderContext.workspaceGroups.compactMap(\.liveAnchorWorkspaceId)),
             workspaceGroupMenuSnapshot: renderContext.workspaceGroupMenuSnapshot,
-            canCreateEmptyGroup: tabManager.selectedTab?.isRemoteTmuxMirror != true,
+            canCreateEmptyGroup: true,
             notificationIndex: notificationIndex
         )
         let actionFactory = makeWorkspaceRowActionFactory()
@@ -14369,8 +14101,6 @@ struct VerticalTabsSidebar: View, Equatable {
             isChecklistExpanded: expandedChecklistWorkspaceIds.contains(tab.id),
             checklistAddFieldActivationToken: checklistAddFieldActivationTokens[tab.id] ?? 0,
             isChecklistPopoverPresented: checklistPopoverWorkspaceId == tab.id,
-            isRemoteContextMenuEligible: tab.isRemoteWorkspace && !tab.isManagedCloudVMWorkspace,
-            remoteConnectionState: tab.remoteConnectionState,
             contextMenuPinState: contextMenuPinState,
             inferredTaskStatus: workspaceSnapshot.taskStatusInput.inferred,
             activeTodoOverride: workspaceSnapshot.taskStatusInput.activeOverride,
@@ -14547,14 +14277,6 @@ struct VerticalTabsSidebar: View, Equatable {
             removeTargetsFromGroup: { workspaceIds in
                 for workspaceId in workspaceIds {
                     tabManager.removeWorkspaceFromGroup(workspaceId: workspaceId)
-                }
-            },
-            reconnectTargets: { workspaceIds in
-                for workspaceId in workspaceIds {
-                }
-            },
-            disconnectTargets: { workspaceIds in
-                for workspaceId in workspaceIds {
                 }
             },
             applyColor: { hex, workspaceIds in
@@ -15167,10 +14889,6 @@ struct TabItemView: View, Equatable {
         settings.showsGitBranchIcon
     }
 
-    private var sidebarShowSSH: Bool {
-        settings.showsSSH
-    }
-
     private var activeTabIndicatorStyle: WorkspaceIndicatorStyle {
         settings.activeTabIndicatorStyle
     }
@@ -15333,55 +15051,6 @@ struct TabItemView: View, Equatable {
 
     private var showsWorkspaceShortcutHint: Bool {
         (showsModifierShortcutHints || alwaysShowShortcutHints) && workspaceShortcutLabel != nil
-    }
-
-    @ViewBuilder
-    private func remoteWorkspaceSection(
-        snapshot workspaceSnapshot: SidebarWorkspaceSnapshotBuilder.Snapshot
-    ) -> some View {
-        if !settings.hidesAllDetails, sidebarShowSSH, let remoteWorkspaceSidebarText = workspaceSnapshot.remoteWorkspaceSidebarText {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(remoteWorkspaceSidebarText)
-                        .font(magnifiedFont(scaledFontSize(10), design: .monospaced))
-                        .foregroundColor(activeSecondaryColor(0.8))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-
-                    Spacer(minLength: 0)
-
-                    Text(workspaceSnapshot.remoteConnectionStatusText)
-                        .font(magnifiedFont(scaledFontSize(9), weight: .medium))
-                        .foregroundColor(activeSecondaryColor(0.58))
-                        .lineLimit(1)
-
-                    if workspaceSnapshot.showsRemoteReconnectAffordance {
-                        Button {
-                            actions.reconnectTargets([workspaceId])
-                        } label: {
-                            Label(
-                                String(localized: "sidebar.remote.reconnect.button", defaultValue: "Reconnect"),
-                                systemImage: "arrow.clockwise"
-                            )
-                            .labelStyle(.titleAndIcon)
-                            .font(magnifiedFont(scaledFontSize(9), weight: .semibold))
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundColor(activeSecondaryColor(0.9))
-                        .safeHelp(String(
-                            format: String(
-                                localized: "sidebar.remote.reconnect.help",
-                                defaultValue: "Reconnect to %@"
-                            ),
-                            locale: .current,
-                            remoteWorkspaceSidebarText
-                        ))
-                    }
-                }
-            }
-            .padding(.top, latestNotificationText == nil ? 1 : 2)
-            .safeHelp(workspaceSnapshot.remoteStateHelpText)
-        }
     }
 
     func copyWorkspaceIdsToPasteboard(_ ids: [UUID], includeRefs: Bool = false) {
@@ -15594,7 +15263,6 @@ struct TabItemView: View, Equatable {
                 isPopoverPresented: isChecklistPopoverPresented,
                 canAddItems: todoControlsEnabled
             )
-            remoteWorkspaceSection(snapshot: workspaceSnapshot)
 
             if selectionChromeTracksWindowActivation {
                 SidebarSelectionWindowActivationReader { isEmphasized in

@@ -14,8 +14,7 @@ extension AppDelegate {
         guard sourceId != targetId,
               let source = mergeWorkspace(id: sourceId),
               let target = mergeWorkspace(id: targetId),
-              !source.isRetiredFromOwningTabManager, !target.isRetiredFromOwningTabManager,
-              !source.isRemoteTmuxMirror, !target.isRemoteTmuxMirror else { return false }
+              !source.isRetiredFromOwningTabManager, !target.isRetiredFromOwningTabManager else { return false }
         let panelIds = source.sidebarOrderedPanelIds()
         return !panelIds.isEmpty && panelIds.allSatisfy { target.acceptsSurface(from: source, panelID: $0) }
     }

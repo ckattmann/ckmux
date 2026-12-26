@@ -4252,7 +4252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func debugSeedSessionSnapshotScrollback(charactersPerTerminal: Int) -> [String: Any] {
         let workspaces = mainWindowRouteSnapshots().flatMap { route in
-            route.tabManager.tabs.filter { !$0.isRemoteWorkspace }
+            route.tabManager.tabs
         }
         return SessionSnapshotDebugBenchmark.seedScrollback(
             workspaces: workspaces,
@@ -13633,7 +13633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func createEmptyWorkspaceGroup(tabManager explicitTabManager: TabManager? = nil, preferredWindow: NSWindow? = nil) -> Bool {
         let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
         let resolvedTabs: TabManager? = explicitTabManager ?? contextForMainWindow(targetWindow)?.tabManager ?? self.tabManager
-        guard let tabs = resolvedTabs, tabs.selectedTab?.isRemoteTmuxMirror != true else { return false }
+        guard let tabs = resolvedTabs else { return false }
         return tabs.createWorkspaceGroup(name: "") != nil
     }
 

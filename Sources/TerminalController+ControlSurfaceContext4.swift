@@ -47,18 +47,6 @@ extension TerminalController {
            let relayIdentity {
             return .recorded(surfaceID: requestedSurfaceID)
         }
-        if let requestedSurfaceID,
-           !validSurfaceIds.contains(requestedSurfaceID),
-           let relayIdentity,
-           AppDelegate.shared?.registerLiveRelayReportedTTY(
-               ttyName,
-               panelID: requestedSurfaceID,
-               authenticatedWorkspaceID: relayIdentity.0,
-               terminalLifecycleID: relayIdentity.1,
-               attemptID: relayIdentity.2
-           ) == true {
-            return .recorded(surfaceID: requestedSurfaceID)
-        }
 
         let surfaceId = controlResolveReportedSurfaceId(
             in: tab,
@@ -69,23 +57,9 @@ extension TerminalController {
             return .surfaceNotFound
         }
 
-        if tab.isRemoteWorkspace ||
-            tab.surfaceRegistry.remoteTTYReportOriginWorkspaceIDs[surfaceId] != nil ||
-            hasRelayIdentity {
-            guard let relayIdentity else { return .surfaceNotFound }
-            guard tab.registerRelayReportedTTY(
-                ttyName,
-                panelID: surfaceId,
-                authenticatedWorkspaceID: relayIdentity.0,
-                terminalLifecycleID: relayIdentity.1,
-                attemptID: relayIdentity.2
-            ) else {
-                return .surfaceNotFound
-            }
-        } else {
-            tab.registerReportedSurfaceTTYName(ttyName, panelId: surfaceId)
-            PortScanner.shared.registerTTY(workspaceId: workspaceID, panelId: surfaceId, ttyName: ttyName)
-        }
+        if hasRelayIdentity { return .surfaceNotFound }
+        tab.registerReportedSurfaceTTYName(ttyName, panelId: surfaceId)
+        PortScanner.shared.registerTTY(workspaceId: workspaceID, panelId: surfaceId, ttyName: ttyName)
         return .recorded(surfaceID: surfaceId)
     }
 
@@ -108,10 +82,6 @@ extension TerminalController {
             validSurfaceIds: validSurfaceIds
         )
         guard let surfaceId, validSurfaceIds.contains(surfaceId) else {
-            if tab.isRemoteWorkspace, validSurfaceIds.isEmpty {
-                tab.rememberPendingRemoteSurfacePWD(path, requestedSurfaceId: requestedSurfaceID)
-                return .pending
-            }
             return .surfaceNotFound
         }
 
@@ -219,15 +189,9 @@ extension TerminalController {
             validSurfaceIds: validSurfaceIds
         )
         guard let surfaceId, validSurfaceIds.contains(surfaceId) else {
-            if tab.isRemoteWorkspace, validSurfaceIds.isEmpty {
-                return .pending
-            }
             return .surfaceNotFound
         }
 
-        if tab.isRemoteWorkspace {
-            PortScanner.shared.kick(workspaceId: workspaceID, panelId: surfaceId)
-        }
         return .kicked(surfaceID: surfaceId)
     }
 
@@ -256,17 +220,8 @@ extension TerminalController {
             return requestedSurfaceId
         }
         if let focusedSurfaceId = workspace.focusedPanelId,
-           validSurfaceIds.contains(focusedSurfaceId),
-           (!workspace.isRemoteWorkspace || workspace.isRemoteTerminalSurface(focusedSurfaceId)) {
+           validSurfaceIds.contains(focusedSurfaceId) {
             return focusedSurfaceId
-        }
-        guard workspace.isRemoteWorkspace else { return nil }
-        let remoteTerminalSurfaceIds = validSurfaceIds.filter { workspace.isRemoteTerminalSurface($0) }
-        if remoteTerminalSurfaceIds.count == 1 {
-            return remoteTerminalSurfaceIds.first
-        }
-        if validSurfaceIds.count == 1 {
-            return validSurfaceIds.first
         }
         return nil
     }

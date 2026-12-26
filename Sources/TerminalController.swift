@@ -185,10 +185,6 @@ class TerminalController {
         var sticky: Bool = false
     }
     private static let mobileViewportReportTTL: TimeInterval = 5
-    /// Stability window for a governed cap-to-cap grid change: long enough to
-    /// coalesce the pre/post keyboard-inset double report, short enough that a
-    /// legitimate keyboard resize is not felt as lag.
-    private static let mobileViewportCapApplyStabilityWindow: Duration = .milliseconds(400)
     var mobileViewportReportsBySurfaceID: [UUID: [String: MobileViewportReport]] = [:]; private var mobileViewportGenerationsBySurfaceID: [UUID: [String: UInt64]] = [:]
     private var mobileTerminalPasteInFlightSurfaceIDs: Set<UUID> = []
     // The terminal-input message/error statics are nonisolated: pure,
@@ -5996,12 +5992,6 @@ class TerminalController {
         return "OK \(newTabId.uuidString)"
     }
 
-    /// v1 socket error for a left/up split directed at a mirror workspace
-    /// (kept here for the still-app-side v1 `new_split`; the coordinator-side
-    /// v1 `new_pane` carries the same wording via its sidebar context).
-    private static let v1MirrorDirectionError =
-        "ERROR: direction left/up is not supported in a remote tmux mirror workspace"
-
     private func newSplit(_ args: String) -> String {
         guard let tabManager = tabManager else { return "ERROR: TabManager not available" }
 
@@ -6039,13 +6029,6 @@ class TerminalController {
 
             guard let targetSurface = surfaceId else {
                 result = "ERROR: No surface to split"
-                return
-            }
-
-            if tab.isRemoteTmuxMirror, direction.insertFirst {
-                // Routed tmux `split-window` cannot insert before the target
-                // pane; reject before mutating the remote session.
-                result = Self.v1MirrorDirectionError
                 return
             }
 

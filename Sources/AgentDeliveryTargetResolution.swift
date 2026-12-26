@@ -195,10 +195,7 @@ extension Workspace {
         // preserved current-generation report under the destination key so
         // strict caller-TTY resolution keeps its freshness check after a
         // local surface move.
-        guard !transfer.isRemoteTerminal,
-              !isRemoteWorkspace,
-              !isRemoteTmuxMirror,
-              let terminal = panels[transfer.panelId] as? TerminalPanel,
+        guard let terminal = panels[transfer.panelId] as? TerminalPanel,
               hasCurrentRuntimeReportedTTY(panelId: transfer.panelId, terminal: terminal),
               let ttyName = surfaceTTYNames[transfer.panelId] else {
             return
@@ -218,12 +215,8 @@ extension Workspace {
     /// Mac. Remote workspaces and remote terminal surfaces use a different
     /// `/dev` namespace and must never participate in local device matching.
     var localAgentDeliveryTTYDevices: [(surfaceId: UUID, ttyDevice: Int64)] {
-        guard !isRemoteWorkspace, !isRemoteTmuxMirror else { return [] }
         return panels.flatMap { panelId, panel -> [(surfaceId: UUID, ttyDevice: Int64)] in
-            guard let terminal = panel as? TerminalPanel,
-                  !isRemoteTerminalSurface(panelId) else {
-                return []
-            }
+            guard let terminal = panel as? TerminalPanel else { return [] }
             var devices: [Int64] = []
             if let liveDevice = terminal.surface.controllingTTYDeviceIdentifier {
                 devices.append(liveDevice)
@@ -248,10 +241,7 @@ extension DockSplitStore {
     /// nested-PTY fallback.
     var localAgentDeliveryTTYDevices: [(surfaceId: UUID, ttyDevice: Int64)] {
         panels.flatMap { panelId, panel -> [(surfaceId: UUID, ttyDevice: Int64)] in
-            guard let terminal = panel as? TerminalPanel,
-                  detachedSurfaceTransfersByPanelId[panelId]?.isRemoteTerminal != true else {
-                return []
-            }
+            guard let terminal = panel as? TerminalPanel else { return [] }
             var devices: [Int64] = []
             if let liveDevice = terminal.surface.controllingTTYDeviceIdentifier {
                 devices.append(liveDevice)
@@ -437,32 +427,14 @@ extension TerminalController {
             )
         }
         if params.keys.contains("tty_name") {
-            let ttyResolution = AgentTTYBindingResolution.reportedTTY.rawValue
-            guard params["tty_resolution"] as? String == ttyResolution,
-                  let ttyName = params["tty_name"] as? String,
-                  TerminalCallerTTYResolver.normalizedName(ttyName) != nil,
-                  let remoteWorkspaceId = v2UUID(params, "_cmux_remote_workspace_id"),
-                  let authenticatedWorkspace = controlTabForSidebarMutation(id: remoteWorkspaceId),
-                  authenticatedWorkspace.isRemoteWorkspace,
-                  let target = appDelegate.liveRelayAgentDeliveryTarget(
-                      authenticatedWorkspaceID: remoteWorkspaceId,
-                      ttyName: ttyName
-                  ) else {
-                return .err(
-                    code: "not_found",
-                    message: String(
-                        localized: "agent.deliveryTarget.error.notFound",
-                        defaultValue: "No live delivery target"
-                    ),
-                    data: nil
-                )
-            }
-            return .ok([
-                "workspace_id": target.workspaceId.uuidString,
-                "surface_id": target.surfaceId.uuidString,
-                "source": "tty",
-                "tty_resolution": ttyResolution,
-            ])
+            return .err(
+                code: "not_found",
+                message: String(
+                    localized: "agent.deliveryTarget.error.notFound",
+                    defaultValue: "No live delivery target"
+                ),
+                data: nil
+            )
         }
         if params.keys.contains("pid") {
             // A socket caller controls both the value and its JSON type. Do

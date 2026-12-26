@@ -7,25 +7,7 @@ extension TerminalSurface {
         mode: TerminalImageTransferMode = .paste,
         in workspace: Workspace? = nil
     ) -> TerminalImageTransferTarget {
-        // The bound session remains authoritative even during reconnect, before
-        // its local workspace or a fresh remote numeric surface can be resolved.
-        let workspace = workspace ?? owningWorkspace()
-        // Native SSH projections use SCP/SFTP upload for both paste and drag/drop.
-        // They have no Cloud image coordinator, so never turn an SSH file into
-        // a local path or a Cloud image request.
-        guard let workspace else { return .local }
-        if workspace.isRemoteTerminalSurface(id) {
-            return .remote(.workspaceRemote)
-        }
-        // A restored `cmux ssh` pane keeps its remote PTY binding while it
-        // waits for the remote to report the session connected. That stored
-        // binding, not the `ssh` running on its TTY, makes it remote.
-        if workspace.remoteConfiguration?.transport == .ssh,
-           workspace.remotePTYSessionIDsByPanelId[id] != nil {
-            return .remote(.workspaceRemote)
-        }
-        // Manual tmux mirrors have no local TTY for the SSH process detector.
-        return .local
+        .local
     }
 
     @MainActor
@@ -61,11 +43,6 @@ extension TerminalSurface {
     ) -> String? {
         let workspace = workspace ?? owningWorkspace()
         guard resolvedImageTransferTarget(mode: mode, in: workspace) == .local,
-              // A workspace `cmux ssh` created routes from its stored remote
-              // configuration and pane ownership alone, never from the
-              // processes on its TTYs. A local workspace has none, so this is
-              // one in-memory read before its existing detection.
-              workspace?.remoteConfiguration?.transport != .ssh,
               let ttyName = workspace?.surfaceTTYNames[id],
               !ttyName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return nil

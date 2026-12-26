@@ -63,22 +63,10 @@ struct TerminalLinkOpenCoordinator {
 
         let trimmed = request.rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
         let container = containerResolver(request.sourceWorkspaceId, request.sourcePanelId)
-        if !request.isLocalExport, let sourcePanelId = request.sourcePanelId, let container,
-           container.terminalLinkIsRemoteTerminal(sourcePanelId),
-           RemoteTerminalPathResolver().isFileReference(trimmed),
-           container.deferRemoteTerminalFileLinkOpen(sourcePanelId: sourcePanelId, rawValue: trimmed) {
-            // A managed SSH path must never resolve to an unrelated file on this Mac.
-            return true
-        }
         var normalizedOpenURLString = request.rawValue
         let isExplicitLocalFileURL = isExplicitFileURL(trimmed)
 
-        let canResolveLocalFilePath: Bool
-        if let sourcePanelId = request.sourcePanelId, let container {
-            canResolveLocalFilePath = !container.terminalLinkIsRemoteTerminal(sourcePanelId)
-        } else {
-            canResolveLocalFilePath = false
-        }
+        let canResolveLocalFilePath = request.sourcePanelId != nil && container != nil
         if !trimmed.isEmpty,
            canResolveLocalFilePath, !request.isRemoteInitiated,
            let reference = TerminalPathResolver().resolveOpenURLFileReference(
@@ -207,8 +195,7 @@ struct TerminalLinkOpenCoordinator {
         unavailableReason: String
     ) -> Bool {
         guard let sourcePanelId = request.sourcePanelId,
-              let container,
-              !container.terminalLinkIsRemoteTerminal(sourcePanelId) else {
+              let container else {
             return openExternally(fileURL, reason: unavailableReason)
         }
 

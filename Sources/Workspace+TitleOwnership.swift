@@ -100,8 +100,7 @@ extension Workspace {
     /// name with the serialized command that launched a resumed agent.
     @discardableResult
     func applyFocusedPanelTitle(panelId: UUID, requiresFocus: Bool = true) -> Bool {
-        guard !isRemoteTmuxMirror,
-              !requiresFocus || focusedPanelId == panelId,
+        guard !requiresFocus || focusedPanelId == panelId,
               let resolvedTitle = panelTitle(panelId: panelId)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !resolvedTitle.isEmpty else {
             return false
@@ -174,16 +173,14 @@ extension Workspace {
         // Only the spinner advanced. Everything below either writes @Published
         // state or signals the sidebar chokepoint, and all of it would land on
         // the same values it already holds.
-        guard !isRemoteTmuxMirror, panelTitles[panelId] != stable else {
+        guard panelTitles[panelId] != stable else {
             return stableTitle == nil && didRefreshTabLabel
         }
 
         var didMutateWorkspaceTitle = false
         panelTitles[panelId] = stable
 
-        if !isRemoteTmuxMirror {
-            syncTerminalTabAgentIconAsset(forPanelId: panelId)
-        }
+        syncTerminalTabAgentIconAsset(forPanelId: panelId)
 
         let previousWorkspaceTitle = self.title
         if applyFocusedPanelTitle(panelId: panelId) {
@@ -209,8 +206,7 @@ extension Workspace {
     /// the affected tab view without re-rendering the entire tab bar.
     @discardableResult
     private func refreshTabLabel(panelId: UUID, displayTitle: String) -> Bool {
-        guard !isRemoteTmuxMirror,
-              let tabId = surfaceIdFromPanelId(panelId),
+        guard let tabId = surfaceIdFromPanelId(panelId),
               let existing = bonsplitController.tab(tabId) else { return false }
         let resolvedTitle = resolvedPanelTitle(panelId: panelId, fallback: displayTitle)
         let titleUpdate: String? = existing.title == resolvedTitle ? nil : resolvedTitle
@@ -305,13 +301,6 @@ struct RemoteTerminalWorkingDirectoryResolution {
     let startupEnvironment: [String: String]
 }
 
-enum RemoteTerminalWorkingDirectoryResolver {
-    static func normalized(_ raw: String?, preserveExact: Bool = false) -> String? {
-        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? nil : trimmed
-    }
-}
-
 struct LocalCloudVMBinding {
     let vmID: String
     let isBase: Bool
@@ -321,30 +310,13 @@ struct LocalCloudBindingState {
     let machineNames: [String: String] = [:]
 }
 
-struct LocalMirrorMutationState {
-    let suppressesFocusActivation = false
-}
-
-extension SurfaceResumeBindingSnapshot {
-    func retargetingRemoteOwner(
-        expectedWorkspaceID: UUID?,
-        expectedSurfaceID: UUID,
-        workspaceID: UUID,
-        surfaceID: UUID,
-        persistentPTYSessionID: String?
-    ) -> SurfaceResumeBindingSnapshot {
-        self
-    }
-}
-
 @MainActor
 extension Workspace {
     func ghosttyDefaultWorkingDirectoryIfNotInheriting(
         _ kind: KeyPath<GhosttyWorkingDirectoryInheritance, Bool>,
-        requestedWorkingDirectory: String?,
-        isRemoteStartup: Bool
+        requestedWorkingDirectory: String?
     ) -> String? {
-        guard requestedWorkingDirectory?.isEmpty ?? true, !isRemoteStartup,
+        guard requestedWorkingDirectory?.isEmpty ?? true,
               let tabManager = owningTabManager,
               !tabManager.ghosttyWorkingDirectoryInheritance()[keyPath: kind] else {
             return nil
@@ -356,9 +328,6 @@ extension Workspace {
         requestedWorkingDirectory: String?,
         sourcePanelId: UUID?,
         startupEnvironment: [String: String],
-        explicitRemoteInitialWorkingDirectory: String?,
-        isRemoteStartup: Bool,
-        inheritWorkingDirectoryFallback: Bool,
         resolveLocalFallback: Bool
     ) -> RemoteTerminalWorkingDirectoryResolution {
         let resolved = resolveLocalFallback
@@ -374,36 +343,18 @@ extension Workspace {
         )
     }
 
-    static func defaultSSHPTYSessionID(workspaceId: UUID, panelId: UUID) -> String? { nil }
-
     func acceptsRestoredSession(_ snapshot: SessionWorkspaceSnapshot) -> Bool { true }
     func acceptsRestoredPanel(_ snapshot: SessionPanelSnapshot, projection: SurfaceProjectionRecord?) -> Bool { true }
 
-    var usesRemoteDirectoryProvenance: Bool { false }
     func cloudDirectoryProvenanceRequired(panelId: UUID) -> Bool { false }
     func machineOwningSurface(_ panelID: UUID) -> SurfaceMachineID? { nil }
 
     var cloudVMBinding: LocalCloudVMBinding? { nil }
     var cloudBindingState: LocalCloudBindingState { LocalCloudBindingState() }
-    var remoteTmuxMirrorMutations: LocalMirrorMutationState { LocalMirrorMutationState() }
-
-    func effectiveRemoteTerminalStartupCommand(from configuration: WorkspaceRemoteConfiguration?) -> String? {
-        let command = configuration?.terminalStartupCommand?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return command?.isEmpty == false ? command : nil
-    }
 
     func browserPortalVisibilityNeedsFollowUp() -> Bool { false }
     func browserSplitZoomExitFocusNeedsFollowUp(panelId: UUID) -> Bool { false }
     func browserPanelNeedsFollowUp() -> Bool { false }
-    func shouldAdoptDetachedWorkspaceRemoteTracking(_ detached: DetachedSurfaceTransfer) -> Bool { false }
-    func forkAgentRemoteConfigurationForNewWorkspace(fromPanelId panelId: UUID) -> WorkspaceRemoteConfiguration? { nil }
-
-    func remoteTmuxMirrorInterceptsFocusPanel(
-        _ panelId: UUID,
-        previousHostedView: GhosttySurfaceScrollView?,
-        trigger: FocusPanelTrigger,
-        focusIntent: PanelFocusIntent?
-    ) -> Bool { false }
 
     @discardableResult
     func reorderSurface(panelId: UUID, toIndex index: Int, focus: Bool = true) -> Bool {

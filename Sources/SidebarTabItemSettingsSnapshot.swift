@@ -44,7 +44,6 @@ struct SidebarTabItemSettingsSnapshot: Equatable {
     let accentColor: CmuxAccentColor
 
     var usesLastSegmentPath: Bool { branchDirectory.usesLastSegmentPath }
-    var showsSSH: Bool { details.showSSH }
 
     init(
         defaults: UserDefaults = .standard,

@@ -50,7 +50,6 @@ extension Workspace {
         allowMissingDestinationSplit: Bool = true
     ) -> Bool {
         guard layoutMode != .canvas,
-              !isRemoteTmuxMirror,
               panels[panelId] != nil,
               let sourcePaneId = paneId(forPanelId: panelId) else {
             return false

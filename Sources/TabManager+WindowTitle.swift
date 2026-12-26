@@ -74,24 +74,6 @@ extension TabManager {
         return tab.hostLabel.windowTitle(appendingTo: title)
     }
 
-    /// Refreshes title chrome after a workspace's host changed, for example
-    /// when `cmux ssh` attaches its remote configuration or a Cloud machine's
-    /// name arrives after the workspace was selected.
-    func workspaceHostLabelDidChange(_ workspace: Workspace) {
-        guard workspace.owningTabManager === self,
-              workspacesById[workspace.id] === workspace else {
-            return
-        }
-        if selectedTabId == workspace.id {
-            refreshWindowTitle()
-        }
-        NotificationCenter.default.post(
-            name: .workspaceTitleDidChange,
-            object: self,
-            userInfo: [GhosttyNotificationKey.tabId: workspace.id]
-        )
-    }
-
     private func windowTitle(for tab: Workspace?) -> String {
         let defaultTitle = defaultWindowTitle(for: tab)
         guard let windowId, let template = WindowTitleTemplate.configured() else { return defaultTitle }
@@ -130,7 +112,7 @@ extension TabManager {
            tab.allowsLocalDirectoryFallback(panelId: focusedPanelId) {
             return trimmedWindowTitleDirectory(tab.reportedPanelDirectory(panelId: focusedPanelId))
                 ?? trimmedWindowTitleDirectory(tab.terminalPanel(for: focusedPanelId)?.requestedWorkingDirectory)
-                ?? (tab.isRemoteWorkspace ? "" : trimmedWindowTitleDirectory(tab.presentedCurrentDirectory) ?? "")
+                ?? trimmedWindowTitleDirectory(tab.presentedCurrentDirectory) ?? ""
         }
         return trimmedWindowTitleDirectory(tab.presentedCurrentDirectory) ?? ""
     }

@@ -18,9 +18,6 @@ struct SidebarWorkspaceRowCommands {
     weak var notificationStore: TerminalNotificationStore?
     let index: Int
     let contextMenuWorkspaceIds: [UUID]
-    let remoteContextMenuWorkspaceIds: [UUID]
-    let allRemoteContextMenuTargetsConnecting: Bool
-    let allRemoteContextMenuTargetsDisconnected: Bool
     let contextMenuPinState: WorkspaceActionDispatcher.PinState?
     let workspaceGroupMenuSnapshot: WorkspaceGroupMenuSnapshot
     /// Resolved cmux scheme used for menu swatches.
@@ -332,10 +329,9 @@ struct SidebarWorkspaceRowMenuBuilder {
 
     private func addGroupSection(to menu: NSMenu, tabManager: TabManager) {
         let newGroupShortcut = KeyboardShortcutSettings.shortcut(for: .newWorkspaceGroup)
-        let canCreateEmpty = tabManager.selectedTab?.isRemoteTmuxMirror != true
         menu.addItem(item(
             String(localized: "contextMenu.workspaceGroup.newEmpty", defaultValue: "New Empty Workspace Group"),
-            enabled: canCreateEmpty,
+            enabled: true,
             shortcut: newGroupShortcut
         ) { [weak tabManager] in
             guard let tabManager else { return }

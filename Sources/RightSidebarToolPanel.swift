@@ -162,13 +162,7 @@ final class RightSidebarToolPanel: Panel, ObservableObject {
             workspace.$panelDirectories.map { _ in () }.eraseToAnyPublisher(),
             workspace.currentDirectoryChangeRevisionPublisher()
                 .map { _ in () }
-                .eraseToAnyPublisher(),
-            workspace.$activeRemoteTerminalSessionCount.map { _ in () }.eraseToAnyPublisher(),
-            workspace.$remoteConfiguration.map { _ in () }.eraseToAnyPublisher(),
-            workspace.$remoteConnectionState.map { _ in () }.eraseToAnyPublisher(),
-            workspace.$remoteConnectionDetail.map { _ in () }.eraseToAnyPublisher(),
-            workspace.$remoteDaemonStatus.map { _ in () }.eraseToAnyPublisher()
-
+                .eraseToAnyPublisher()
         )
         .sink { [weak self, weak workspace] _ in
             guard let self, let workspace, self.rootSyncTask == nil else { return }

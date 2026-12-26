@@ -119,10 +119,9 @@ extension TerminalController {
         let orientation = direction.orientation
         let insertFirst = direction.insertFirst
         let dividerPosition = inputs.initialDividerPosition.map { CGFloat($0) }
-        let useLocalContext = surfaceRemoteContextWantsLocal(inputs.remoteContextRaw)
         // Terminal splits check the minimum pane size in
         // `newTerminalSplitOutcome`; other panel types check it here (#15371).
-        if panelType != .terminal, !ws.isRemoteTmuxMirror,
+        if panelType != .terminal,
            ws.splitSpaceVerdict(
                splittingPanel: targetSurfaceId,
                orientation: orientation,
@@ -144,7 +143,6 @@ extension TerminalController {
                 startupEnvironment: inputs.startupEnvironment,
                 initialDividerPosition: dividerPosition,
                 remotePTYSessionID: inputs.remotePTYSessionID,
-                suppressWorkspaceRemoteStartupCommand: useLocalContext,
                 allowTextBoxFocusDefault: false,
                 inheritStartupWork: false
             ) {
@@ -343,7 +341,6 @@ extension TerminalController {
         }
 
         let focus = v2FocusAllowed(requested: inputs.requestedFocus)
-        let useLocalContext = surfaceRemoteContextWantsLocal(inputs.remoteContextRaw)
         let newPanelId: UUID?
         if panelType == .browser {
             newPanelId = ws.newAgentSessionSurface(
@@ -363,7 +360,6 @@ extension TerminalController {
                 initialInput: inputs.initialInput,
                 startupEnvironment: inputs.startupEnvironment,
                 remotePTYSessionID: inputs.remotePTYSessionID,
-                suppressWorkspaceRemoteStartupCommand: useLocalContext,
                 inheritWorkingDirectoryFallback: true,
                 allowTextBoxFocusDefault: false,
                 inheritStartupWork: false
@@ -512,13 +508,4 @@ extension TerminalController {
         return workspace.closePanel(surfaceId, force: force)
     }
 
-    private func surfaceRemoteContextWantsLocal(_ raw: String?) -> Bool {
-        guard let raw else { return false }
-        switch v2NormalizedToken(raw) {
-        case "local", "host", "mac", "macos":
-            return true
-        default:
-            return false
-        }
-    }
 }

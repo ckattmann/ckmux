@@ -26,7 +26,6 @@ extension TabManager {
         tabId: UUID,
         title: String?,
         source: Workspace.CustomTitleSource = .user,
-        propagateToRemoteTmux: Bool = true,
         propagateToCloud: Bool = true,
         catalog: SurfaceCatalog? = nil
     ) -> Bool {
@@ -51,11 +50,6 @@ extension TabManager {
                 object: self,
                 userInfo: [GhosttyNotificationKey.tabId: tabId]
             )
-        }
-        // A remote tmux mirror workspace rename propagates to `rename-session`,
-        // but only when the write landed (an `.auto` write rejected over a
-        // user-set title must not desync the remote session name).
-        if applied, propagateToRemoteTmux, tabs[index].isRemoteTmuxMirror {
         }
         // A local workspace standing for a cloud machine's cmux-tui workspace writes a
         // USER rename through to that daemon (persisted there, broadcast to every
