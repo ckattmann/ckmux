@@ -273,13 +273,6 @@ enum SessionSnapshotImportTrust {
         return (binding.markingUntrustedSessionImport(), true)
     }
 
-    static func isAllowedImportedURL(_ string: String) -> Bool {
-        guard let scheme = URL(string: string.trimmingCharacters(in: .whitespacesAndNewlines))?.scheme?.lowercased() else {
-            return false
-        }
-        return scheme == "http" || scheme == "https"
-    }
-
     /// Keeps printable text, tabs, newlines, and SGR styling (`CSI … m`).
     /// Drops OSC, DCS, APC, PM, and SOS strings (7-bit and C1 forms), every
     /// other CSI or escape sequence, and remaining C0/C1 control characters,

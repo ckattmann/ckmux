@@ -44,14 +44,6 @@ final class WorkspaceSwitchCoordinator {
         self.presentationExpiryScheduler = presentationExpiryScheduler ?? MainActorDeferredActionScheduler()
     }
 
-    /// The current destination's visual diagnostic state.
-    ///
-    /// This value never gates selection or mount ownership.
-    var isPresentationReady: Bool {
-        guard let active else { return true }
-        return active.readiness?.presentationIsReady == true
-    }
-
     var isMeasuringSwitch: Bool { active != nil }
 
     func selectionDidReconcile(workspaceID: UUID?) { reconciledWorkspaceID = workspaceID }
@@ -243,11 +235,6 @@ final class WorkspaceSwitchCoordinator {
         signposts.end(transaction.interactiveInterval)
         transaction.interactiveInterval = nil
         finishIfPossible(&transaction)
-    }
-
-    func noteBrowserInteractionReady(workspaceID: UUID, webView _: WKWebView) {
-        guard active?.targetWorkspaceID == workspaceID else { return }
-        noteInteractionReady(workspaceID: workspaceID)
     }
 
     func noteInteractionNoLongerRequired(workspaceID: UUID) {

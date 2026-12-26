@@ -58,21 +58,4 @@ extension Workspace {
 
         return guidePanel
     }
-
-    /// Focuses the existing guide pane or creates one in the requested pane.
-    @discardableResult
-    func openOrFocusCoderouterGuideSurface(
-        inPane paneId: PaneID,
-        focus: Bool = true
-    ) -> CoderouterGuidePanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        for (existingId, panel) in panels {
-            guard panel is CoderouterGuidePanel else { continue }
-            if focus {
-                focusPanel(existingId)
-            }
-            return panel as? CoderouterGuidePanel
-        }
-        return newCoderouterGuideSurface(inPane: paneId, focus: focus)
-    }
 }

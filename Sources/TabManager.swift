@@ -750,17 +750,11 @@ class TabManager: ObservableObject {
         }
     }
 
-    func sidebarGitMetadataWatchSettingsDidChangeForTesting() {
-        sidebarMetadataSettingsDidChange()
-    }
-
-
     private func sweepStaleAgentPIDs() {
         for tab in tabs {
             tab.clearStaleAgentPIDs()
         }
     }
-
 
     private func unwireClosedBrowserTracking(for workspace: Workspace) {
     }
@@ -774,11 +768,6 @@ class TabManager: ObservableObject {
     var selectedTab: Workspace? { selectedWorkspace }
 
     // MARK: - Surface/Panel Compatibility Layer
-
-    /// Returns the focused terminal surface for the selected workspace
-    var selectedSurface: TerminalSurface? {
-        selectedWorkspace?.focusedTerminalInputTarget()?.panel.surface
-    }
 
     /// Returns the focused panel's terminal panel (if it is a terminal)
     var selectedTerminalPanel: TerminalPanel? {
@@ -1146,16 +1135,6 @@ class TabManager: ObservableObject {
     func didCaptureWorkspaceCreationSnapshot() {}
 
 #if DEBUG
-    /// Test seam: invoked when an initial workspace git-metadata refresh is
-    /// scheduled, so tests can observe scheduling without the network probe.
-    func didScheduleInitialWorkspaceGitMetadataRefreshForTesting(
-        workspaceId: UUID,
-        panelId: UUID,
-        reason: String
-    ) {}
-#endif
-
-#if DEBUG
     func maybeMutateSelectionDuringWorkspaceCreationForDev(
         snapshot: WorkspaceCreationSnapshot
     ) {
@@ -1195,28 +1174,6 @@ class TabManager: ObservableObject {
     ) rethrows -> Result? {
         guard !isFinalizedForWindowClose else { return nil }
         return try acquisition()
-    }
-
-    private func addInitialWorkspaceAssumingActive(
-        title: String?,
-        titleSource: Workspace.CustomTitleSource,
-        workingDirectory: String?,
-        initialTerminalInput: String?,
-        autoWelcomeIfNeeded: Bool
-    ) {
-        precondition(
-            !isFinalizedForWindowClose,
-            "Initial workspace creation requires an active window manager"
-        )
-        guard addWorkspaceIfActive(
-            title: title,
-            titleSource: titleSource,
-            workingDirectory: workingDirectory,
-            initialTerminalInput: initialTerminalInput,
-            autoWelcomeIfNeeded: autoWelcomeIfNeeded
-        ) != nil else {
-            preconditionFailure("Initial workspace creation failed for an active window manager")
-        }
     }
 
     @discardableResult
@@ -1600,14 +1557,6 @@ class TabManager: ObservableObject {
     }
 
     // Keep addTab as a nontrapping compatibility alias for runtime callers.
-    @discardableResult
-    func addTab(select: Bool = true, eagerLoadTerminal: Bool = false) -> Workspace? {
-        addWorkspaceIfActive(select: select, eagerLoadTerminal: eagerLoadTerminal)
-    }
-
-    func terminalPanelForWorkspaceConfigInheritanceSource() -> TerminalPanel? {
-        terminalPanelForWorkspaceConfigInheritanceSource(workspace: selectedWorkspace)
-    }
 
     /// Build a snapshot using pre-extracted value-type data. The caller is responsible
     /// for obtaining `preferredWorkingDirectory` and font-size lineage through
@@ -1643,15 +1592,6 @@ class TabManager: ObservableObject {
         )
     }
 
-    private func workspaceCreationSnapshot() -> WorkspaceCreationSnapshot {
-        workspaceCreationSnapshotLite(
-            currentTabs: tabs,
-            currentSelectedTabId: selectedTabId,
-            preferredWorkingDirectory: preferredWorkingDirectoryForNewTab(),
-            inheritedTerminalFontSizeLineage: inheritedTerminalFontSizeLineageForNewWorkspace()
-        )
-    }
-
     private func orderedLiveWorkspaceCreationTabs(
         from snapshot: WorkspaceCreationSnapshot
     ) -> [WorkspaceCreationTabSnapshot]? {
@@ -1676,38 +1616,6 @@ class TabManager: ObservableObject {
         return orderedTabs
     }
 
-    private func terminalPanelForWorkspaceConfigInheritanceSource(
-        workspace: Workspace?
-    ) -> TerminalPanel? {
-        guard let workspace else { return nil }
-        // Prefer cached/published panel state here instead of walking live Bonsplit focus
-        // during Cmd+N; rapid workspace creation can observe transient pane/tab selection.
-        let panels = workspace.panels
-        var candidates: [TerminalPanel] = []
-        var seen: Set<UUID> = []
-
-        func appendCandidate(_ panel: TerminalPanel?) {
-            guard let panel, seen.insert(panel.id).inserted else { return }
-            candidates.append(panel)
-        }
-
-        appendCandidate(workspace.lastRememberedTerminalPanelForConfigInheritance())
-        for terminalPanel in panels.values
-            .compactMap({ $0 as? TerminalPanel })
-            .sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
-            appendCandidate(terminalPanel)
-        }
-
-        if let livePanel = candidates.first(where: { $0.surface.hasLiveSurface && $0.surface.surface != nil }) {
-            return livePanel
-        }
-        return candidates.first
-    }
-
-    private func inheritedTerminalConfigForNewWorkspace() -> CmuxSurfaceConfigTemplate? {
-        inheritedTerminalConfigForNewWorkspace(workspace: selectedWorkspace)
-    }
-
     private func cachedInheritedTerminalFontSizeLineageForNewWorkspace(
         workspace: Workspace?
     ) -> TerminalFontSizeLineage? {
@@ -1723,23 +1631,6 @@ class TabManager: ObservableObject {
             }
             return lineage
         }
-    }
-
-    func inheritedTerminalConfigForNewWorkspace(
-        workspace: Workspace?
-    ) -> CmuxSurfaceConfigTemplate? {
-        guard let fontSizeLineage = cachedInheritedTerminalFontSizeLineageForNewWorkspace(
-            workspace: workspace
-        ) else {
-            return nil
-        }
-        var config = CmuxSurfaceConfigTemplate()
-        config.fontSizeLineage = fontSizeLineage
-        return config
-    }
-
-    private func inheritedTerminalFontSizeLineageForNewWorkspace() -> TerminalFontSizeLineage? {
-        inheritedTerminalFontSizeLineageForNewWorkspace(workspace: selectedWorkspace)
     }
 
     func inheritedTerminalFontSizeLineageForNewWorkspace(
@@ -1769,10 +1660,6 @@ class TabManager: ObservableObject {
         let trimmed = directory.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return (trimmed as NSString).expandingTildeInPath
-    }
-
-    private func newTabInsertIndex(placementOverride: WorkspacePlacement? = nil) -> Int {
-        newTabInsertIndex(snapshot: workspaceCreationSnapshot(), placementOverride: placementOverride)
     }
 
     func newTabInsertIndex(
@@ -1808,10 +1695,6 @@ class TabManager: ObservableObject {
             }
             return snapshot.selectedTabWasPinned ? pinnedCount : liveTabs.count
         }
-    }
-
-    private func preferredWorkingDirectoryForNewTab() -> String? {
-        preferredWorkingDirectoryForNewTab(workspace: selectedWorkspace)
     }
 
     func preferredWorkingDirectoryForNewTab(
@@ -1995,16 +1878,6 @@ class TabManager: ObservableObject {
 
     func sidebarReorderUsesTopLevelRows(
         forDraggedWorkspaceId draggedWorkspaceId: UUID?,
-        targetWorkspaceId: UUID?
-    ) -> Bool {
-        workspaceReordering.sidebarReorderUsesTopLevelRows(
-            forDraggedWorkspaceId: draggedWorkspaceId,
-            targetWorkspaceId: targetWorkspaceId
-        )
-    }
-
-    func sidebarReorderUsesTopLevelRows(
-        forDraggedWorkspaceId draggedWorkspaceId: UUID?,
         targetWorkspaceId: UUID?,
         workspaceGroupIdByWorkspaceId: [UUID: UUID?]
     ) -> Bool {
@@ -2038,22 +1911,8 @@ class TabManager: ObservableObject {
         )
     }
 
-    @discardableResult
-    func reorderWorkspace(tabId: UUID, before beforeId: UUID? = nil, after afterId: UUID? = nil, isDragOperation: Bool = false) -> Bool {
-        guard let plan = workspaceReorderPlan(tabId: tabId, before: beforeId, after: afterId) else {
-            return false
-        }
-        return reorderWorkspace(tabId: tabId, toIndex: plan.toIndex, isDragOperation: isDragOperation)
-    }
-
     func workspaceReorderPlan(tabId: UUID, before beforeId: UUID? = nil, after afterId: UUID? = nil) -> WorkspaceReorderPlanItem? {
         workspaceReordering.workspaceReorderPlan(tabId: tabId, before: beforeId, after: afterId)
-    }
-
-    func workspaceBatchReorderPlan(
-        orderedWorkspaceIds: [UUID]
-    ) -> Result<[WorkspaceReorderPlanItem], WorkspaceBatchReorderError> {
-        workspaceReordering.workspaceBatchReorderPlan(orderedWorkspaceIds: orderedWorkspaceIds)
     }
 
     @discardableResult
@@ -2082,28 +1941,6 @@ class TabManager: ObservableObject {
     func applyWorkspacePaletteColor(named name: String, toWorkspaceIds workspaceIds: [UUID]) {
         guard let color = WorkspaceTabColorSettings.currentColorHex(named: name) else { return }
         applyWorkspaceColor(color, toWorkspaceIds: workspaceIds)
-    }
-
-    func setWorkspaceTerminalScrollBarHidden(tabId: UUID, hidden: Bool) {
-        guard let tab = tabs.first(where: { $0.id == tabId }) else { return }
-        tab.setTerminalScrollBarHidden(hidden)
-    }
-
-    func setWorkspaceTerminalScrollBarHidden(hidden: Bool, forWorkspaceIds workspaceIds: [UUID]) {
-        guard !workspaceIds.isEmpty else { return }
-        if workspaceIds.count == 1, let workspaceId = workspaceIds.first {
-            setWorkspaceTerminalScrollBarHidden(tabId: workspaceId, hidden: hidden)
-            return
-        }
-
-        let targetIds = Set(workspaceIds)
-        for tab in tabs where targetIds.contains(tab.id) {
-            tab.setTerminalScrollBarHidden(hidden)
-        }
-    }
-
-    func togglePin(tabId: UUID) {
-        workspaceReordering.togglePin(tabId: tabId)
     }
 
     func setPinned(_ tab: Workspace, pinned: Bool) {
@@ -2171,16 +2008,6 @@ class TabManager: ObservableObject {
             return nil
         }
         return tabs.first { $0.id == anchorId }
-    }
-
-    /// Selects a group's current anchor; unlike the plus action, it never creates a workspace.
-    @discardableResult
-    func selectWorkspaceGroupAnchor(for groupId: UUID) -> Workspace? {
-        guard let anchor = workspaceGroupAnchor(for: groupId) else {
-            return nil
-        }
-        selectWorkspace(anchor)
-        return anchor
     }
 
     /// Resolves the target for a group header click. A generated anchor that
@@ -2280,11 +2107,6 @@ class TabManager: ObservableObject {
     func moveWorkspaceGroup(groupId: UUID, toIndex targetIndex: Int) {
         workspaceGrouping.moveWorkspaceGroup(groupId: groupId, toIndex: targetIndex)
     }
-
-    /// Compatibility shim retained for callers that used to ask the legacy
-    /// model to prune empty groups. Pinned empty groups are now durable and
-    /// disappear only through explicit Delete Group.
-    func pruneEmptyWorkspaceGroups() {}
 
     // MARK: - WorkspaceGroupHosting (effects the group coordinator inverts)
 
@@ -2390,9 +2212,6 @@ class TabManager: ObservableObject {
     }
 
     // MARK: - Surface Directory Updates (Backwards Compatibility)
-
-    func updateSurfaceDirectory(tabId: UUID, surfaceId: UUID, directory: String, displayLabel: String? = nil) {
-    }
 
     func updateSurfaceShellActivity(
         tabId: UUID,
@@ -2620,14 +2439,7 @@ class TabManager: ObservableObject {
     }
 
     // Keep closeTab as convenience alias
-    func closeTab(_ tab: Workspace) { closeWorkspace(tab) }
     func closeCurrentTabWithConfirmation() { closeCurrentWorkspaceWithConfirmation() }
-
-    func closeCurrentWorkspace() {
-        guard let selectedId = selectedTabId,
-              let workspace = tabs.first(where: { $0.id == selectedId }) else { return }
-        closeWorkspace(workspace)
-    }
 
     func closeCurrentPanelWithConfirmation() {
 #if DEBUG
@@ -3545,18 +3357,6 @@ class TabManager: ObservableObject {
         tabs.first(where: { $0.id == tabId })?.focusedPanelId
     }
 
-    func performFocusedTextFilePreviewZoom(_ action: (FilePreviewPanel) -> Bool) -> Bool? {
-        guard let panel = focusedTextFilePreviewPanel else { return nil }
-        return action(panel)
-    }
-
-    /// Runs a Ghostty font-size binding on the focused terminal, or returns nil
-    /// when no terminal is focused.
-    func performFocusedTerminalFontSizeAction(_ action: String) -> Bool? {
-        guard let panel = selectedTerminalPanel else { return nil }
-        return panel.performBindingAction(action)
-    }
-
     @discardableResult
     func zoomInFocusedMarkdown() -> Bool {
         focusedMarkdownPanel?.zoomIn() ?? false
@@ -3576,8 +3376,6 @@ class TabManager: ObservableObject {
     func toggleReactGrabFromCurrentFocus() -> Bool {
         false
     }
-
-
 
     /// Returns the exact focused surface, projecting a remote-tmux container
     /// through its authoritative active pane.
@@ -4234,12 +4032,6 @@ class TabManager: ObservableObject {
         createSplitOutcome(direction: direction).panel?.id
     }
 
-    /// Create a new split from an explicit source panel.
-    @discardableResult
-    func createSplit(tabId: UUID, surfaceId: UUID, direction: SplitDirection, focus: Bool = true) -> UUID? {
-        createSplitOutcome(tabId: tabId, surfaceId: surfaceId, direction: direction, focus: focus).panel?.id
-    }
-
     /// Refresh Bonsplit right-side action button tooltips for all workspaces.
     func refreshSplitButtonTooltips() {
         for workspace in tabs {
@@ -4462,18 +4254,6 @@ class TabManager: ObservableObject {
         return tab.toggleFullWidthTabMode(panelId: focusedPanelId)
     }
 
-    /// Close a surface/panel
-    func closeSurface(tabId: UUID, surfaceId: UUID) -> Bool {
-        guard let tab = tabs.first(where: { $0.id == tabId }) else { return false }
-        // Guard against stale close callbacks (e.g. child-exit can trigger multiple actions).
-        // A stale callback must never affect unrelated panels/workspaces.
-        guard tab.panels[surfaceId] != nil,
-              tab.surfaceIdFromPanelId(surfaceId) != nil else { return false }
-        tab.closePanel(surfaceId)
-        AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: tabId, surfaceId: surfaceId)
-        return true
-    }
-
     @discardableResult
     func reopenMostRecentlyClosedItem() -> Bool {
         if let appDelegate = AppDelegate.shared {
@@ -4494,32 +4274,6 @@ class TabManager: ObservableObject {
         }
 
         return false
-    }
-
-    @discardableResult
-    func reopenClosedHistoryItem(id: UUID) -> Bool {
-        if let appDelegate = AppDelegate.shared {
-            return appDelegate.reopenClosedHistoryItem(id: id, preferredTabManager: self)
-        }
-
-        guard let removed = ClosedItemHistoryStore.shared.removeRecord(id: id) else {
-            return false
-        }
-
-        let didRestore: Bool
-        switch removed.record.entry {
-        case .panel(let panelEntry):
-            didRestore = restoreClosedPanel(panelEntry)
-        case .workspace(let workspaceEntry):
-            didRestore = restoreClosedWorkspace(workspaceEntry)
-        case .window:
-            didRestore = false
-        }
-
-        if !didRestore {
-            ClosedItemHistoryStore.shared.insert(removed.record, at: removed.index)
-        }
-        return didRestore
     }
 
     @discardableResult
@@ -4639,62 +4393,6 @@ class TabManager: ObservableObject {
         return true
     }
 
-    private func enforceReopenedBrowserFocus(
-        tabId: UUID,
-        reopenedPanelId: UUID,
-        preReopenFocusedPanelId: UUID?
-    ) {
-        // Keep workspace-switch restoration pinned to the reopened browser panel.
-        rememberFocusedSurface(tabId: tabId, surfaceId: reopenedPanelId)
-        enforceReopenedBrowserFocusIfNeeded(
-            tabId: tabId,
-            reopenedPanelId: reopenedPanelId,
-            preReopenFocusedPanelId: preReopenFocusedPanelId
-        )
-
-        // Some stale focus callbacks can land one runloop turn later. Re-assert focus in two
-        // consecutive turns, but only when focus drifted back to the pre-reopen panel.
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.enforceReopenedBrowserFocusIfNeeded(
-                tabId: tabId,
-                reopenedPanelId: reopenedPanelId,
-                preReopenFocusedPanelId: preReopenFocusedPanelId
-            )
-            DispatchQueue.main.async { [weak self] in
-                self?.enforceReopenedBrowserFocusIfNeeded(
-                    tabId: tabId,
-                    reopenedPanelId: reopenedPanelId,
-                    preReopenFocusedPanelId: preReopenFocusedPanelId
-                )
-            }
-        }
-    }
-
-    private func enforceReopenedBrowserFocusIfNeeded(
-        tabId: UUID,
-        reopenedPanelId: UUID,
-        preReopenFocusedPanelId: UUID?
-    ) {
-        guard selectedTabId == tabId,
-              let tab = tabs.first(where: { $0.id == tabId }),
-              tab.panels[reopenedPanelId] != nil else {
-            return
-        }
-
-        rememberFocusedSurface(tabId: tabId, surfaceId: reopenedPanelId)
-
-        guard tab.focusedPanelId != reopenedPanelId else { return }
-
-        if let focusedPanelId = tab.focusedPanelId,
-           let preReopenFocusedPanelId,
-           focusedPanelId != preReopenFocusedPanelId {
-            return
-        }
-
-        tab.focusPanel(reopenedPanelId)
-    }
-
     /// Flash the currently focused panel so the user can visually confirm focus.
     func triggerFocusFlash() {
         guard let tab = selectedWorkspace,
@@ -4719,17 +4417,6 @@ class TabManager: ObservableObject {
     /// the model from whatever first responder happened to be during reparenting transitions.
     func reconcileFocusedPanelFromFirstResponderForKeyboard() {
         ensureFocusedTerminalFirstResponder()
-    }
-
-    /// Get a terminal panel by ID
-    func terminalPanel(tabId: UUID, panelId: UUID) -> TerminalPanel? {
-        guard let tab = tabs.first(where: { $0.id == tabId }) else { return nil }
-        return tab.terminalPanel(for: panelId)
-    }
-
-    /// Get the panel for a surface ID (terminal panels use surface ID as panel ID)
-    func surface(for tabId: UUID, surfaceId: UUID) -> TerminalSurface? {
-        terminalPanel(tabId: tabId, panelId: surfaceId)?.surface
     }
 
 #if DEBUG
@@ -5016,7 +4703,6 @@ class TabManager: ObservableObject {
                 tab.closePanel(topRight.id, force: true)
                 tab.focusPanel(bottomRight.id)
                 tab.closePanel(bottomRight.id, force: true)
-
 
                 // Capture final state after Bonsplit/AppKit/Ghostty geometry reconciliation.
                 // We avoid sleep-based timing and converge over a few main-actor turns.
@@ -6300,15 +5986,6 @@ extension TabManager {
         )
     }
 
-    func sessionSnapshotWorkspaceIds() -> [UUID] {
-        Array(
-            tabs
-                .filter(\.isRestorableInSessionSnapshot)
-                .prefix(SessionPersistencePolicy.maxWorkspacesPerWindow)
-                .map(\.id)
-        )
-    }
-
     private func releaseRestoredAwayWorkspace(_ workspace: Workspace, clearNotifications: Bool = true) {
         // Session restore replaces the bootstrap workspace objects with freshly
         // restored ones. Tear the old graph down after the atomic swap so late
@@ -6639,39 +6316,6 @@ extension TabManager {
             ClosedItemHistoryStore.shared.flushPendingSaves()
         }
     }
-
-    func remapClosedPanelHistoryAfterWindowRestore(
-        originalWorkspaceIds: [UUID],
-        restoredPanelIdsByWorkspaceIndex: [[UUID: UUID]],
-        ambiguousOriginalWorkspaceIds: Set<UUID> = []
-    ) {
-        guard !originalWorkspaceIds.isEmpty else { return }
-        let count = min(originalWorkspaceIds.count, tabs.count)
-        guard count > 0 else { return }
-        let originalWorkspaceIdCounts = originalWorkspaceIds.reduce(into: [UUID: Int]()) { counts, workspaceId in
-            counts[workspaceId, default: 0] += 1
-        }
-        var didRequestHistoryRemap = false
-        for index in 0..<count {
-            let originalWorkspaceId = originalWorkspaceIds[index]
-            guard originalWorkspaceIdCounts[originalWorkspaceId] == 1,
-                  !ambiguousOriginalWorkspaceIds.contains(originalWorkspaceId) else {
-                continue
-            }
-            didRequestHistoryRemap = true
-            let panelIdMap = restoredPanelIdsByWorkspaceIndex.indices.contains(index)
-                ? restoredPanelIdsByWorkspaceIndex[index]
-                : [:]
-            ClosedItemHistoryStore.shared.remapPanelWorkspaceIds(
-                from: originalWorkspaceId,
-                to: tabs[index].id,
-                panelIdMap: panelIdMap
-            )
-        }
-        if didRequestHistoryRemap {
-            ClosedItemHistoryStore.shared.flushPendingSaves()
-        }
-    }
 }
 
 // The hook methods live in the class body (they touch private selection /
@@ -6724,9 +6368,6 @@ extension Notification.Name {
     static let workspaceTitleDidChange = Notification.Name("cmux.workspaceTitleDidChange")
     static let workspaceCurrentDirectoryDidChange = Notification.Name("cmux.workspaceCurrentDirectoryDidChange")
     static let tabManagerFocusHistoryRevisionDidChange = Notification.Name("cmux.tabManagerFocusHistoryRevisionDidChange")
-}
-
-enum BrowserFirstResponderNotificationUserInfoKey {
 }
 
 /// How the first-launch welcome banner reaches the new workspace's terminal.

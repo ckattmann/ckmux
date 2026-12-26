@@ -22,15 +22,6 @@ extension Workspace {
         if changed { objectWillChange.send() }
     }
 
-    /// Matching fresh watcher results advance the manual link's status too,
-    /// including closed/reopened transitions, so changing branch cannot
-    /// resurrect the status originally supplied by the handoff.
-    func reconcileManualPullRequest(with state: SidebarPullRequestState) {
-        if sidebarMetadata.reconcileManualPullRequest(with: state) {
-            objectWillChange.send()
-        }
-    }
-
     /// Removes the CLI-owned workspace pull-request association.
     func clearManualPullRequest() {
         if sidebarMetadata.clearManualPullRequest() {

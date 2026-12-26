@@ -25,10 +25,6 @@ struct NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner: Sendable {
         self.maxRecordBytes = max(0, maxRecordBytes)
     }
 
-    var topLevelKeyBufferByteCountForTesting: Int {
-        keyBytes.count
-    }
-
     mutating func consume(
         _ data: Data,
         onRecord: (Data) throws -> Bool

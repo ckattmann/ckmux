@@ -61,10 +61,6 @@ final class SystemAppearanceObserver {
     }
 
     // The concrete `NSKeyValueObservation` self-invalidates at deallocation.
-    func stopObserving() {
-        observation?.invalidate()
-        observation = nil
-    }
 
     private func handleEffectiveAppearanceChange() {
         // Stale-fire guard: the KVO handler can still be in flight (or

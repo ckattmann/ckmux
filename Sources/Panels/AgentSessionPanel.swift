@@ -72,10 +72,6 @@ final class AgentSessionPanel: Panel {
         workspaceId = newWorkspaceId
     }
 
-    func clearWorkingDirectory() {
-        workingDirectory = nil
-    }
-
     private func setHasActiveProvider(_ hasActiveProvider: Bool) {
         guard isDirty != hasActiveProvider else { return }
         isDirty = hasActiveProvider

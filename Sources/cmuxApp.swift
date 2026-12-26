@@ -28,7 +28,6 @@ struct cmuxApp: App {
     private var showSidebarDevBuildBanner = DevBuildBannerDebugSettings.defaultShowSidebarBanner
     @AppStorage(SocketControlSettings.appStorageKey) private var socketControlMode = SocketControlSettings.defaultMode.rawValue
     @State private var aboutWindowController: AboutWindowController?
-    @State private var browserAvailabilityMenuRevision = 0
     @State var historyMenuCoordinator: HistoryMenuCoordinator
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     init() {
@@ -532,11 +531,9 @@ struct cmuxApp: App {
                     appDelegate.openDebugScrollbackTab(nil)
                 }
 
-
                 Button("Open Workspaces for All Workspace Colors") {
                     appDelegate.openDebugColorComparisonWorkspaces(nil)
                 }
-
 
                 Divider()
                 Menu("Debug Windows") {
@@ -695,9 +692,6 @@ struct cmuxApp: App {
                         activeTabManager.addWorkspaceIfActive()
                     }
                 }
-
-
-
 
                 splitCommandButton(title: String(localized: "menu.file.newWorkspaceGroup", defaultValue: "New Workspace Group"), shortcut: menuShortcut(for: .newWorkspaceGroup)) {
                     _ = AppDelegate.shared?.createEmptyWorkspaceGroup(
@@ -1013,13 +1007,6 @@ struct cmuxApp: App {
 
     private func openNotificationFromMainMenu(_ notification: TerminalNotification) {
         _ = appDelegate.openTerminalNotification(notification)
-    }
-
-    private func performSplitFromMenu(direction: SplitDirection) {
-        if AppDelegate.shared?.performSplitShortcut(direction: direction) == true {
-            return
-        }
-        tabManager.createSplit(direction: direction)
     }
 
     private func selectedWorkspaceWindowMoveTargets(in manager: TabManager) -> [AppDelegate.WindowMoveTarget] {
@@ -1427,7 +1414,6 @@ private struct DebugWindowControlsView: View {
     @Environment(\.cmuxAccentColor) private var cmuxAccent
     @AppStorage(WorkspaceColorsCatalogSection().indicatorStyle.userDefaultsKey)
     private var sidebarActiveTabIndicatorStyle = WorkspaceColorsCatalogSection().indicatorStyle.defaultValue.rawValue
-
 
     private var selectedSidebarActiveTabIndicatorStyle: WorkspaceIndicatorStyle {
         WorkspaceIndicatorStyle.decodeFromUserDefaults(sidebarActiveTabIndicatorStyle)
@@ -4030,14 +4016,6 @@ enum AppIconMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var displayName: String {
-        switch self {
-        case .automatic: return String(localized: "appIcon.automatic", defaultValue: "Automatic")
-        case .light: return String(localized: "appIcon.light", defaultValue: "Light")
-        case .dark: return String(localized: "appIcon.dark", defaultValue: "Dark")
-        }
-    }
-
     var imageName: String? {
         switch self {
         case .automatic: return nil
@@ -4151,14 +4129,6 @@ enum AppIconSettings {
         }
 
         environment.notifyDockTilePlugin()
-    }
-
-    static func setLiveEnvironmentProviderForTesting(_ provider: @escaping () -> Environment) {
-        liveEnvironmentProvider = provider
-    }
-
-    static func resetLiveEnvironmentProviderForTesting() {
-        liveEnvironmentProvider = { .live() }
     }
 }
 

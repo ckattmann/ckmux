@@ -6,7 +6,6 @@ import OSLog
 
 @MainActor
 final class WorkspaceTerminalFontSizeCoordinator {
-    typealias Arbiter = WorkspaceTerminalFontSizeArbiter
     typealias DrainCancellation = @MainActor () -> Void
     typealias DrainScheduler =
         @MainActor (
@@ -33,10 +32,6 @@ final class WorkspaceTerminalFontSizeCoordinator {
 
     private weak var tabManager: TabManager?
     private let windowDockSlot = WindowDockSlot()
-
-    private var windowDock: DockSplitStore? {
-        windowDockSlot.value
-    }
 
     private var pendingEventBatch: PendingEventBatch?
     private var sealedRequests = PendingRequestQueue()
@@ -298,26 +293,6 @@ final class WorkspaceTerminalFontSizeCoordinator {
         return true
     }
 
-    func cancelAll() {
-        invalidateScheduledDrain()
-        if let activeRequest {
-            cancelInheritance(for: activeRequest)
-        }
-        clearAllTransferReconciliationMarks()
-        releaseAllClaims()
-        activeRequest = nil
-        pendingEventBatch = nil
-        sealedRequests.removeAll()
-        resetMutationRetryState()
-        arbiter.removeDeferredCoordinatorJoins(
-            preferredCoordinator: self
-        )
-        windowDockSlot.pendingLineage = nil
-        windowDockSlot.pendingInheritanceContext = nil
-        arbiter.promoteDeferredCoordinatorJoins()
-        releaseRetentionIfIdle()
-    }
-
     /// Cancels work whose targets still belong to this closing window while
     /// allowing requests that followed moved workspaces or foreign Dock slots
     /// to finish on their surviving owners.
@@ -412,25 +387,6 @@ final class WorkspaceTerminalFontSizeCoordinator {
 #if DEBUG
     private(set) var debugLastSynchronousTransferRequestVisitCount = 0
     private(set) var debugLastPanelDiscoveryConstructionVisitCount = 0
-
-    var pendingRequestCountForVerification: Int {
-        let pendingWorkspaceCount =
-            pendingEventBatch?.workspaceRequests.count ?? 0
-        let sealedWorkspaceCount = sealedRequests.elements.count {
-            if case .workspace = $0.target { return true }
-            return false
-        }
-        let activeWorkspaceCount: Int
-        if let activeRequest,
-           case .workspace = activeRequest.request.target {
-            activeWorkspaceCount = 1
-        } else {
-            activeWorkspaceCount = 0
-        }
-        return pendingWorkspaceCount
-            + sealedWorkspaceCount
-            + activeWorkspaceCount
-    }
 
 #endif
 
@@ -726,20 +682,6 @@ final class WorkspaceTerminalFontSizeCoordinator {
             && reference.value === workspace
     }
 
-    private func hasOutstandingWork(for dock: DockSplitStore) -> Bool {
-        if let activeRequest,
-           request(activeRequest.request, targets: dock) {
-            return true
-        }
-        if let request = pendingEventBatch?.windowDockRequest,
-           self.request(request, targets: dock) {
-            return true
-        }
-        return sealedRequests.elements.contains {
-            request($0, targets: dock)
-        }
-    }
-
     private func hasOutstandingWork(for slot: WindowDockSlot) -> Bool {
         if let activeRequest,
            request(activeRequest.request, targets: slot) {
@@ -823,40 +765,6 @@ final class WorkspaceTerminalFontSizeCoordinator {
             slot.value?.terminalFontSizeChangeCoordinator = nil
         }
         arbiter.promoteDeferredCoordinatorJoins()
-    }
-
-    private func releaseAllClaims() {
-        var workspacesByIdentity: [ObjectIdentifier: Workspace] = [:]
-        var dockSlotsByIdentity: [ObjectIdentifier: WindowDockSlot] = [:]
-        func collect(_ request: PendingRequest) {
-            switch request.target {
-            case .workspace(_, let reference):
-                guard let workspace = reference.value else { return }
-                workspacesByIdentity[ObjectIdentifier(workspace)] =
-                    workspace
-            case .windowDock(let slot, _):
-                dockSlotsByIdentity[ObjectIdentifier(slot)] = slot
-            }
-        }
-        if let activeRequest {
-            collect(activeRequest.request)
-        }
-        pendingEventBatch?.workspaceRequests.values.forEach(collect)
-        if let request = pendingEventBatch?.windowDockRequest {
-            collect(request)
-        }
-        sealedRequests.elements.forEach(collect)
-        for workspace in workspacesByIdentity.values
-        where workspace.terminalFontSizeChangeCoordinator === self {
-            workspace.setTerminalFontSizeChangeCoordinator(nil)
-        }
-        for slot in dockSlotsByIdentity.values
-        where slot.coordinator === self {
-            slot.coordinator = nil
-            if slot.value?.terminalFontSizeChangeCoordinator === self {
-                slot.value?.terminalFontSizeChangeCoordinator = nil
-            }
-        }
     }
 
     func flushOrSchedule(deferFlush: Bool) {
@@ -1871,37 +1779,6 @@ final class WorkspaceTerminalFontSizeCoordinator {
                     token: token
                 )
         }
-    }
-
-    private func clearAllTransferReconciliationMarks() {
-        for lineage in activeBatchLineages.values {
-            retireTerminalFontSizeChangeReconciliationToken(
-                lineage.windowDockTransferToken
-            )
-            retireTerminalFontSizeChangeReconciliationToken(
-                lineage.workspaceTransferToken
-            )
-        }
-        activeBatchLineages.removeAll(keepingCapacity: false)
-        while let obligation = transferObligations.first {
-            removeTransferObligation(obligation)
-        }
-        for token in activeTransferRequestTokens {
-            retireTerminalFontSizeChangeReconciliationToken(
-                token
-            )
-        }
-        activeTransferRequestTokens.removeAll(keepingCapacity: false)
-        for token in activeDeferredProjectionTokens {
-            retireTerminalFontSizeChangeReconciliationToken(
-                token
-            )
-        }
-        activeDeferredProjectionTokens.removeAll(
-            keepingCapacity: false
-        )
-        transferResourceStates.removeAll(keepingCapacity: false)
-        windowDockResourceKeys.removeAll(keepingCapacity: false)
     }
 
     private func retire(_ request: PendingRequest) {

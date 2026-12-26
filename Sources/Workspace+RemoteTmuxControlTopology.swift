@@ -31,8 +31,6 @@ extension Workspace {
 
     func isRemoteTerminalContext(_ surfaceOrPanelID: UUID) -> Bool { false }
 
-    func terminalRunsOnAnotherMachine(_ surfaceOrPanelID: UUID) -> Bool { false }
-
     func controlReorderContainerPanelID(for surfaceID: UUID) -> UUID? {
         panels[surfaceID] == nil ? nil : surfaceID
     }

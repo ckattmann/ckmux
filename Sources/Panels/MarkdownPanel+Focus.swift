@@ -16,27 +16,10 @@ extension MarkdownPanel {
         invalidateSearchFocusRequests()
     }
 
-    /// Whether an async find-field focus request for `generation` may still
-    /// be applied. Guards against focus theft after hide or a newer request.
-    func canApplySearchFocusRequest(_ generation: UInt64) -> Bool {
-        generation == searchFocusRequestGeneration &&
-            activeSearchFocusRequestGeneration == generation
-    }
-
     /// Invalidates deferred notifications that could otherwise reclaim focus.
     func invalidateSearchFocusRequests() {
         searchFocusRequestGeneration &+= 1
         activeSearchFocusRequestGeneration = nil
-    }
-
-    /// Posts a focus request only while its generation is still current.
-    private func postSearchFocusNotification(generation: UInt64, selectAll: Bool) {
-        guard canApplySearchFocusRequest(generation) else { return }
-        NotificationCenter.default.post(
-            name: .browserSearchFocus,
-            object: id,
-            userInfo: [FindFocusNotificationKey.selectAll: selectAll]
-        )
     }
 
     /// Releases Markdown-owned AppKit responders when this pane is left.

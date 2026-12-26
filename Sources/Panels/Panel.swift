@@ -233,28 +233,6 @@ enum PanelOverlayRingMetrics {
     }
 }
 
-#if DEBUG
-func cmuxFlashDebugID(_ id: UUID?) -> String {
-    guard let id else { return "nil" }
-    return String(id.uuidString.prefix(6))
-}
-
-func cmuxFlashDebugRect(_ rect: CGRect?) -> String {
-    guard let rect else { return "nil" }
-    return String(
-        format: "%.1f,%.1f %.1fx%.1f",
-        rect.origin.x,
-        rect.origin.y,
-        rect.size.width,
-        rect.size.height
-    )
-}
-
-func cmuxFlashDebugBool(_ value: Bool) -> Int {
-    value ? 1 : 0
-}
-#endif
-
 struct FocusFlashSegment: Equatable {
     let delay: TimeInterval
     let duration: TimeInterval
@@ -436,9 +414,5 @@ extension Panel {
         _ = intent
         _ = window
         return false
-    }
-
-    func triggerFlash() {
-        triggerFlash(reason: .navigation)
     }
 }

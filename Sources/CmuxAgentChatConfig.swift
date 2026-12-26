@@ -69,15 +69,6 @@ enum CmuxAgentChatConfigurationSource: Sendable, Hashable {
     case global(path: String)
     case defaults
 
-    var sourcePath: String? {
-        switch self {
-        case .local(let path), .global(let path):
-            return path
-        case .defaults:
-            return nil
-        }
-    }
-
     var isLocal: Bool {
         if case .local = self { return true }
         return false
@@ -124,18 +115,6 @@ struct CmuxAgentChatConfiguration: Sendable, Hashable {
         components?.query = nil
         components?.fragment = nil
         return components?.url ?? url.appendingPathComponent("healthz")
-    }
-
-    static func resolved(
-        local: CmuxAgentChatConfigDefinition?,
-        global: CmuxAgentChatConfigDefinition?
-    ) -> CmuxAgentChatConfiguration {
-        resolved(
-            local: local,
-            global: global,
-            localSourcePath: nil,
-            globalSourcePath: nil
-        )
     }
 
     static func resolved(

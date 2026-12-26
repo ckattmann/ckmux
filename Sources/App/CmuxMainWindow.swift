@@ -436,33 +436,6 @@ final class CmuxMainWindow: NSWindow {
         return frameRect
     }
 
-    /// Whether `proposedFrame` is reachable enough across `visibleFrames` that
-    /// AppKit's constraining pass should be skipped.
-    ///
-    /// "Reachable" means a grabbable slice of the window's *titlebar* — its top
-    /// strip — is on some screen's visible area, not merely that some corner of
-    /// the window overlaps a screen. The main window is non-movable
-    /// (``configureCmuxMainWindowDragBehavior`` sets `isMovable = false`) and can
-    /// only be dragged by ``WindowDragHandleView`` in the titlebar band, so a
-    /// window whose titlebar is off-screen cannot be recovered by the user even
-    /// when its body still overlaps a display. Requiring the top strip to remain
-    /// reachable lets AppKit re-clamp a window stranded above the screen (e.g.
-    /// after disconnecting an external monitor that sat above the built-in
-    /// display) while still leaving a genuinely on-screen frame untouched, which
-    /// is what stops the sleep/wake drift (#6305).
-    ///
-    /// Delegates to the shared ``isTitlebarReachable(frame:visibleFrame:)``
-    /// predicate used by the reactive titlebar-stranding safety net. Persisted
-    /// frames and display-topology changes use the stricter visible-frame fit
-    /// policy instead: restored windows must be fully covered by current
-    /// displays even when this lenient drag-reachability test passes.
-    nonisolated static func shouldPreserveFrameDuringConstrain(
-        _ proposedFrame: NSRect,
-        visibleFrames: [NSRect]
-    ) -> Bool {
-        visibleFrames.contains { isTitlebarReachable(frame: proposedFrame, visibleFrame: $0) }
-    }
-
     /// Whether a grabbable slice of `frame`'s titlebar — its top strip — is
     /// visible on `visibleFrame`. This is the single source of truth for "can
     /// the user still grab this window", shared by the runtime constrain veto

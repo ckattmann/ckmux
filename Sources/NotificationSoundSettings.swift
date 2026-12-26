@@ -59,109 +59,6 @@ enum NotificationSoundSettings {
         }
     }()
 
-    static func sound(
-        defaults: UserDefaults = .standard,
-        systemSoundStagingDirectory: URL? = nil,
-        preparationPolicy: NotificationSoundPreparationPolicy = .prepareIfNeeded
-    ) async -> UNNotificationSound? {
-        let value = defaults.string(forKey: key) ?? defaultValue
-        switch value {
-        case defaultValue:
-            return .default
-        case "none":
-            return nil
-        case customFileValue:
-            guard let customSoundName = await stagedCustomSoundName(
-                defaults: defaults,
-                stagingDirectory: systemSoundStagingDirectory,
-                preparationPolicy: preparationPolicy
-            ) else {
-                return nil
-            }
-            return UNNotificationSound(named: UNNotificationSoundName(rawValue: customSoundName))
-        default:
-            guard let stagedSystemSoundName = await stagedSystemSoundName(
-                for: value,
-                stagingDirectory: systemSoundStagingDirectory,
-                preparationPolicy: preparationPolicy
-            ) else {
-                notificationSoundLogger.error(
-                    "Notification system sound unavailable; falling back to default value=\(value, privacy: .private)"
-                )
-                return .default
-            }
-            return UNNotificationSound(named: UNNotificationSoundName(rawValue: stagedSystemSoundName))
-        }
-    }
-
-    static func usesSystemSound(defaults: UserDefaults = .standard) -> Bool {
-        let value = defaults.string(forKey: key) ?? defaultValue
-        switch value {
-        case "none":
-            return false
-        case customFileValue:
-            return customFileURL(defaults: defaults) != nil
-        default:
-            return true
-        }
-    }
-
-    static func isSilent(defaults: UserDefaults = .standard) -> Bool {
-        (defaults.string(forKey: key) ?? defaultValue) == "none"
-    }
-
-    static func isCustomFileSelected(defaults: UserDefaults = .standard) -> Bool {
-        (defaults.string(forKey: key) ?? defaultValue) == customFileValue
-    }
-
-    static func stagedCustomSoundName(
-        defaults: UserDefaults = .standard,
-        stagingDirectory: URL? = nil,
-        preparationPolicy: NotificationSoundPreparationPolicy = .prepareIfNeeded
-    ) async -> String? {
-        let rawPath = defaults.string(forKey: customFilePathKey) ?? defaultCustomFilePath
-        return await stagedCustomSoundName(
-            path: rawPath,
-            stagingDirectory: stagingDirectory,
-            preparationPolicy: preparationPolicy
-        )
-    }
-
-    /// Stages an explicitly supplied custom path (used by one matrix cell)
-    /// through the same copy/transcode/cache machinery as the global picker.
-    static func stagedCustomSoundName(
-        path rawPath: String,
-        stagingDirectory: URL? = nil,
-        preparationPolicy: NotificationSoundPreparationPolicy = .prepareIfNeeded
-    ) async -> String? {
-        if preparationPolicy == .readyOnly {
-            return await stagedNameIfReady(
-                path: rawPath,
-                stagingDirectory: stagingDirectory
-            )
-        }
-        return await stagedName(
-            path: rawPath,
-            stagingDirectory: stagingDirectory
-        )
-    }
-
-    static func prepareCustomFileForNotifications(
-        path: String,
-        stagingDirectory: URL? = nil
-    ) async -> Result<String, CustomSoundPreparationIssue> {
-        await prepare(
-            path: path,
-            stagingDirectory: stagingDirectory
-        )
-    }
-
-    static func customFileURL(defaults: UserDefaults = .standard) -> URL? {
-        expandedURL(
-            for: defaults.string(forKey: customFilePathKey) ?? defaultCustomFilePath
-        )
-    }
-
     /// Live Do Not Disturb assertion store written by the Focus daemon.
     static let defaultAssertionsFileURL: URL = {
 #if DEBUG
@@ -230,16 +127,6 @@ enum NotificationSoundSettings {
     }
 
     @discardableResult
-    static func previewSound(value: String, defaults: UserDefaults = .standard) async -> Bool {
-        await previewSound(
-            selection: ResolvedNotificationSoundPlaybackSelection(
-                value: value,
-                customFilePath: defaults.string(forKey: customFilePathKey)
-            )
-        )
-    }
-
-    @discardableResult
     static func previewSound(
         value: String,
         customFilePath: String,
@@ -286,52 +173,6 @@ enum NotificationSoundSettings {
         )
 #endif
         return suppressed
-    }
-
-    static func stagedSystemSoundFileName(for value: String) -> String {
-        systemSoundFileName(for: value)
-    }
-
-    static func stagedSystemSoundName(
-        for value: String,
-        sourceDirectory: URL = systemSoundDirectoryURL,
-        stagingDirectory: URL? = nil,
-        preparationPolicy _: NotificationSoundPreparationPolicy = .prepareIfNeeded
-    ) async -> String? {
-        // System sounds are already decoded by macOS and only need a small
-        // file copy into the notification daemon's Sounds directory. Allow
-        // that cheap preparation even on the ready-only notification-content
-        // path; the policy exists to keep codec conversion (not ordinary
-        // system-sound staging) off the main actor.
-        await stageSystemSound(
-            value: value,
-            sourceDirectory: sourceDirectory,
-            stagingDirectory: stagingDirectory
-        )
-    }
-
-    static func stagedCustomSoundFileExtension(forSourceExtension sourceExtension: String) -> String {
-        stagedFileExtension(forSourceExtension: sourceExtension)
-    }
-
-    static func stagedCustomSoundFileName(
-        forSourceURL sourceURL: URL,
-        destinationExtension: String
-    ) -> String {
-        stagedFileName(
-            forSourceURL: sourceURL,
-            destinationExtension: destinationExtension
-        )
-    }
-
-    static func stagedCustomSoundURL(
-        named fileName: String,
-        stagingDirectory: URL? = nil
-    ) -> URL {
-        stagedURL(
-            named: fileName,
-            stagingDirectory: stagingDirectory
-        )
     }
 
     @MainActor

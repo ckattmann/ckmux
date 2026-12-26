@@ -51,52 +51,6 @@ extension AgentChatSessionRegistry {
         return .found(livePID)
     }
 
-    #if compiler(>=6.2)
-    @concurrent
-    #else
-    @Sendable
-    #endif
-    nonisolated static func liveAgentPID(
-        surfaceID: String,
-        kind: ChatAgentKind,
-        matchingSessionIDs expectedSessionIDs: Set<String>,
-        allowUnidentifiedFallback: Bool = false
-    ) async -> Int? {
-        guard !expectedSessionIDs.isEmpty else { return nil }
-        let snapshot = await CmuxTopProcessSnapshot.capture(
-            includeProcessDetails: true,
-            includeCMUXScope: true, includeResources: false
-        )
-        guard snapshot.captureIsAvailable, snapshot.enumerationIsComplete else { return nil }
-        return liveAgentPID(
-            in: snapshot,
-            surfaceID: surfaceID,
-            kind: kind,
-            matchingSessionIDs: expectedSessionIDs,
-            allowUnidentifiedFallback: allowUnidentifiedFallback,
-            processArgumentsAndEnvironment: { pid in
-                guard let process = snapshot.process(pid: pid) else { return nil }
-                return CmuxTopProcessSnapshot.processArgumentsAndEnvironment(for: process)
-            }
-        )
-    }
-
-    nonisolated static func liveAgentPID(
-        in snapshot: CmuxTopProcessSnapshot,
-        surfaceID: String,
-        kind: ChatAgentKind,
-        processArgumentsAndEnvironment: (Int) -> CmuxTopProcessArguments?
-    ) -> Int? {
-        liveAgentPID(
-            in: snapshot,
-            surfaceID: surfaceID,
-            kind: kind,
-            matchingSessionIDs: nil,
-            allowUnidentifiedFallback: false,
-            processArgumentsAndEnvironment: processArgumentsAndEnvironment
-        )
-    }
-
     nonisolated static func liveAgentPID(
         in snapshot: CmuxTopProcessSnapshot,
         surfaceID: String,
@@ -220,14 +174,6 @@ extension AgentChatSessionRegistry {
             depth += 1
         }
         return depth
-    }
-
-    nonisolated static func pendingClaudeSessionID(surfaceID: String) -> String {
-        "pending-claude-\(surfaceID)"
-    }
-
-    nonisolated static func pendingClaudeSessionID(surfaceID: String, pid: Int) -> String {
-        "pending-claude-\(surfaceID)-pid-\(pid)"
     }
 
     nonisolated static func isPendingClaudeSessionID(_ sessionID: String) -> Bool {

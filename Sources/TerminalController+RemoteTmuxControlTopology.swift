@@ -69,20 +69,6 @@ extension TerminalController {
         )
     }
 
-    func controlPaneList(
-        workspace: Workspace,
-        tabManager: TabManager
-    ) -> ControlPaneListSnapshot {
-        let snapshot = workspace.bonsplitController.layoutSnapshot()
-        return ControlPaneListSnapshot(
-            workspaceID: workspace.id,
-            windowID: v2ResolveWindowId(tabManager: tabManager),
-            panes: controlPaneSummaries(workspace: workspace, snapshot: snapshot),
-            containerWidth: snapshot.containerFrame.width,
-            containerHeight: snapshot.containerFrame.height
-        )
-    }
-
     func controlPaneSummaries(
         workspace: Workspace,
         snapshot: LayoutSnapshot

@@ -14,15 +14,6 @@ nonisolated private let terminalNotificationLogger = Logger(
     category: "notification"
 )
 
-extension TerminalNotificationStore {
-    nonisolated static func shouldAttemptPhoneForward(
-        effects _: TerminalNotificationPolicyEffects,
-        phoneForwardingEnabled: Bool,
-        categoryAllowsDelivery: Bool
-    ) -> Bool {
-        phoneForwardingEnabled && categoryAllowsDelivery
-    }
-}
 @MainActor
 final class TerminalNotificationStore: ObservableObject {
     private struct TabSurfaceKey: Hashable {
@@ -62,13 +53,6 @@ final class TerminalNotificationStore: ObservableObject {
     static let actionShowIdentifier = "com.cmuxterm.app.userNotification.show"
     static let actionReplyIdentifier = "terminal.reply"
     nonisolated static let retargetsToLiveSurfaceOwnerUserInfoKey = "retargetsToLiveSurfaceOwner"
-    /// Mobile-host event topic the Mac emits when one or more delivered
-    /// notifications are dismissed/cleared on this Mac, so an attached phone can
-    /// clear the matching banners it is mirroring. Payload carries the stable
-    /// notification ids plus the authoritative unread count
-    /// (`["ids": [String], "unread_count": Int]`) — never any terminal content —
-    /// so dismiss-sync is safe even with phone-forward hideContent on.
-    static let dismissedEventTopic = "notification.dismissed"
 
     /// Mobile-host event topic carrying the authoritative unread-notification
     /// count (`["unread_count": Int]`) whenever it changes. The phone SETS its
@@ -77,19 +61,8 @@ final class TerminalNotificationStore: ObservableObject {
     /// refreshes the Mac Dock badge, so every mutation lane is covered.
     static let badgeEventTopic = "notification.badge"
 
-    /// Invalidates the paired phone's notification feed without sending any
-    /// notification content in the event frame. The phone fetches the
-    /// authoritative snapshot through `notification.feed.list`.
-    static let feedChangedEventTopic = "notification.feed.changed"
-
     /// Durable chronological history for the paired-phone notification feed.
     private(set) var notificationFeedHistory: NotificationFeedHistoryStore
-
-    /// The number of unread notification *entries* — the count the iOS app icon
-    /// badge mirrors. The phone's banners mirror notification entries, so its
-    /// badge counts exactly those. (The Mac Dock badge additionally counts
-    /// workspace-level manual unread indicators, which have no phone banner.)
-    var unreadNotificationCount: Int { indexes.unreadCount }
 
     /// Recently dismissed/cleared notification ids, kept so the phone's
     /// foreground reconcile sweep can classify a delivered banner as "handled
@@ -133,37 +106,6 @@ final class TerminalNotificationStore: ObservableObject {
             dismissedTombstoneOrder.map(\.uuidString),
             forKey: Self.dismissedTombstoneDefaultsKey
         )
-    }
-
-    /// Drop the in-memory tombstone copy so the next use re-reads the persisted
-    /// ring — the behavior-test analogue of a process restart.
-    func reloadDismissedTombstonesForTesting() {
-        dismissedTombstoneIDs.removeAll()
-        dismissedTombstoneOrder.removeAll()
-        dismissedTombstonesLoaded = false
-    }
-
-    /// Classify which of the phone's delivered banner ids have been handled on
-    /// this Mac: still in the store and read, or recently removed (tombstoned).
-    /// Ids this Mac has never seen are NOT reported handled — they may belong to
-    /// a different paired Mac — so the phone leaves those banners alone. An id
-    /// that is currently unread is never handled, even if an older tombstone
-    /// exists (markUnread after a dismiss resurrects it).
-    func reconcileHandledNotificationIDs(deliveredIDs: [UUID]) -> [String] {
-        guard !deliveredIDs.isEmpty else { return [] }
-        loadDismissedTombstonesIfNeeded()
-        var readIDs = Set<UUID>()
-        var knownIDs = Set<UUID>()
-        for notification in notifications {
-            knownIDs.insert(notification.id)
-            if notification.isRead { readIDs.insert(notification.id) }
-        }
-        return deliveredIDs
-            .filter { id in
-                if knownIDs.contains(id) { return readIDs.contains(id) }
-                return dismissedTombstoneIDs.contains(id)
-            }
-            .map(\.uuidString)
     }
 
     /// Forwards a dismiss/clear to the user's phone. Call only from the
@@ -867,14 +809,6 @@ final class TerminalNotificationStore: ObservableObject {
         return didChange
     }
 
-    private func clearSurfaceManualUnread(
-        for keys: Set<SidebarSurfaceUnreadKey>
-    ) {
-        if mutateSurfaceManualUnread(false, for: keys) {
-            refreshUnreadPresentation()
-        }
-    }
-
     private func clearSurfaceManualUnread() {
         guard !manualUnreadSurfaceIdsByOwnerId.isEmpty else { return }
         manualUnreadSurfaceIdsByOwnerId.removeAll()
@@ -967,8 +901,6 @@ final class TerminalNotificationStore: ObservableObject {
     func hasManualUnread(forTabId tabId: UUID, surfaceId: UUID) -> Bool {
         manualUnreadSurfaceIdsByOwnerId[tabId]?.contains(surfaceId) ?? false
     }
-
-    func hasPanelDerivedUnread(forTabId tabId: UUID) -> Bool { panelDerivedUnreadWorkspaceIds.contains(tabId) }
 
     func hasRestoredUnreadIndicator(forTabId tabId: UUID) -> Bool { restoredUnreadWorkspaceIds.contains(tabId) }
 
@@ -1633,7 +1565,6 @@ final class TerminalNotificationStore: ObservableObject {
             setFocusedReadIndicator(forTabId: notification.tabId, surfaceId: notification.surfaceId)
         }
 
-
         updated.insert(notification, at: 0)
         noteRecordedAgentCorrelationKey(notification)
         if notification.agentCategory == AgentNotifyCategory.needsPermission.rawValue,
@@ -1808,43 +1739,6 @@ final class TerminalNotificationStore: ObservableObject {
         return marked
     }
 
-    func markUnread(id: UUID) {
-        _ = markNotificationFeedUnread(ids: [id])
-    }
-
-    /// Marks chronological-feed records unread and mirrors matching active Mac
-    /// notifications without redelivering their system banners.
-    @discardableResult
-    func markNotificationFeedUnread(ids: Set<UUID>) -> Int {
-        let marked = notificationFeedHistory.markUnread(ids: ids)
-        guard !ids.isEmpty else { return marked }
-        var updated = notifications
-        var tabIDs = Set<UUID>()
-        var surfaceKeys = Set<SidebarSurfaceUnreadKey>()
-        for index in updated.indices where ids.contains(updated[index].id) && updated[index].isRead {
-            updated[index].isRead = false
-            tabIDs.insert(updated[index].tabId)
-            surfaceKeys.insert(SidebarSurfaceUnreadKey(
-                workspaceId: updated[index].tabId,
-                surfaceId: updated[index].surfaceId
-            ))
-        }
-        // The notification itself now provides the workspace unread indicator. Clear any
-        // existing manual or restored workspace unread state for the same tab so we don't
-        // double-count it. (Mirrors what markLatestNotificationAsOldestUnread does for the
-        // manual flag — restored hints are a one-time signal from a previous session and
-        // should also defer to the concrete unread notification.)
-        for tabID in tabIDs {
-            mutateWorkspaceManualUnread(false, forTabId: tabID)
-            mutateWorkspaceRestoredUnread(false, forTabId: tabID)
-        }
-        mutateSurfaceManualUnread(false, for: surfaceKeys)
-        if !tabIDs.isEmpty {
-            notifications = updated
-        }
-        return marked
-    }
-
     func markRead(forTabId tabId: UUID) {
         inFlightPolicyRequests.discard(forTabId: tabId, surfaceId: nil)
         notificationFeedHistory.markRead(inWorkspace: tabId)
@@ -1915,10 +1809,6 @@ final class TerminalNotificationStore: ObservableObject {
     func markUnread(forTabId tabId: UUID) {
         setWorkspaceManualUnread(true, forTabId: tabId)
         setWorkspaceRestoredUnread(false, forTabId: tabId)
-    }
-
-    func markUnread(forTabId tabId: UUID, surfaceId: UUID) {
-        markWindowDockSurfaceUnread(windowId: tabId, surfaceId: surfaceId)
     }
 
     @discardableResult
@@ -1999,12 +1889,6 @@ final class TerminalNotificationStore: ObservableObject {
     func clearFocusedReadIndicator(forTabId tabId: UUID, surfaceId: UUID? = nil) {
         guard let existingSurfaceId = focusedReadIndicatorByTabId[tabId] else { return }
         guard surfaceId == nil || existingSurfaceId == surfaceId else { return }
-        focusedReadIndicatorByTabId.removeValue(forKey: tabId)
-    }
-
-    func clearFocusedReadIndicatorIfSurfaceChanged(forTabId tabId: UUID, surfaceId: UUID?) {
-        guard let existingSurfaceId = focusedReadIndicatorByTabId[tabId] else { return }
-        guard existingSurfaceId != surfaceId else { return }
         focusedReadIndicatorByTabId.removeValue(forKey: tabId)
     }
 
@@ -2822,13 +2706,6 @@ final class TerminalNotificationStore: ObservableObject {
         }
     }
 
-    static func shouldDeferAutomaticAuthorizationRequest(
-        status: UNAuthorizationStatus,
-        isAppActive: Bool
-    ) -> Bool {
-        status == .notDetermined && !isAppActive
-    }
-
     static func shouldRequestAuthorization(
         isAutomaticRequest: Bool,
         hasRequestedAutomaticAuthorization: Bool
@@ -2889,98 +2766,6 @@ final class TerminalNotificationStore: ObservableObject {
         }
         return lhs.id.uuidString < rhs.id.uuidString
     }
-
-#if DEBUG
-    func configureNotificationSettingsPromptHooksForTesting(
-        windowProvider: @escaping () -> NSWindow?,
-        alertFactory: @escaping () -> NSAlert,
-        scheduler: @escaping (_ delay: TimeInterval, _ block: @escaping () -> Void) -> Void,
-        urlOpener: @escaping (URL) -> Void
-    ) {
-        notificationSettingsWindowProvider = windowProvider
-        notificationSettingsAlertFactory = alertFactory
-        notificationSettingsScheduler = scheduler
-        notificationSettingsURLOpener = urlOpener
-        hasPromptedForSettings = false
-    }
-
-    func resetNotificationSettingsPromptHooksForTesting() {
-        notificationSettingsWindowProvider = { NSApp.keyWindow ?? NSApp.mainWindow }
-        notificationSettingsAlertFactory = { NSAlert() }
-        notificationSettingsScheduler = { delay, block in
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                block()
-            }
-        }
-        notificationSettingsURLOpener = { url in NSWorkspace.shared.open(url) }
-        hasPromptedForSettings = false
-    }
-
-    func configureNotificationDeliveryHandlerForTesting(
-        _ handler: @escaping (TerminalNotificationStore, TerminalNotification) -> Void
-    ) {
-        notificationDeliveryHandler = { store, notification, _ in
-            handler(store, notification)
-        }
-    }
-
-    func configureNotificationDeliveryHandlerForTesting(
-        _ handler: @escaping (TerminalNotificationStore, TerminalNotification, TerminalNotificationPolicyEffects) -> Void
-    ) {
-        notificationDeliveryHandler = handler
-    }
-
-    func resetNotificationDeliveryHandlerForTesting() {
-        notificationDeliveryHandler = { store, notification, effects in
-            store.scheduleUserNotification(notification, effects: effects)
-        }
-    }
-
-    func configureNativeNotificationDeliveryHooksForTesting(
-        _ update: (inout NativeNotificationDeliveryHooks) -> Void
-    ) {
-        update(&nativeNotificationDeliveryHooks)
-    }
-
-    func configureSuppressedNotificationFeedbackHandlerForTesting(
-        _ handler: @escaping (TerminalNotificationStore, TerminalNotification) -> Void
-    ) {
-        suppressedNotificationFeedbackHandler = { store, notification, _ in
-            handler(store, notification)
-        }
-    }
-
-    func configureSuppressedNotificationFeedbackHandlerForTesting(
-        _ handler: @escaping (TerminalNotificationStore, TerminalNotification, TerminalNotificationPolicyEffects) -> Void
-    ) {
-        suppressedNotificationFeedbackHandler = handler
-    }
-
-    func resetSuppressedNotificationFeedbackHandlerForTesting() {
-        suppressedNotificationFeedbackHandler = { store, notification, effects in
-            store.playSuppressedNotificationFeedback(for: notification, effects: effects)
-        }
-    }
-
-    func replaceNotificationsForTesting(_ notifications: [TerminalNotification]) {
-        TerminalMutationBus.shared.discardPendingNotifications()
-        recordedAgentCorrelationKeys.removeAll()
-        self.notifications = notifications
-        notificationFeedHistory = NotificationFeedHistoryStore(fileURL: nil) { revision in
-        }
-        clearWorkspaceManualUnread()
-        clearSurfaceManualUnread()
-        clearPanelDerivedWorkspaceUnread()
-        clearWorkspaceRestoredUnread()
-        focusedReadIndicatorByTabId.removeAll()
-        agentAttentionSupersessionSuppressed.removeAll()
-    }
-
-    func promptToEnableNotificationsForTesting() {
-        promptToEnableNotifications()
-    }
-
-#endif
 
     private func refreshDockBadge() {
         let label = Self.dockBadgeLabel(

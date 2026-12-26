@@ -52,10 +52,6 @@ final class FilePreviewFocusCoordinator {
         return match.intent
     }
 
-    func ownedIntent(for responder: NSResponder) -> FilePreviewPanelFocusIntent? {
-        ownedEndpoint(for: responder)?.intent
-    }
-
     func endpoint(for intent: FilePreviewPanelFocusIntent) -> NSView? {
         guard let endpoint = endpoints[intent],
               let primaryResponder = endpoint.primaryResponder else {

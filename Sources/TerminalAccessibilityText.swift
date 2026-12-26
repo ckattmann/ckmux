@@ -29,11 +29,6 @@ final class TerminalAccessibilityText {
 
     private var snapshot: String?
     private var snapshotCapturedAt: TimeInterval = 0
-    /// Values recently handed to AX clients, newest last. A client that edits
-    /// `AXValue` sends back one of these with its insertion spliced in.
-    var vendedValues: [String] {
-        vendedValueHistory.map(\.value)
-    }
     private var vendedValueHistory: [VendedValue] = []
     private weak var valueChangedElement: NSView?
     private var valueChangedTimer: Timer?

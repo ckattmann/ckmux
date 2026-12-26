@@ -54,36 +54,6 @@ extension Workspace {
         return terminalPanel(for: panelId) != nil
     }
 
-    func clearDemotedRemoteDirectoryState(panelIds: Set<UUID>) {
-        guard !panelIds.isEmpty else { return }
-        let removedDirectories = Set(panelIds.compactMap { normalizedSidebarDirectory(panelDirectories[$0]) })
-        for panelId in panelIds {
-            if let agentPanel = panels[panelId] as? AgentSessionPanel,
-               let workingDirectory = normalizedSidebarDirectory(agentPanel.workingDirectory),
-               removedDirectories.contains(workingDirectory) {
-                agentPanel.clearWorkingDirectory()
-            }
-            panelDirectories.removeValue(forKey: panelId)
-            panelDirectoryDisplayLabels.removeValue(forKey: panelId)
-            clearPanelGitBranch(panelId: panelId)
-        }
-        guard let current = normalizedSidebarDirectory(currentDirectory),
-              removedDirectories.contains(current) else { return }
-        currentDirectory = demotedRemoteDirectoryReplacement(excluding: panelIds)
-            ?? FileManager.default.homeDirectoryForCurrentUser.path
-    }
-
-    private func demotedRemoteDirectoryReplacement(excluding excludedPanelIds: Set<UUID>) -> String? {
-        for panelId in sidebarOrderedPanelIds() where !excludedPanelIds.contains(panelId) {
-            if let directory = normalizedSidebarDirectory(panelDirectories[panelId]) { return directory }
-            if allowsLocalDirectoryFallback(panelId: panelId),
-               let directory = normalizedSidebarDirectory(terminalPanel(for: panelId)?.requestedWorkingDirectory) {
-                return directory
-            }
-        }
-        return nil
-    }
-
     func currentDirectoryChangeRevisionPublisher() -> AnyPublisher<UInt64, Never> {
         NotificationCenter.default
             .publisher(for: .workspaceCurrentDirectoryDidChange)
@@ -135,24 +105,6 @@ extension Workspace {
     struct SidebarDisplayedDirectory: Equatable {
         let text: String
         let isDisplayLabel: Bool
-    }
-
-    func sidebarDirectoriesInDisplayOrder(orderedPanelIds: [UUID], includeFallback: Bool = true) -> [String] {
-        sidebarDisplayedDirectoriesInDisplayOrder(
-            orderedPanelIds: orderedPanelIds,
-            includeFallback: includeFallback
-        ).map(\.text)
-    }
-
-    func sidebarDisplayedDirectoriesInDisplayOrder(
-        orderedPanelIds: [UUID],
-        includeFallback: Bool = true
-    ) -> [SidebarDisplayedDirectory] {
-        sidebarOrderedUniqueDirectories(
-            orderedPanelIds: orderedPanelIds,
-            includeFallback: includeFallback,
-            preferDisplayLabels: true
-        )
     }
 
     func sidebarFilesystemDirectoriesInDisplayOrder(orderedPanelIds: [UUID], includeFallback: Bool = true) -> [String] {
@@ -207,10 +159,6 @@ extension Workspace {
         return ordered
     }
 
-    func sidebarDirectoriesInDisplayOrder() -> [String] {
-        sidebarDirectoriesInDisplayOrder(orderedPanelIds: sidebarOrderedPanelIds())
-    }
-
     func sidebarGitBranchesInDisplayOrder(orderedPanelIds: [UUID]) -> [SidebarGitBranchState] {
         SidebarBranchOrdering()
             .orderedUniqueBranches(
@@ -240,10 +188,6 @@ extension Workspace {
             ),
             fallbackBranch: presentedGitBranch
         )
-    }
-
-    func sidebarBranchDirectoryEntriesInDisplayOrder() -> [SidebarBranchOrdering.BranchDirectoryEntry] {
-        sidebarBranchDirectoryEntriesInDisplayOrder(orderedPanelIds: sidebarOrderedPanelIds())
     }
 
     private func sidebarPanelGitBranches(orderedPanelIds: [UUID]) -> [UUID: SidebarGitBranchState] {

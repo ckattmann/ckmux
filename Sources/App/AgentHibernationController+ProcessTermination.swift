@@ -43,19 +43,6 @@ extension AgentHibernationController {
         }
     }
 
-    nonisolated static func processIdentities(
-        for processIDs: Set<Int>
-    ) -> [Int: AgentPIDProcessIdentity] {
-        Dictionary(uniqueKeysWithValues: processIDs.compactMap { processID in
-            guard processID > 0,
-                  processID <= Int(Int32.max),
-                  let identity = AgentPIDProcessIdentity(pid: pid_t(processID)) else {
-                return nil
-            }
-            return (processID, identity)
-        })
-    }
-
     #if compiler(>=6.2)
     @concurrent
     #else

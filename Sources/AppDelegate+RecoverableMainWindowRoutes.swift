@@ -111,24 +111,6 @@ extension AppDelegate {
         return .live(live)
     }
 
-    /// Captures the last live value projection before a recovered window moves
-    /// into teardown-only bookkeeping. Closing is rare, so identity lookup is
-    /// preferable to relying on an AppKit identifier that may already be gone.
-    func recoverableMainWindowRouteSnapshotForClose(
-        _ window: NSWindow
-    ) -> MainWindowRouteSnapshot? {
-        let route = mainWindowId(from: window).flatMap {
-            mainWindowLifecycleCoordinator.orphanedRoute(windowId: $0)
-        } ?? mainWindowLifecycleCoordinator.orphanedRoutes().first(where: {
-            $0.window === window
-        })
-        guard let route else {
-            return nil
-        }
-        route.window = window
-        return storedRecoverableMainWindowRouteSnapshot(for: route, window: window)
-    }
-
     private func pruneInactiveRecoverableMainWindowRoutes(reason: String) {
         let inactiveRoutes = mainWindowLifecycleCoordinator.orphanedRoutes().filter { route in
             // A frozen route is intentionally manager-less after its live graph
@@ -794,49 +776,6 @@ extension AppDelegate {
 #endif
     }
 
-    /// Compatibility entrypoint for value-only recoverable route callers.
-    func rememberRecoverableMainWindowRoute(
-        windowId: UUID,
-        tabManager: TabManager,
-        window: NSWindow?,
-        sidebarSnapshot: SessionSidebarSnapshot,
-        windowDock: DockSplitStore? = nil
-    ) {
-        if let registered = mainWindowLifecycleCoordinator.registeredContext(windowId: windowId) {
-            guard registered.tabManager === tabManager else { return }
-            return
-        }
-        let sidebar = SidebarState(
-            isVisible: sidebarSnapshot.isVisible,
-            persistedWidth: CGFloat(
-                SessionPersistencePolicy.sanitizedSidebarWidth(sidebarSnapshot.width)
-            )
-        )
-        let sidebarSelection = SidebarSelectionState(
-            selection: sidebarSnapshot.selection.sidebarSelection
-        )
-        let route = RecoverableMainWindowRoute(
-            windowId: windowId,
-            tabManager: tabManager,
-            window: window,
-            sidebar: sidebar,
-            sidebarSelection: sidebarSelection,
-            frozenWindowDockSnapshot: nil,
-            retainTabManager: true,
-            retainedWindowDock: windowDock
-        )
-        guard mainWindowLifecycleCoordinator.rememberStandaloneOrphanedRoute(route) else {
-            windowDock?.retire()
-            return
-        }
-        tabManager.installRecoverableMainWindowRouteOwnerRegistration(
-            RecoverableMainWindowRouteOwnerRegistration(
-                appDelegate: self,
-                route: route
-            )
-        )
-    }
-
     /// Removes a recoverable record only when it still owns the requested
     /// window id. This is used by owner-deinit callbacks and stale close paths.
     func retireRecoverableMainWindowRouteIfCurrent(
@@ -1000,23 +939,6 @@ extension AppDelegate {
             retainTabManager: false
         )
         return mainWindowLifecycleCoordinator.transitionToClosing(route, from: context)
-    }
-
-    @discardableResult
-    func transitionRecoverableMainWindowRouteToTeardown(
-        windowId: UUID,
-        window: NSWindow
-    ) -> Bool {
-        guard mainWindowLifecycleCoordinator.transitionOrphanedRouteToClosing(
-            windowId: windowId,
-            window: window
-        ) else { return false }
-#if DEBUG
-        cmuxDebugLog(
-            "recoverableRoute.teardown windowId=\(String(windowId.uuidString.prefix(8)))"
-        )
-#endif
-        return true
     }
 
     func recoverableMainWindowRoute(windowId: UUID) -> RecoverableMainWindowRoute? {

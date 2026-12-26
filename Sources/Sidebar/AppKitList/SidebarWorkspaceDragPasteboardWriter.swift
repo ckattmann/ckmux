@@ -192,64 +192,6 @@ final class SidebarWorkspaceDragPasteboardWriter: NSPasteboardItem, NSTableViewD
         return previousTableDelegate
     }
 
-    func tableView(
-        _ tableView: NSTableView,
-        draggingSession session: NSDraggingSession,
-        willBeginAt screenPoint: NSPoint,
-        forRowIndexes rowIndexes: IndexSet
-    ) {
-        guard controller == nil else {
-            controller?.tableView(
-                tableView,
-                draggingSession: session,
-                willBeginAt: screenPoint,
-                forRowIndexes: rowIndexes
-            )
-            return
-        }
-        guard provisionalSession == nil || provisionalSession === session else { return }
-        provisionalSession = session
-        actions?.beginWorkspaceDrag(workspaceId)
-        if let sessionId = actions?.nativeWorkspaceDragLifecycle?.currentSessionId() {
-            bind(to: sessionId)
-            session.draggingPasteboard.setString(
-                payloadValue,
-                forType: Self.pasteboardType
-            )
-        }
-    }
-
-    func tableView(
-        _ tableView: NSTableView,
-        draggingSession session: NSDraggingSession,
-        endedAt screenPoint: NSPoint,
-        operation: NSDragOperation
-    ) {
-        guard controller == nil else {
-            controller?.tableView(
-                tableView,
-                draggingSession: session,
-                endedAt: screenPoint,
-                operation: operation
-            )
-            return
-        }
-        guard provisionalSession === session else { return }
-        if let lifecycle = actions?.nativeWorkspaceDragLifecycle,
-           let boundSessionId = sessionId,
-           lifecycle.currentSessionId() == boundSessionId {
-            let capabilityValue = SidebarTabDragPayload(
-                tabId: workspaceId,
-                sessionId: boundSessionId
-            ).pasteboardValue
-            lifecycle.finish(boundSessionId, capabilityValue)
-        } else if actions?.nativeWorkspaceDragLifecycle == nil,
-                  sessionId == nil {
-            actions?.endWorkspaceDrag()
-        }
-        releaseSourceGraph()
-    }
-
     /// Keeps the concrete item populated for the pre-session AppKit write.
     private func materializePayload() {
         _ = setString(

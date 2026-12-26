@@ -264,29 +264,6 @@ final class MainWindowVisibilityController {
         log("hide.capture", reason: reason, windows: appHiddenWindowRestoreTargets)
     }
 
-    func dismissWindows(
-        windows: [NSWindow],
-        reason: Reason = .titlebarDismiss
-    ) {
-        let windows = uniqueWindows(windows)
-        guard !windows.isEmpty else {
-            log("dismiss.empty", reason: reason, windows: [])
-            return
-        }
-
-        let restoreTargets = windows.filter { window in
-            dependencies.windowOperations.isVisible(window) && !dependencies.windowOperations.isMiniaturized(window)
-        }
-        dismissedWindowRestoreTargets = mergeDismissedWindowRestoreTargets(with: restoreTargets)
-        log("dismiss.capture", reason: reason, windows: dismissedWindowRestoreTargets)
-        for window in windows where dependencies.windowOperations.isVisible(window) {
-            trace("dismiss.softHide.begin", reason: reason, windows: [window])
-            dependencies.windowOperations.softHide(window)
-            trace("dismiss.softHide.end", reason: reason, windows: [window])
-        }
-        log("dismiss", reason: reason, windows: windows)
-    }
-
     func toggleApplicationVisibility(windows: [NSWindow], reason: Reason = .globalHotkey) {
         let windows = uniqueWindows(windows)
         let isFrontmost = dependencies.isApplicationActive() && !dependencies.isApplicationHidden()
@@ -525,14 +502,6 @@ final class MainWindowVisibilityController {
         for window in windows where
             !hasCommittedClose(for: window) &&
             !result.contains(where: { $0 === window }) {
-            result.append(window)
-        }
-        return result
-    }
-
-    private func mergeDismissedWindowRestoreTargets(with windows: [NSWindow]) -> [NSWindow] {
-        var result = dismissedWindowRestoreTargets
-        for window in windows where !result.contains(where: { $0 === window }) {
             result.append(window)
         }
         return result

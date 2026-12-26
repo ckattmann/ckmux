@@ -168,13 +168,4 @@ final class FocusSurfaceBroadcaster {
     func emit(_ payload: FocusSurfacePayload) {
         coalescer.emit(payload)
     }
-
-    /// Delivers the pending broadcast(s) on the main queue.
-    ///
-    /// Drains coalesced payloads in a bounded loop so a re-entrant observer cannot
-    /// spin forever. Exposed (non-private) so tests can run the scheduled flush
-    /// deterministically.
-    func flush() {
-        coalescer.flush()
-    }
 }

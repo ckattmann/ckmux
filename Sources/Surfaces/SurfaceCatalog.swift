@@ -100,27 +100,6 @@ final class SurfaceCatalog {
         notifyChange(for: provider.machine)
     }
 
-    func unregister(machine: SurfaceMachineID) {
-        let inFlightKeys = inFlightProjects.keys.filter { $0.machine == machine }
-        for key in inFlightKeys {
-            cancelInFlightProject(key, error: SurfaceCatalogError.unknownResource(key.resource))
-        }
-        providers[machine] = nil
-        machines[machine] = nil
-        for id in resourceIDsByMachine[machine] ?? [] { resources[id] = nil }
-        resourceIDsByMachine[machine] = nil
-        pendingRestoredProjections.remove(machine: machine)
-        cloudStates[machine] = nil
-        cloudStateObservations[machine] = nil
-        projections = projections.filter { $0.resource.machine != machine }
-        // Drop the workspace's device provenance only after removing the
-        // projections that establish ownership. A transport disconnect keeps
-        // the provider registered and therefore retains the desktop badge;
-        // unregister means access ended and clears it.
-        projectionVersions[machine] = nil
-        notifyChange(for: machine)
-    }
-
     func provider(for machine: SurfaceMachineID) -> (any SurfaceProvider)? {
         providers[machine]
     }
@@ -169,13 +148,6 @@ final class SurfaceCatalog {
 
     // MARK: Coordinated cloud renames
 
-    func renameTerminal(on machine: SurfaceMachineID, id: SurfaceResourceID, name: String) async throws {
-        guard let provider = providers[machine] else {
-            throw SurfaceCatalogError.noProvider(machine)
-        }
-        try await provider.renameTerminal(id, name: name)
-    }
-
     // MARK: Resources (called by providers)
 
     /// Replace everything the catalog knows about one machine. Projections whose resource
@@ -214,40 +186,6 @@ final class SurfaceCatalog {
         // authoritative resource update used by full snapshots.
         notifyChange(for: resource.machine)
         if !restoredProjectionIDs.isEmpty { providers[resource.machine]?.projectionsRestored(resources: restoredProjectionIDs) }
-    }
-
-    /// Remove a resource, optionally validating the provider that requested the mutation.
-    func remove(_ id: SurfaceResourceID, from source: (any SurfaceProvider)? = nil) {
-        guard accepts(writeFor: id.machine, from: source) else { return }
-        resources[id] = nil
-        resourceIDsByMachine[id.machine]?.remove(id)
-        if resourceIDsByMachine[id.machine]?.isEmpty == true {
-            resourceIDsByMachine[id.machine] = nil
-        }
-        notifyChange(for: id.machine)
-    }
-
-    /// Publishes pending receipts separately from the accepted daemon document and derived rows.
-    func updateCloudPendingWrites(
-        on machine: SurfaceMachineID,
-        writes: [CloudVMPendingMutation],
-        from source: (any SurfaceProvider)? = nil
-    ) {
-        guard accepts(writeFor: machine, from: source), cloudStates[machine] != nil else { return }
-        var observation = cloudStateObservations[machine] ?? .current
-        let pending = writes.isEmpty ? nil : writes
-        guard observation.pendingWrites != pending else { return }
-        observation.pendingWrites = pending
-        cloudStateObservations[machine] = observation
-        notifyChange(for: machine)
-    }
-
-    /// Rebuilds the machine reverse index after a cloud transaction. Cloud
-    /// deltas can replace only a subset of rows, so deriving this set from the
-    /// committed map is the invariant-preserving operation.
-    private func rebuildResourceIndex(for machine: SurfaceMachineID) {
-        let ids = Set(resources.keys.filter { $0.machine == machine })
-        resourceIDsByMachine[machine] = ids.isEmpty ? nil : ids
     }
 
     /// A provider summary can arrive after a newer daemon graph. Keep the graph's
@@ -766,45 +704,6 @@ final class SurfaceCatalog {
         notifyChange(for: projection.resource.machine)
     }
 
-    /// A restored placeholder yields to its native pane without authoring a layout edit.
-    /// Keep the exact saved view, or the receipt of a backing tab just created for it.
-    func replaceProjection(
-        _ previous: SurfaceProjection,
-        withPanel panelID: UUID,
-        in workspaceID: UUID,
-        preservingSavedPlacement: Bool = false
-    ) {
-        // Exact restores retain saved identity; legacy replacements may infer one live view.
-        let views = preservingSavedPlacement ? nil : resources[previous.resource]?.remoteViews
-        let exactView = views?.first { $0.tabID == previous.remoteTabID }
-        let view = exactView ?? (views?.count == 1 ? views?.first : nil)
-        let savedWorkspace = views == nil ? previous.remoteWorkspaceID : nil
-        let savedTab = views == nil ? previous.remoteTabID : nil
-        record(SurfaceProjection(
-            resource: previous.resource,
-            workspaceID: workspaceID,
-            panelID: panelID
-        ))
-    }
-
-    /// A pane can show one resource. When a remote resource is projected into a pane the
-    /// local provider already registered as a plain local terminal (the pane is created
-    /// first, then attached), the local placeholder yields: its projection ends and the
-    /// local resource disappears, so the pane counts once, as the remote terminal.
-    func insertSupersedingLocalPlaceholder(_ projection: SurfaceProjection) {
-        if !projection.resource.machine.isLocal {
-            for existing in projections where existing.panelID == projection.panelID && existing.resource.machine.isLocal {
-                projections.remove(existing)
-                resources[existing.resource] = nil
-                resourceIDsByMachine[existing.resource.machine]?.remove(existing.resource)
-                if resourceIDsByMachine[existing.resource.machine]?.isEmpty == true {
-                    resourceIDsByMachine[existing.resource.machine] = nil
-                }
-            }
-        }
-        projections.insert(projection)
-    }
-
     /// Carries a transition owner's intent through the synchronous panel-map observer.
     /// Nested scopes restore the previous reason, and rejected closes leave no marker.
     func withProjectionEndReason<Result>(
@@ -858,46 +757,6 @@ final class SurfaceCatalog {
         }
     }
 
-    func setRemotePlacement(for source: SurfaceProjection, workspaceID: String?, tabID: String?) {
-        // Only views whose coordinates change; an unchanged placement notifies nobody.
-        let matching = projections.filter {
-            $0.resource == source.resource && ($0.panelID == source.panelID
-                || (tabID != nil && $0.remoteTabID == tabID))
-                && ($0.remoteWorkspaceID != workspaceID || $0.remoteTabID != tabID)
-        }
-        guard !matching.isEmpty else { return }
-        var next = projections
-        for var projection in matching {
-            next.remove(projection)
-            projection.remoteWorkspaceID = workspaceID
-            projection.remoteTabID = tabID
-            next.insert(projection)
-        }
-        projections = next
-        notifyChange(for: source.resource.machine)
-    }
-
-    /// Returns whether the panel is backed by a non-local resource projection.
-    func hasCloudProjection(panelID: UUID, workspaceID: UUID) -> Bool {
-        // Cache hits must observe the same authoritative inputs as cache misses.
-        access(keyPath: \.projections)
-        access(keyPath: \.pendingRestoredProjections)
-        let key = CloudProjectionKey(panelID: panelID, workspaceID: workspaceID)
-        if let cloudProjectionIndex { return cloudProjectionIndex.contains(key) }
-        var index = Set(projections.filter { !$0.resource.machine.isLocal }.map {
-            CloudProjectionKey(panelID: $0.panelID, workspaceID: $0.workspaceID)
-        })
-        index.formUnion(pendingRestoredProjections.projections.compactMap {
-            $0.resource.machine.isLocal ? nil : CloudProjectionKey(panelID: $0.panelID, workspaceID: $0.workspaceID)
-        })
-        cloudProjectionIndex = index
-        return index.contains(key)
-    }
-
-    func resource(forPanel panelID: UUID) -> SurfaceResource? {
-        projection(forPanel: panelID).flatMap { resources[$0.resource] }
-    }
-
     func machineInfo(for machine: SurfaceMachineID) -> SurfaceMachineInfo? {
         machines[machine]
     }
@@ -937,31 +796,6 @@ final class SurfaceCatalog {
             }
         pendingRestoredProjections.mergeRecords(into: &records, for: workspaceID)
         return records.sorted { $0.panelID.uuidString < $1.panelID.uuidString }
-    }
-
-    /// Cloud machine IDs referenced by restored panes that are waiting for a
-    /// provider to report their resources. The registry uses these IDs during
-    /// stale-machine reconciliation so a deleted ID cannot attach old panes
-    /// when a different machine later receives the same ID.
-    var pendingRestoredMachineIDs: Set<String> {
-        Set(pendingRestoredProjections.machineIDs.compactMap { $0.cloudMachineID })
-    }
-
-    /// Returns whether at least one resource is currently published for a machine.
-    /// This is intentionally unsorted and does not materialize a snapshot.
-    func hasResources(on machine: SurfaceMachineID) -> Bool {
-        !(resourceIDsByMachine[machine]?.isEmpty ?? true)
-    }
-    var projectedMachines: Set<SurfaceMachineID> { Set(projections.map(\.resource.machine)) }
-
-    /// Returns the current resources projected in a workspace in one pass. Rename
-    /// fallback logic only needs membership, not the stable panel ordering exposed by
-    /// `projectionRecords(forWorkspace:)`.
-    func resourcesProjected(inWorkspace workspaceID: UUID) -> [SurfaceResource] {
-        projections.compactMap { projection in
-            guard projection.workspaceID == workspaceID else { return nil }
-            return resources[projection.resource]
-        }
     }
 
     /// Resolves staged projections for a newly published resource graph and returns only

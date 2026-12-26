@@ -91,14 +91,6 @@ final class FileExplorerState: ObservableObject {
         setMode(Self.visibleMode(storedMode, defaults: defaults), defaults: defaults)
     }
 
-    func selectCustomSidebar(name rawName: String, defaults: UserDefaults? = nil) {
-        let defaults = defaults ?? self.defaults
-        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        storedCustomSidebarName = name
-        defaults.set(name, forKey: Self.customSidebarNameKey)
-    }
-
     /// The persisted right-sidebar custom-sidebar name, readable without an
     /// instance (mode availability checks run from static contexts).
     static func persistedCustomSidebarName(defaults: UserDefaults = .standard) -> String? {

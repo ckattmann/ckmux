@@ -58,21 +58,4 @@ extension Workspace {
 
         return notificationsPanel
     }
-
-    /// Focuses the workspace's notification tab or creates it in `paneId`.
-    @discardableResult
-    func openOrFocusNotificationsSurface(
-        inPane paneId: PaneID,
-        focus: Bool = true
-    ) -> NotificationsPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        for (existingId, panel) in panels {
-            guard let notificationsPanel = panel as? NotificationsPanel else { continue }
-            if focus {
-                focusPanel(existingId)
-            }
-            return notificationsPanel
-        }
-        return newNotificationsSurface(inPane: paneId, focus: focus)
-    }
 }

@@ -392,11 +392,6 @@ extension Workspace {
         return command?.isEmpty == false ? command : nil
     }
 
-    @discardableResult
-    func updateRemotePanelDirectoryWithMetadata(panelId: UUID, directory: String, displayLabel: String? = nil) -> Bool {
-        updatePanelDirectory(panelId: panelId, directory: directory, displayLabel: displayLabel)
-    }
-
     func browserPortalVisibilityNeedsFollowUp() -> Bool { false }
     func browserSplitZoomExitFocusNeedsFollowUp(panelId: UUID) -> Bool { false }
     func browserPanelNeedsFollowUp() -> Bool { false }
@@ -409,15 +404,6 @@ extension Workspace {
         trigger: FocusPanelTrigger,
         focusIntent: PanelFocusIntent?
     ) -> Bool { false }
-
-    func performRemoteTmuxMirrorMutation<T>(_ mutation: () -> T) -> T { mutation() }
-
-    func performRemoteTmuxMirrorOrderMutation(
-        in paneId: PaneID,
-        beforeRollback: () -> Void = {},
-        onVerification: ((Bool) -> Void)? = nil,
-        _ mutation: () -> Bool
-    ) -> Bool { mutation() }
 
     @discardableResult
     func reorderSurface(panelId: UUID, toIndex index: Int, focus: Bool = true) -> Bool {

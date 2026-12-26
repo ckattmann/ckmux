@@ -157,23 +157,4 @@ extension GhosttyNSView {
         }
     }
 
-#if DEBUG
-    func shouldSuppressGhosttyKeyForwardingAfterIMEHandlingForTesting(
-        markedTextBefore: String,
-        markedSelectionBefore: NSRange,
-        markedTextAfter: String,
-        markedSelectionAfter: NSRange,
-        accumulatedText: [String],
-        event: NSEvent? = nil,
-        inputSourceId: String? = nil
-    ) -> Bool {
-        shouldSuppressGhosttyKeyForwardingAfterIMEHandling(
-            before: (markedTextBefore, markedSelectionBefore),
-            after: (markedTextAfter, markedSelectionAfter),
-            accumulatedText: accumulatedText,
-            event: event,
-            inputSourceId: inputSourceId
-        )
-    }
-#endif
 }

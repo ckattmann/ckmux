@@ -2,12 +2,6 @@ import AppKit
 import CmuxTerminal
 
 extension AppDelegate.MainWindowContext {
-    /// Cancels work scoped to this context before the window owner releases it.
-    func teardownWindowOwnedWork() {
-        tabManager.workspaceSwitchCoordinator.cancel()
-        teardownWindowDock()
-    }
-
     /// The Dock for this window, created on first access and retained through
     /// context replacement. Session restore wins; otherwise global config seeds it.
     func windowDockStore(notificationStore: TerminalNotificationStore?) -> DockSplitStore {
@@ -68,21 +62,6 @@ extension AppDelegate.MainWindowContext {
                     from: tabManagerSnapshot
                 )
             }
-        )
-    }
-
-    func windowDockSessionSnapshot(
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex?,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex?,
-        downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable: Bool = false
-    ) -> SessionSplitContainerSnapshot? {
-        existingWindowDock()?.sessionSnapshot(
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex,
-            downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable:
-                downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable
         )
     }
 
@@ -241,19 +220,6 @@ extension AppDelegate {
     func closeWindowDockRuntimeSurface(surfaceId: UUID, force: Bool) -> Bool {
         guard let dock = windowDockContainingPanel(surfaceId) else { return false }
         return true
-    }
-
-    /// Tears down the registered window's Dock at an authoritative close boundary.
-    ///
-    /// Deliberately unconditional: window close is the containing lifecycle,
-    /// and a busy Dock panel does not veto it — exactly like the window's
-    /// workspace surfaces, which get no per-process veto on this path either.
-    /// The Close Window command asks "Close window?" when a workspace or this
-    /// Dock needs close confirmation (see `closeWindowWithConfirmation`), and
-    /// the last-window/quit path is gated by
-    /// `hasQuitConfirmationDirtyWorkspaces()`, which also counts window Docks.
-    func teardownWindowDock(forWindowId windowId: UUID) {
-        mainWindowContext(forWindowId: windowId)?.teardownWindowDock()
     }
 
     /// Resolves the `TabManager` a Dock's cross-container moves should target.

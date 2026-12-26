@@ -307,56 +307,6 @@ extension TerminalController {
         return true
     }
 
-    nonisolated static func codeRouterHandoffCompleteChallenge(
-        _ command: String
-    ) -> String? {
-        guard command == command.trimmingCharacters(
-                  in: .whitespacesAndNewlines
-              ),
-              SocketClientCapabilityCommand(command) == nil,
-              let rawData = command.data(using: .utf8),
-              let rawObject = try? JSONSerialization.jsonObject(
-                with: rawData,
-                options: []
-              ),
-              let rawDictionary = rawObject as? [String: Any],
-              Set(rawDictionary.keys) == ["id", "method", "params"],
-              rawDictionary["id"] as? String
-                == "coderouter-handoff-complete",
-              rawDictionary["method"] as? String
-                == "coderouter.handoff.complete",
-              let keyCounts = Self.codeRouterJSONKeyCounts(in: rawData),
-              keyCounts[1]?["id"] == 1,
-              keyCounts[1]?["method"] == 1,
-              keyCounts[1]?["params"] == 1,
-              let rawParams = rawDictionary["params"] as? [String: Any],
-              Set(rawParams.keys) == ["protocolVersion", "challenge"],
-              keyCounts[2]?["protocolVersion"] == 1,
-              keyCounts[2]?["challenge"] == 1,
-              let rawVersion = rawParams["protocolVersion"] as? NSNumber,
-              CFGetTypeID(rawVersion) != CFBooleanGetTypeID(),
-              Self.codeRouterJSONScalarToken(
-                key: "protocolVersion",
-                depth: 2,
-                in: rawData
-              ) == Array("2".utf8),
-              rawVersion.intValue == 2,
-              rawVersion.doubleValue == 2,
-              let challenge = rawParams["challenge"] as? String,
-              SocketClientCapabilityProof().decodeBase64URL32(challenge) != nil,
-              let request = ControlRequestParser().lenientRequest(
-                fromLine: command
-              ),
-              request.id == .string("coderouter-handoff-complete"),
-              request.method == "coderouter.handoff.complete",
-              request.params.count == 2,
-              request.params["protocolVersion"] == .int(2),
-              request.params["challenge"] == .string(challenge) else {
-            return nil
-        }
-        return challenge
-    }
-
     nonisolated static func codeRouterHandoffArmProofRequest(
         _ command: String
     ) -> CodeRouterHandoffArmProofRequest? {

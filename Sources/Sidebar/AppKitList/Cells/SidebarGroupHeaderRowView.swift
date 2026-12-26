@@ -294,12 +294,6 @@ final class SidebarGroupHeaderTableCellView: NSTableCellView {
         bottomDropIndicator.isHidden = !bottom
     }
 
-#if DEBUG
-    var dropIndicatorPaintForTesting: (top: Bool, bottom: Bool) {
-        (!topDropIndicator.isHidden, !bottomDropIndicator.isHidden)
-    }
-#endif
-
     private func updatePlusVisibility() {
         let showsHint = model?.shortcutHintText != nil
         plusButton.setRevealed(isPointerHovering && !contextMenuVisible && !showsHint)

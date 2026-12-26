@@ -386,23 +386,6 @@ extension AgentHibernationController {
         await entry.task.value
     }
 
-    func cancelPostTeardownRestoreTasks() {
-        let entries = Array(postTeardownRestoreTasksByTranscriptPath.values)
-        postTeardownRestoreTasksByTranscriptPath.removeAll(keepingCapacity: false)
-        guard !entries.isEmpty else { return }
-        // Cancellation keeps the final protective restore enabled (stop/disable
-        // paths want one last check). The drain task makes those unregistered
-        // in-flight restores awaitable so a later teardown cannot race them.
-        entries.forEach { $0.task.cancel() }
-        let previousDrain = postTeardownRestoreDrainTask
-        postTeardownRestoreDrainTask = Task.detached(priority: .utility) {
-            await previousDrain?.value
-            for entry in entries {
-                await entry.task.value
-            }
-        }
-    }
-
     func drainCancelledPostTeardownRestoreTasks() async {
         await postTeardownRestoreDrainTask?.value
     }

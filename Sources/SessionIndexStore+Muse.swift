@@ -37,25 +37,4 @@ extension SessionIndexStore {
         }
     }
 
-    #if DEBUG
-    nonisolated static func loadMuseEntriesForTesting(
-        indexDBPath: String,
-        needle: String = "",
-        cwdFilter: String? = nil,
-        offset: Int = 0,
-        limit: Int = 100
-    ) -> SearchOutcome {
-        let bag = ErrorBag()
-        let entries = loadMuseEntries(
-            registration: .builtInMuse,
-            needle: needle,
-            cwdFilter: cwdFilter,
-            offset: offset,
-            limit: limit,
-            errorBag: bag,
-            index: MuseSessionIndex(indexDatabasePath: indexDBPath)
-        )
-        return SearchOutcome(entries: entries, errors: bag.snapshot())
-    }
-    #endif
 }

@@ -22,15 +22,6 @@ struct VaultSessionSearchQuery: Equatable, Sendable {
             && workspaceTerms.isEmpty && after == nil && before == nil
     }
 
-    /// Most selective free-text term for per-agent transcript search paths,
-    /// which accept a single literal needle. Callers preserve AND semantics by
-    /// intersecting/filtering results for the remaining terms.
-    var residualText: String {
-        textTerms.reduce("") { longest, candidate in
-            candidate.count > longest.count ? candidate : longest
-        }
-    }
-
     // MARK: Parsing
 
     nonisolated static func parse(_ raw: String, calendar: Calendar = .current) -> VaultSessionSearchQuery {

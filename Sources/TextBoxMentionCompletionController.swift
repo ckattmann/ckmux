@@ -178,28 +178,6 @@ final class TextBoxMentionCompletionController {
     }
 
 #if DEBUG
-    func debugSetState(
-        query: TextBoxMentionQuery?,
-        suggestions debugSuggestions: [TextBoxMentionSuggestion],
-        rootDirectory: String? = nil,
-        isLoading: Bool = false
-    ) {
-        lookupTask?.cancel()
-        lookupTask = nil
-        lookupGeneration &+= 1
-        activeQuery = query
-        activeRootDirectory = rootDirectory
-        suggestions = debugSuggestions
-        suggestionsQuery = query
-        suggestionsRootDirectory = rootDirectory
-        isLoadingSuggestions = isLoading
-        selectionIndex = suggestions.isEmpty ? 0 : min(selectionIndex, suggestions.count - 1)
-        onStateChanged?()
-    }
-
-    var debugSuggestionCount: Int {
-        suggestions.count
-    }
 
     var debugHasCurrentSuggestions: Bool {
         hasCurrentSuggestions

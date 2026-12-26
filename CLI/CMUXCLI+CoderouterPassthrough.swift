@@ -44,16 +44,6 @@ extension CMUXCLI {
         }
     }
 
-    func runCoderouterAlias(commandArgs: [String]) throws {
-        try runCoderouterAlias(
-            commandArgs: commandArgs,
-            explicitSocketPath: nil,
-            explicitPassword: nil,
-            environment: ProcessInfo.processInfo.environment,
-            bundleIdentifier: CLISocketPathResolver.currentAppBundleIdentifier() ?? "com.cmuxterm.app"
-        )
-    }
-
     /// The app-bundled core first, then PATH (`coderouter`, then `cr`), then the
     /// installer's bin directory, so an install whose shell-profile line has
     /// not reached this process still runs. No hit involves the network.

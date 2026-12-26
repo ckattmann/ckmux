@@ -1297,37 +1297,6 @@ struct FeedItemRow: View, Equatable {
         return lines.joined(separator: "\n")
     }
 
-    private func resolvedBadgeLabel(_ decision: WorkstreamDecision) -> String {
-        let submitted = String(localized: "feed.badge.submitted", defaultValue: "Submitted")
-        switch decision {
-        case .permission(let m):
-            return "\(submitted) · \(m.displayLabel)"
-        case .exitPlan(let m, let feedback):
-            if let feedback, !feedback.isEmpty {
-                return "\(submitted) · " + String(localized: "feed.badge.refined", defaultValue: "refined")
-            }
-            return "\(submitted) · \(m.displayLabel)"
-        case .question:
-            return submitted
-        }
-    }
-
-    private func statusTag(_ text: String, color: Color) -> some View {
-        Text(text)
-            .cmuxFont(size: 10, weight: .medium)
-            .foregroundColor(color)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(color.opacity(0.12))
-            )
-    }
-
-    private func relativeTime(_ date: Date) -> String {
-        Self.relativeFormatter.localizedString(for: date, relativeTo: Date())
-    }
-
     private func absoluteTime(_ date: Date) -> String {
         Self.absoluteFormatter.string(from: date)
     }
@@ -3378,12 +3347,6 @@ private final class FeedInlineTextEditorView: NSView {
         )
     }
 
-    private func updateTextViewLayout() {
-        let availableWidth = max(bounds.width, 1)
-        let height = fittingHeight(for: availableWidth)
-        textView.frame = NSRect(x: 0, y: 0, width: availableWidth, height: height)
-    }
-
     private func fittingHeight() -> CGFloat {
         guard bounds.width > 1 else {
             return Self.minimumHeight(for: currentFont)
@@ -3905,27 +3868,6 @@ private struct TodoListBody: View {
         case .inProgress: return .blue
         case .pending: return .secondary
         }
-    }
-}
-
-/// Dashed separator between pending items and resolved ones.
-private struct ResolvedDivider: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            line
-            Text(String(localized: "feed.divider.resolved", defaultValue: "Resolved"))
-                .cmuxFont(size: 10, weight: .medium)
-                .tracking(0.5)
-                .foregroundColor(.secondary.opacity(0.7))
-            line
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var line: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(0.08))
-            .frame(height: 1)
     }
 }
 

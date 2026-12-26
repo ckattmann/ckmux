@@ -7,11 +7,6 @@ extension DockSplitStore {
         liveStores.first(where: { $0.containsPanel(panelId) })
     }
 
-    /// Returns the live Dock store that owns `paneId`, if one exists.
-    static func liveStore(containingPane paneId: UUID) -> DockSplitStore? {
-        liveStores.first(where: { $0.containsPane(paneId) })
-    }
-
     var focusedPanelId: UUID? {
         guard let paneId = bonsplitController.focusedPaneId,
               let tabId = bonsplitController.selectedTab(inPane: paneId)?.id else { return nil }
@@ -195,17 +190,6 @@ extension DockSplitStore {
         if let tab = selection.tab {
             bonsplitController.selectTab(tab)
         }
-    }
-
-    /// Creates a new surface in the currently focused Dock pane (Dock toolbar "+" menu).
-    func newInFocusedPane(kind: DockSurfaceKind) {
-        ensureLoaded()
-        guard let paneId = bonsplitController.focusedPaneId ?? bonsplitController.allPaneIds.first else { return }
-        _ = newSurfaceFromDockAffordance(
-            kind: kind,
-            inPane: paneId,
-            window: nil
-        )
     }
 
     func collapseToSingleEmptyPane() {

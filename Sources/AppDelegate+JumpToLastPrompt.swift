@@ -20,12 +20,6 @@ extension AppDelegate {
         let panelId: UUID
         let submittedAt: Date
 
-        /// The most recent submit. Equal timestamps resolve by workspace id,
-        /// then panel id, so the choice never depends on dictionary order.
-        nonisolated static func newest(in candidates: [LastPromptTarget]) -> LastPromptTarget? {
-            candidates.min(by: isNewer)
-        }
-
         /// Every candidate, most recent submit first, in the same order
         /// ``newest(in:)`` picks from.
         nonisolated static func newestFirst(_ candidates: [LastPromptTarget]) -> [LastPromptTarget] {

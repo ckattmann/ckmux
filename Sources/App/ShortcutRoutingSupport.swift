@@ -222,15 +222,6 @@ func browserOmnibarSelectionDeltaForArrowNavigation(
     }
 }
 
-func browserOmnibarShouldBypassShortcutRoutingForMarkedText(
-    hasFocusedAddressBar: Bool,
-    firstResponderHasMarkedText: Bool,
-    flags: NSEvent.ModifierFlags
-) -> Bool {
-    guard hasFocusedAddressBar, firstResponderHasMarkedText else { return false }
-    return !browserOmnibarNormalizedModifierFlags(flags).contains(.command)
-}
-
 func browserOmnibarNormalizedModifierFlags(_ flags: NSEvent.ModifierFlags) -> NSEvent.ModifierFlags {
     flags
         .intersection(.deviceIndependentFlagsMask)
@@ -272,15 +263,6 @@ private func shortcutRoutingTextIsPrintable(_ text: String?) -> Bool {
         guard !isControlCharacterScalar(scalar) else { return false }
         return scalar.value < 0xF700 || scalar.value > 0xF8FF
     }
-}
-
-func browserOmnibarShouldContinueControlNavigationRepeat(flags: NSEvent.ModifierFlags) -> Bool {
-    browserOmnibarNormalizedModifierFlags(flags) == [.control]
-}
-
-func browserOmnibarShouldSubmitOnReturn(flags: NSEvent.ModifierFlags) -> Bool {
-    let normalizedFlags = browserOmnibarNormalizedModifierFlags(flags)
-    return normalizedFlags == [] || normalizedFlags == [.shift]
 }
 
 func shortcutResponderHasMarkedText(_ responder: NSResponder?) -> Bool {
@@ -338,20 +320,6 @@ func shouldDispatchBrowserArrowViaFirstResponderKeyDown(
     return normalizedFlags == [.command, .shift]
 }
 
-func shouldDispatchBrowserOmnibarArrowViaFirstResponderKeyDown(
-    keyCode: UInt16,
-    firstResponderIsBrowserOmnibar: Bool,
-    firstResponderHasMarkedText: Bool = false,
-    flags: NSEvent.ModifierFlags
-) -> Bool {
-    guard firstResponderIsBrowserOmnibar else { return false }
-    guard !firstResponderHasMarkedText else { return false }
-    guard (123...126).contains(keyCode) else { return false }
-
-    let normalizedFlags = browserOmnibarNormalizedModifierFlags(flags)
-    return normalizedFlags.isEmpty
-}
-
 /// Returns true when a terminal navigation key-equivalent should be sent through keyDown.
 func shouldDispatchTerminalNavigationKeyViaFirstResponderKeyDown(
     keyCode: UInt16,
@@ -363,31 +331,6 @@ func shouldDispatchTerminalNavigationKeyViaFirstResponderKeyDown(
     let isHomeOrEnd = keyCode == UInt16(kVK_Home) || keyCode == UInt16(kVK_End)
     guard firstResponderIsTerminal, !firstResponderHasMarkedText, isArrow || isHomeOrEnd else { return false }
     return !browserOmnibarNormalizedModifierFlags(flags).contains(.command)
-}
-
-struct BrowserAddressBarTrackingContext {
-    let trackedPanelMatchesWebView: Bool
-    let omnibarResponderActive: Bool
-    let preferredFocusIntentIsAddressBar: Bool
-    let suppressesWebViewFocus: Bool
-    let pointerInitiatedWebFocus: Bool
-    let liveOmnibarFieldExists: Bool
-}
-
-/// Decision order:
-/// 1. Reject WebView focus from another panel.
-/// 2. Preserve if an omnibar responder is already active.
-/// 3. Require address-bar focus intent.
-/// 4. Let pointer-initiated WebView focus clear tracking.
-/// 5. Preserve if WebView focus is suppressed or a live omnibar field exists.
-func shouldPreserveBrowserAddressBarTrackingDuringWebViewFocus(
-    _ context: BrowserAddressBarTrackingContext
-) -> Bool {
-    guard context.trackedPanelMatchesWebView else { return false }
-    if context.omnibarResponderActive { return true }
-    guard context.preferredFocusIntentIsAddressBar else { return false }
-    guard !context.pointerInitiatedWebFocus else { return false }
-    return context.suppressesWebViewFocus || context.liveOmnibarFieldExists
 }
 
 /// Whether a command palette text field, rather than an app shortcut, owns a
@@ -504,34 +447,6 @@ func shouldDispatchTextBoxInputControlNavViaFirstResponderKeyDown(
     guard normalizedFlags == [.control] else { return false }
     let key = charactersIgnoringModifiers?.lowercased()
     return key == "n" || key == "p"
-}
-
-func shouldToggleMainWindowFullScreenForCommandControlFShortcut(
-    flags: NSEvent.ModifierFlags,
-    chars: String,
-    keyCode: UInt16,
-    layoutCharacterProvider: (UInt16, NSEvent.ModifierFlags) -> String? = KeyboardLayout.character(forKeyCode:modifierFlags:)
-) -> Bool {
-    let normalizedFlags = browserOmnibarNormalizedModifierFlags(flags)
-    guard normalizedFlags == [.command, .control] else { return false }
-    let normalizedChars = chars.lowercased()
-    if normalizedChars == "f" {
-        return true
-    }
-    let charsAreControlSequence = !normalizedChars.isEmpty
-        && normalizedChars.unicodeScalars.allSatisfy { CharacterSet.controlCharacters.contains($0) }
-    if !normalizedChars.isEmpty && !charsAreControlSequence {
-        return false
-    }
-
-    // Fallback to layout translation only when characters are unavailable (for
-    // synthetic/key-equivalent paths that can report an empty string).
-    if let translatedCharacter = layoutCharacterProvider(keyCode, flags), !translatedCharacter.isEmpty {
-        return translatedCharacter == "f"
-    }
-
-    // Keep ANSI fallback as a final safety net when layout translation is unavailable.
-    return keyCode == 3
 }
 
 func shouldRouteCommandPaletteSelectionNavigation(
@@ -799,43 +714,6 @@ func shouldRouteCommandEquivalentDirectlyToMainMenu(_ event: NSEvent) -> Bool {
     return characters == "`" || characters == "~"
 }
 
-private enum BrowserFindCommandEquivalent: CaseIterable {
-    case find
-    case findInDirectory
-    case findNext
-    case findPrevious
-    case hideFind
-    case useSelection
-
-    var action: KeyboardShortcutSettings.Action {
-        switch self {
-        case .find: return .find
-        case .findInDirectory: return .findInDirectory
-        case .findNext: return .findNext
-        case .findPrevious: return .findPrevious
-        case .hideFind: return .hideFind
-        case .useSelection: return .useSelectionForFind
-        }
-    }
-
-    var keepsCmuxBrowserFindBarOwnershipWhenVisible: Bool {
-        switch self {
-        case .find, .findNext, .findPrevious, .hideFind:
-            return true
-        case .findInDirectory, .useSelection:
-            return false
-        }
-    }
-}
-
-func cmuxIsWebInspectorClassName(_ className: String) -> Bool {
-    false
-}
-
-func cmuxIsWebInspectorObject(_ object: NSObject) -> Bool {
-    false
-}
-
 private enum BrowserDocumentEditingCommandEquivalent: CaseIterable {
     case copy
     case cut
@@ -902,15 +780,6 @@ func cmuxIsLikelyWebInspectorResponder(_ responder: NSResponder?) -> Bool {
     false
 }
 
-private func browserFindCommandEquivalent(
-    for event: NSEvent,
-    shortcutForAction: (KeyboardShortcutSettings.Action) -> StoredShortcut = KeyboardShortcutSettings.shortcut(for:)
-) -> BrowserFindCommandEquivalent? {
-    BrowserFindCommandEquivalent.allCases.first { command in
-        shortcutForAction(command.action).matches(event: event)
-    }
-}
-
 private func browserDocumentEditingCommandEquivalent(for event: NSEvent) -> BrowserDocumentEditingCommandEquivalent? {
     BrowserDocumentEditingCommandEquivalent.allCases.first { command in
         command.shortcut.matches(event: event)
@@ -933,16 +802,6 @@ func shouldRouteBrowserDocumentEditingCommandEquivalentThroughWebContentFirst(
     }
 
     return true
-}
-
-func shouldRouteInlineVSCodeCommandPaletteShortcutThroughWebContentFirst(
-    _ event: NSEvent,
-    pageURL: URL?,
-    inlineVSCodeURLMatcher: (URL?) -> Bool = { VSCodeServeWebController.shared.isServeWebURL($0) },
-    shortcutForAction: (KeyboardShortcutSettings.Action) -> StoredShortcut = KeyboardShortcutSettings.shortcut(for:)
-) -> Bool {
-    guard inlineVSCodeURLMatcher(pageURL) else { return false }
-    return shortcutForAction(.commandPalette).matches(event: event)
 }
 
 extension NSResponder {
@@ -1090,26 +949,6 @@ func browserZoomShortcutTraceCandidate(
     }
 }
 
-func browserZoomShortcutTraceFlagsString(_ flags: NSEvent.ModifierFlags) -> String {
-    let normalizedFlags = flags
-        .intersection(.deviceIndependentFlagsMask)
-        .subtracting([.numericPad, .function])
-    var parts: [String] = []
-    if normalizedFlags.contains(.command) { parts.append("Cmd") }
-    if normalizedFlags.contains(.shift) { parts.append("Shift") }
-    if normalizedFlags.contains(.option) { parts.append("Opt") }
-    if normalizedFlags.contains(.control) { parts.append("Ctrl") }
-    return parts.isEmpty ? "none" : parts.joined(separator: "+")
-}
-
-func browserZoomShortcutTraceActionString(_ action: BrowserZoomShortcutAction?) -> String {
-    guard let action else { return "none" }
-    switch action {
-    case .zoomIn: return "zoomIn"
-    case .zoomOut: return "zoomOut"
-    case .reset: return "reset"
-    }
-}
 #endif
 
 func shouldSuppressWindowMoveForFolderDrag(hitView: NSView?) -> Bool {

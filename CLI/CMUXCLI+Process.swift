@@ -258,13 +258,6 @@ struct CLIProcessResult {
     let timedOut: Bool
 }
 
-struct CLIProcessDataResult {
-    let status: Int32
-    let stdout: Data
-    let stderr: String
-    let timedOut: Bool
-}
-
 private final class CLIProcessOutputBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private var data = Data()
@@ -380,102 +373,6 @@ enum CLIProcessRunner {
         return CLIProcessResult(
             status: timedOut ? 124 : process.terminationStatus,
             stdout: stdout,
-            stderr: stderr,
-            timedOut: timedOut
-        )
-    }
-
-    static func runProcessData(
-        executablePath: String,
-        arguments: [String],
-        stdinText: String? = nil,
-        timeout: TimeInterval? = nil
-    ) -> CLIProcessDataResult {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executablePath)
-        process.arguments = arguments
-
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-
-        let stdinPipe: Pipe?
-        if stdinText != nil {
-            let pipe = Pipe()
-            process.standardInput = pipe
-            stdinPipe = pipe
-        } else {
-            stdinPipe = nil
-        }
-
-        let finished = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in
-            finished.signal()
-        }
-
-        let stdoutFinished = DispatchSemaphore(value: 0)
-        let stderrFinished = DispatchSemaphore(value: 0)
-        let stdoutBuffer = CLIProcessOutputBuffer()
-        let stderrBuffer = CLIProcessOutputBuffer()
-
-        DispatchQueue.global(qos: .utility).async {
-            stdoutBuffer.set(stdoutPipe.fileHandleForReading.readDataToEndOfFileOrEmpty())
-            stdoutFinished.signal()
-        }
-        DispatchQueue.global(qos: .utility).async {
-            stderrBuffer.set(stderrPipe.fileHandleForReading.readDataToEndOfFileOrEmpty())
-            stderrFinished.signal()
-        }
-
-        do {
-            try cliRunProcess(process)
-        } catch {
-            try? stdoutPipe.fileHandleForWriting.close()
-            try? stderrPipe.fileHandleForWriting.close()
-            try? stdinPipe?.fileHandleForWriting.close()
-            stdoutFinished.wait()
-            stderrFinished.wait()
-            return CLIProcessDataResult(status: 1, stdout: Data(), stderr: error.localizedDescription, timedOut: false)
-        }
-
-        if let stdinText, let stdinPipe {
-            if let data = stdinText.data(using: .utf8) {
-                _ = cliWrite(data, to: stdinPipe.fileHandleForWriting, onBrokenPipe: .ignore)
-            }
-            try? stdinPipe.fileHandleForWriting.close()
-        }
-
-        let timedOut: Bool
-        if let timeout {
-            switch finished.wait(timeout: .now() + timeout) {
-            case .success:
-                timedOut = false
-            case .timedOut:
-                timedOut = true
-                terminate(process: process, finished: finished)
-            }
-        } else {
-            finished.wait()
-            timedOut = false
-        }
-
-        stdoutFinished.wait()
-        stderrFinished.wait()
-
-        var stderr = String(data: stderrBuffer.get(), encoding: .utf8) ?? ""
-        if timedOut {
-            let timeoutMessage = "process timed out"
-            if stderr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                stderr = timeoutMessage
-            } else if !stderr.contains(timeoutMessage) {
-                stderr += "\n\(timeoutMessage)"
-            }
-        }
-
-        return CLIProcessDataResult(
-            status: timedOut ? 124 : process.terminationStatus,
-            stdout: stdoutBuffer.get(),
             stderr: stderr,
             timedOut: timedOut
         )

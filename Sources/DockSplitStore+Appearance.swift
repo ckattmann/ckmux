@@ -9,10 +9,6 @@ extension DockSplitStore {
     /// 100pt default because the Dock is hosted in the narrow right sidebar.
     static let minimumDockPaneSize: CGFloat = 48
 
-    func applyGhosttyChrome(from config: GhosttyConfig) {
-        bonsplitController.configuration.appearance = Self.makeAppearance(from: config)
-    }
-
     /// Applies Dock chrome using the window's already-resolved theme color.
     /// Bonsplit is an AppKit-hosted subtree, so it cannot safely infer the
     /// active cmux scheme from the ambient window appearance.

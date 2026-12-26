@@ -183,59 +183,6 @@ extension RestorableAgentSessionIndex {
         return resolved
     }
 
-    static func processLooksLikeOpenCode(
-        processName: String,
-        processPath: String?,
-        arguments: [String]
-    ) -> Bool {
-        VaultObservedAgentProcess(
-            processName: processName,
-            processPath: processPath,
-            arguments: arguments,
-            environment: [:]
-        ).isOpenCodeProcess
-    }
-
-    static func openCodeExecutablePathForProcess(
-        arguments: [String],
-        environment: [String: String]
-    ) -> String {
-        let observed = VaultObservedAgentProcess(
-            processName: "",
-            processPath: nil,
-            arguments: arguments,
-            environment: environment
-        )
-        return openCodeExecutablePath(observed: observed, environment: environment)
-    }
-
-    static func openCodeLaunchArgumentsForProcess(
-        arguments: [String],
-        environment: [String: String]
-    ) -> [String]? {
-        let observed = VaultObservedAgentProcess(
-            processName: "",
-            processPath: nil,
-            arguments: arguments,
-            environment: environment
-        )
-        let executablePath = openCodeExecutablePath(observed: observed, environment: environment)
-        return openCodeLaunchArguments(observed: observed, executablePath: executablePath)
-    }
-
-    static func openCodeWorkingDirectoryForProcess(
-        arguments: [String],
-        environment: [String: String]
-    ) -> String? {
-        let observed = VaultObservedAgentProcess(
-            processName: "",
-            processPath: nil,
-            arguments: arguments,
-            environment: environment
-        )
-        return openCodeWorkingDirectory(observed: observed)
-    }
-
     static func openCodeFallbackSessionIdForProcess(
         arguments: [String],
         latestSessionIdForSolePanel: String?,
@@ -690,22 +637,6 @@ extension SurfaceResumeBindingIndex {
         return candidates[0]
     }
 
-    static func tmuxResumeBindingForTesting(
-        processName: String,
-        processPath: String?,
-        arguments: [String],
-        environment: [String: String],
-        capturedAt: TimeInterval = 1_777_777_777
-    ) -> SurfaceResumeBindingSnapshot? {
-        TmuxResumeParser.binding(
-            processName: processName,
-            processPath: processPath,
-            arguments: arguments,
-            environment: environment,
-            capturedAt: capturedAt
-        )
-    }
-
 }
 
 private struct VaultAgentSessionIDResolution {
@@ -806,10 +737,6 @@ private extension Array where Element == String {
             return value.isEmpty ? nil : value
         }
         return nil
-    }
-
-    var piCompatibleForkParentSessionID: String? {
-        nonOptionValue(afterOption: "--fork")
     }
 
     func value(afterOption option: String) -> String? {

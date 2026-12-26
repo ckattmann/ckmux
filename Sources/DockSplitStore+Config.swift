@@ -90,43 +90,6 @@ extension DockSplitStore {
             : String(localized: "dock.source.global", defaultValue: "Global Dock")
     }
 
-    nonisolated static func preferredEditableConfigURL(scope: DockScope = .workspace, rootDirectory: String?) throws -> URL {
-        switch scope {
-        case .workspace:
-            if let rootDirectory = rootDirectory.flatMap(existingDirectory) {
-                return URL(fileURLWithPath: rootDirectory, isDirectory: true)
-                    .appendingPathComponent(".cmux", isDirectory: true)
-                    .appendingPathComponent("dock.json", isDirectory: false)
-            }
-            return globalConfigURL()
-        case .global:
-            return globalConfigURL()
-        }
-    }
-
-    nonisolated static func writeTemplate(to url: URL) throws {
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        // Intentionally empty: cmux ships no opinionated default controls (no
-        // assumed tools like lazygit). The starter file is schema-valid and
-        // ready for the user to add their own controls; an empty Dock is a
-        // fully supported state — the toolbar `+` menu and empty panes offer
-        // New Terminal / New Browser. See docs/dock.md.
-        let file = DockConfigFile(controls: [])
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(file)
-        try data.write(to: url, options: .atomic)
-    }
-
-    nonisolated static func prepareEditableConfig(at url: URL) throws {
-        if !FileManager.default.fileExists(atPath: url.path) {
-            try writeTemplate(to: url)
-        }
-    }
-
     nonisolated static func configurationLoadErrorMessage(for error: Error) -> String {
         if let message = dockValidationErrorMessage(for: error) {
             return message
@@ -134,16 +97,6 @@ extension DockSplitStore {
         return String(
             localized: "dock.error.loadFailed",
             defaultValue: "Could not load the Dock config. Check dock.json and try again."
-        )
-    }
-
-    nonisolated static func configurationOpenErrorMessage(for error: Error) -> String {
-        if let message = dockValidationErrorMessage(for: error) {
-            return message
-        }
-        return String(
-            localized: "dock.error.openFailed",
-            defaultValue: "Could not open the Dock config. Check permissions and try again."
         )
     }
 

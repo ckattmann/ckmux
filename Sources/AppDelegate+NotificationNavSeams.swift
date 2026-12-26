@@ -320,23 +320,6 @@ extension AppDelegate {
         )
     }
 
-    /// Whether `notification` is openable by the jump-to-latest scan. A thin
-    /// shim over `NotificationNavSnapshot.isOpenableForJump`, kept so the legacy
-    /// predicate name and its unit test remain valid (and prove the package
-    /// predicate matches the original contract). The coordinator itself uses the
-    /// snapshot predicate directly; this is not on its hot path.
-    static func shouldOpenFromJumpToLatestUnread(
-        _ notification: TerminalNotification,
-        excludingNotificationId excludedNotificationId: UUID? = nil,
-        excludingWorkspaceId excludedWorkspaceId: UUID? = nil
-    ) -> Bool {
-        notification.notificationNavigationSnapshot
-        .isOpenableForJump(
-            excludingNotificationId: excludedNotificationId,
-            excludingWorkspaceId: excludedWorkspaceId
-        )
-    }
-
     // MARK: MainWindowContextResolving helpers
 
     var orderedTargetsForUnreadJump: [MainWindowTarget] {

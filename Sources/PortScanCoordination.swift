@@ -67,10 +67,6 @@ struct PortScanCoordination {
         return result
     }
 
-    func isLatestAgentResult(workspaceId: UUID, requestID: UInt64) -> Bool {
-        lastAppliedAgentRequestIDByWorkspace[workspaceId] == requestID
-    }
-
     mutating func removeAgentWorkspaces(_ workspaceIds: Set<UUID>) {
         for workspaceId in workspaceIds {
             lastAppliedAgentRequestIDByWorkspace.removeValue(forKey: workspaceId)

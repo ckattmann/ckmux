@@ -11,13 +11,7 @@ final class SidebarWorkspaceTableCellView: NSTableCellView {
 
 #if DEBUG
     var reconfigurationProbe: (() -> Void)?
-    var hostingViewIdentity: ObjectIdentifier { ObjectIdentifier(hostingView) }
-    var hostedRootIdentity: UUID { hostingView.rootView.identity }
 #endif
-
-    var representedRowId: SidebarWorkspaceRenderItemID? {
-        model.state?.row.id
-    }
 
     override init(frame frameRect: NSRect) {
         let model = SidebarWorkspaceTableCellModel()

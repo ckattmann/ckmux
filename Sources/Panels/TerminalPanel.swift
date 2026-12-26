@@ -55,7 +55,6 @@ final class TerminalPanel: Panel, ObservableObject {
     /// Published directory from the terminal
     @Published private(set) var directory: String = ""
 
-    @Published private(set) var tmuxLayoutReport: TmuxPaneLayoutReport?
     let shellActivity = TerminalPanelShellActivityModel()
     let createdAt = Date()
     let restoreRecovery = AgentRestoreRecoveryPresentation()
@@ -81,13 +80,6 @@ final class TerminalPanel: Panel, ObservableObject {
 
     private var pendingDebugTextBoxInlineFixture: DebugTextBoxInlineFixture?
 
-    var debugHasPendingTextBoxFocusRequest: Bool {
-        shouldFocusTextBoxWhenAvailable || shouldOpenTextBoxFilePickerWhenAvailable
-    }
-
-    var debugHasTextBoxHideEscapeArm: Bool {
-        shouldHideTextBoxOnNextEscape
-    }
 #endif
 
     /// Search state for find functionality
@@ -133,7 +125,6 @@ final class TerminalPanel: Panel, ObservableObject {
     var displayIcon: String? {
         "terminal.fill"
     }
-
 
     func recordTextBoxLaunchCommand(_ command: String) {
         guard let boundedContext = TextBoxAgentDetection.boundedLaunchCommandContext(from: command) else { return }
@@ -263,21 +254,9 @@ final class TerminalPanel: Panel, ObservableObject {
         }
     }
 
-    func updateDirectory(_ newDirectory: String) {
-        let trimmed = newDirectory.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty && directory != trimmed {
-            directory = trimmed
-        }
-    }
-
     func updateWorkspaceId(_ newWorkspaceId: UUID) {
         workspaceId = newWorkspaceId
         surface.updateWorkspaceId(newWorkspaceId)
-    }
-
-    func updateTmuxLayoutReport(_ report: TmuxPaneLayoutReport?) {
-        guard tmuxLayoutReport != report else { return }
-        tmuxLayoutReport = report
     }
 
     func preferTextBoxInputWhenActivated() {
@@ -794,14 +773,6 @@ final class TerminalPanel: Panel, ObservableObject {
         _ = requestAgentHibernationResume(focus: false)
     }
 
-    /// A viewer attaching from another device is visiting this terminal, the
-    /// same as selecting its tab here. Resume a hibernated agent so the attach
-    /// mirrors a live runtime instead of a torn-down surface.
-    func resumeAgentHibernationForRemoteAttach() {
-        guard isAgentHibernated else { return }
-        _ = requestAgentHibernationResume(focus: false)
-    }
-
     @discardableResult
     private func requestAgentHibernationResume(focus: Bool) -> Bool {
         guard isAgentHibernated else { return false }
@@ -840,10 +811,6 @@ final class TerminalPanel: Panel, ObservableObject {
         case .surface, .tmuxActivePane:
             hostedView.triggerFlash(style: style)
         }
-    }
-
-    func triggerNotificationDismissFlash() {
-        triggerFlash(reason: .notificationDismiss)
     }
 
     func applyWindowBackgroundIfActive() {

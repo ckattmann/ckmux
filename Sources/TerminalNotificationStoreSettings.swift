@@ -36,11 +36,6 @@ enum NotificationPaneFlashSettings {
         defaults.object(forKey: doubleBlinkKey) as? Bool ?? defaultDoubleBlink
     }
 
-    /// Whether terminal typing should flash the pane after dismissing a notification.
-    static func flashesOnTyping(defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: onTypingKey) as? Bool ?? defaultOnTyping
-    }
-
     static func isEnabled(defaults: UserDefaults = .standard) -> Bool {
         if defaults.object(forKey: enabledKey) == nil {
             return defaultEnabled
@@ -114,15 +109,6 @@ enum NotificationAuthorizationState: Equatable, Sendable {
             return "Deliver Quietly"
         case .ephemeral:
             return "Temporary"
-        }
-    }
-
-    var allowsDelivery: Bool {
-        switch self {
-        case .authorized, .provisional, .ephemeral:
-            return true
-        case .unknown, .notDetermined, .denied:
-            return false
         }
     }
 }

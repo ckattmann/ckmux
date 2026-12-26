@@ -10,12 +10,6 @@ extension TerminalController {
             let chronology: UInt64
         }
 
-        private struct AcceptanceReleasePlan {
-            let nextOrder: [UUID]
-            let restoredEntries: [AcceptanceRollbackEntry]
-            let remainingEntries: [AcceptanceRollbackEntry]
-        }
-
         private static let legacyPersistenceKey = "cmux.workspaceCreate.completedOperationIDs.v1"
 
         private let capacity: Int
@@ -138,106 +132,6 @@ extension TerminalController {
             )
         }
 
-        /// Persists on a serial background actor while the caller awaits. The
-        /// main actor remains available for UI and later RPCs, and concurrent
-        /// accepts are ordered from the last committed snapshot.
-        func acceptAsynchronously(operationID: UUID) async throws -> Bool {
-            await drainPendingMutation()
-            guard !completedOperationIDs.contains(operationID),
-                  !unassociatedReservationIDs.contains(operationID) else {
-                return false
-            }
-
-            return try await runAsPendingMutation { cache in
-                try await cache.retryInitialLoadAsynchronouslyIfNeeded()
-                guard !cache.completedOperationIDs.contains(operationID),
-                      !cache.unassociatedReservationIDs.contains(operationID) else {
-                    return false
-                }
-                while true {
-                    let expectedRevision = cache.stateRevision
-                    let nextOrder = cache.orderByAppending(operationID)
-                    let rollbackChain = cache.rollbackChain(for: nextOrder)
-                    try await cache.persistenceWriter.saveOperationIDs(nextOrder)
-                    // Session restore can add an in-memory tombstone while this
-                    // actor is suspended on I/O. Rebuild from that newer state
-                    // and save again so the completed write cannot erase it.
-                    guard cache.stateRevision == expectedRevision else { continue }
-                    cache.commitNewAcceptance(
-                        operationID: operationID,
-                        nextOrder: nextOrder,
-                        rollbackChain: rollbackChain,
-                        tracksUnassociatedReservation: true
-                    )
-                    return true
-                }
-            }
-        }
-
-        /// Removes a durable acceptance only while it remains unassociated
-        /// with a live workspace, allowing a pre-start failure to be retried.
-        func releaseUnassociatedAcceptanceAsynchronously(operationID: UUID) async throws -> Bool {
-            await drainPendingMutation()
-            guard unassociatedReservationIDs.contains(operationID),
-                  workspaceIDs[operationID] == nil else {
-                return false
-            }
-
-            return try await runAsPendingMutation { cache in
-                var persistedRemoval = false
-                while true {
-                    guard cache.unassociatedReservationIDs.contains(operationID),
-                          cache.workspaceIDs[operationID] == nil else {
-                        if persistedRemoval {
-                            try await cache.persistCurrentOrderUntilStable()
-                        }
-                        return false
-                    }
-
-                    let expectedRevision = cache.stateRevision
-                    let releasePlan = cache.releasePlan(
-                        operationID: operationID,
-                        rollbackChain: cache.rollbackChainsByOperationID[operationID] ?? []
-                    )
-                    try await cache.persistenceWriter.saveOperationIDs(releasePlan.nextOrder)
-                    persistedRemoval = true
-                    guard cache.stateRevision == expectedRevision,
-                          cache.unassociatedReservationIDs.contains(operationID),
-                          cache.workspaceIDs[operationID] == nil else {
-                        continue
-                    }
-                    cache.commitRelease(operationID: operationID, plan: releasePlan)
-                    return true
-                }
-            }
-        }
-
-        private func drainPendingMutation() async {
-            while let pendingMutation {
-                _ = try? await pendingMutation.task.value
-                if self.pendingMutation?.id == pendingMutation.id {
-                    self.pendingMutation = nil
-                }
-            }
-        }
-
-        private func runAsPendingMutation(
-            _ mutation: @escaping @MainActor (WorkspaceCreateIdempotencyCache) async throws -> Bool
-        ) async throws -> Bool {
-            let task = Task { @MainActor [weak self] in
-                guard let self else { return false }
-                return try await mutation(self)
-            }
-            let pendingID = UUID()
-            pendingMutation = (pendingID, task)
-            defer {
-                if pendingMutation?.id == pendingID {
-                    pendingMutation = nil
-                }
-            }
-            return try await task.value
-        }
-
         /// Associates a live workspace after construction. This mapping is an
         /// in-memory convenience; durable acceptance remains authoritative.
         func associate(operationID: UUID, workspaceID: UUID) {
@@ -320,41 +214,6 @@ extension TerminalController {
             return [evictedEntry] + (rollbackChainsByOperationID[evictedOperationID] ?? [])
         }
 
-        private func releasePlan(
-            operationID: UUID,
-            rollbackChain: [AcceptanceRollbackEntry]
-        ) -> AcceptanceReleasePlan {
-            var nextOrder = insertionOrder.filter { $0 != operationID }
-            var seenOperationIDs = Set(nextOrder)
-            seenOperationIDs.insert(operationID)
-            let eligibleEntries = rollbackChain.filter {
-                seenOperationIDs.insert($0.operationID).inserted
-            }
-            let restoreCount = min(capacity - nextOrder.count, eligibleEntries.count)
-            let restoredEntries = Array(eligibleEntries.prefix(restoreCount))
-            var orderedEntries = nextOrder.map { operationID in
-                (
-                    operationID: operationID,
-                    chronology: chronology(for: operationID)
-                )
-            }
-            orderedEntries.append(contentsOf: restoredEntries.map {
-                (operationID: $0.operationID, chronology: $0.chronology)
-            })
-            orderedEntries.sort { lhs, rhs in
-                if lhs.chronology != rhs.chronology {
-                    return lhs.chronology < rhs.chronology
-                }
-                return lhs.operationID.uuidString < rhs.operationID.uuidString
-            }
-            nextOrder = orderedEntries.map(\.operationID)
-            return AcceptanceReleasePlan(
-                nextOrder: nextOrder,
-                restoredEntries: restoredEntries,
-                remainingEntries: Array(eligibleEntries.dropFirst(restoreCount))
-            )
-        }
-
         private func commitNewAcceptance(
             operationID: UUID,
             nextOrder: [UUID],
@@ -374,35 +233,6 @@ extension TerminalController {
             }
         }
 
-        private func commitRelease(
-            operationID: UUID,
-            plan: AcceptanceReleasePlan
-        ) {
-            unassociatedReservationIDs.remove(operationID)
-            rollbackChainsByOperationID.removeValue(forKey: operationID)
-            for reservationID in Array(rollbackChainsByOperationID.keys) {
-                let pruned = rollbackChainsByOperationID[reservationID]?.filter {
-                    $0.operationID != operationID
-                } ?? []
-                if pruned.isEmpty {
-                    rollbackChainsByOperationID.removeValue(forKey: reservationID)
-                } else {
-                    rollbackChainsByOperationID[reservationID] = pruned
-                }
-            }
-
-            commitAcceptedOrder(plan.nextOrder, restoring: plan.restoredEntries)
-            guard let restoredReservationID = plan.restoredEntries.first?.operationID,
-                  unassociatedReservationIDs.contains(restoredReservationID) else {
-                return
-            }
-            if plan.remainingEntries.isEmpty {
-                rollbackChainsByOperationID.removeValue(forKey: restoredReservationID)
-            } else {
-                rollbackChainsByOperationID[restoredReservationID] = plan.remainingEntries
-            }
-        }
-
         private func commitAcceptedOrder(
             _ nextOrder: [UUID],
             restoring rollbackEntries: [AcceptanceRollbackEntry] = []
@@ -417,22 +247,6 @@ extension TerminalController {
             guard loadFailure != nil else { return }
             let loaded = try persistence.loadOperationIDs()
             reconcileReloadedOperationIDs(loaded)
-        }
-
-        private func retryInitialLoadAsynchronouslyIfNeeded() async throws {
-            guard loadFailure != nil else { return }
-            let loaded = try await persistenceWriter.loadOperationIDs()
-            reconcileReloadedOperationIDs(loaded)
-        }
-
-        private func persistCurrentOrderUntilStable() async throws {
-            while true {
-                let expectedRevision = stateRevision
-                let currentOrder = insertionOrder
-                try await persistenceWriter.saveOperationIDs(currentOrder)
-                guard stateRevision == expectedRevision else { continue }
-                return
-            }
         }
 
         private func reconcileReloadedOperationIDs(_ loaded: [UUID]) {
@@ -479,13 +293,5 @@ private actor WorkspaceCreateIdempotencyPersistenceWriter {
 
     init(persistence: any TerminalController.WorkspaceCreateIdempotencyPersisting) {
         self.persistence = persistence
-    }
-
-    func loadOperationIDs() throws -> [UUID] {
-        try persistence.loadOperationIDs()
-    }
-
-    func saveOperationIDs(_ operationIDs: [UUID]) throws {
-        try persistence.saveOperationIDs(operationIDs)
     }
 }

@@ -9,8 +9,6 @@ nonisolated private let claudeHookSessionStoreLogger = Logger(
 struct ClaudeHookSessionStoreFile: Codable {
     struct DecodeDiagnostics: Equatable {
         fileprivate(set) var droppedPaths: [String] = []
-
-        var droppedCount: Int { droppedPaths.count }
     }
 
     var version: Int = 1

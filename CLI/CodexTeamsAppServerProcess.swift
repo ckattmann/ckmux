@@ -224,39 +224,10 @@ final class CodexTeamsAppServerProcess {
         self.watcherLifetimePipe = watcherLifetimePipe
     }
 
-    var processIdentifier: pid_t {
-        processIdentifierValue
-    }
-
-    /// Closes the launcher-owned lifetime signal.
-    func closeParentLifetimeForTesting() {
-        closeParentLifetime()
-    }
-
-    /// Closes the watcher-owned lifetime signal.
-    func closeWatcherLifetimeForTesting() {
-        closeWatcherLifetime()
-    }
-
     /// Transfers the watcher lifetime endpoint to the watcher process.
     func takeWatcherLifetimeWriteHandle() -> FileHandle {
         watcherLifetimeTransferred = true
         return watcherLifetimePipe.fileHandleForWriting
-    }
-
-    var isRunning: Bool {
-        guard cachedTerminationStatus == nil else { return false }
-        var status: Int32 = 0
-        let result = waitpid(processIdentifierValue, &status, WNOHANG)
-        if result == processIdentifierValue {
-            cachedTerminationStatus = Self.decodedTerminationStatus(status)
-            return false
-        }
-        if result == -1, errno == ECHILD {
-            cachedTerminationStatus = -1
-            return false
-        }
-        return true
     }
 
     func terminate() {

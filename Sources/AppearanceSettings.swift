@@ -10,23 +10,6 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     case auto
 
     var id: String { rawValue }
-
-    static var visibleCases: [AppearanceMode] {
-        [.system, .light, .dark]
-    }
-
-    var displayName: String {
-        switch self {
-        case .system:
-            return String(localized: "appearance.system", defaultValue: "System")
-        case .light:
-            return String(localized: "appearance.light", defaultValue: "Light")
-        case .dark:
-            return String(localized: "appearance.dark", defaultValue: "Dark")
-        case .auto:
-            return String(localized: "appearance.auto", defaultValue: "Auto")
-        }
-    }
 }
 
 enum AppearanceSettings {
@@ -102,33 +85,12 @@ enum AppearanceSettings {
         return resolved
     }
 
-    /// Returns the Ghostty terminal color-scheme preference.
-    /// - Note: `colorSchemePreference` keeps the `appAppearance` parameter for API compatibility
-    ///   and intentionally ignores it.
-    static func colorSchemePreference(
-        appAppearance _: NSAppearance? = nil,
-        defaults: UserDefaults = .standard,
-        systemAppearance: SystemAppearance? = nil
-    ) -> GhosttyConfig.ColorSchemePreference {
-        terminalColorSchemePreference(defaults: defaults, systemAppearance: systemAppearance)
-    }
-
     // Ghostty split-theme resolution follows cmux's persisted appearance mode.
     // AppKit view/window appearances can lag during live mode changes.
     // The resolution itself now lives in CmuxTerminalCore
     // (TerminalColorSchemePreference.resolve); this forwards the app's
     // normalized appearance mode into it so both surfaces share one source of
     // truth.
-    static func terminalColorSchemePreference(
-        defaults: UserDefaults = .standard,
-        systemAppearance: SystemAppearance? = nil
-    ) -> GhosttyConfig.ColorSchemePreference {
-        TerminalColorSchemePreference.resolve(
-            appearanceModeRawValue: mode(for: defaults.string(forKey: appearanceModeKey)).rawValue,
-            systemAppearance: systemAppearance,
-            defaults: defaults
-        )
-    }
 
     static func systemNSAppearance(defaults: UserDefaults = .standard) -> NSAppearance? {
         NSAppearance(named: SystemAppearance.current(defaults: defaults).prefersDark ? .darkAqua : .aqua)
@@ -143,10 +105,6 @@ enum AppearanceSettings {
         case .dark:
             return .dark
         }
-    }
-
-    static func colorScheme(for rawValue: String?, fallback: ColorScheme) -> ColorScheme {
-        colorSchemeOverride(for: rawValue) ?? fallback
     }
 
     /// The window-level light/dark appearance translucent chrome composites
@@ -180,19 +138,6 @@ enum AppearanceSettings {
         guard isApplicationFinishedLaunching() else { return fallback }
         guard let prefersDark = effectivePrefersDark() else { return fallback }
         return prefersDark ? .dark : .light
-    }
-
-    @discardableResult
-    static func selectMode(
-        _ mode: AppearanceMode,
-        defaults: UserDefaults = .standard,
-        source: String,
-        environment: LiveApplyEnvironment = .live
-    ) -> AppearanceMode {
-        let normalized = Self.mode(for: mode.rawValue)
-        defaults.set(normalized.rawValue, forKey: appearanceModeKey)
-        applyLiveMode(normalized, source: source, environment: environment)
-        return normalized
     }
 
     @discardableResult
@@ -253,20 +198,6 @@ enum AppearanceSettings {
             return NSAppearance(named: .darkAqua)
         case .auto:
             return nil
-        }
-    }
-
-    static func setLiveEnvironmentProviderForTesting(_ provider: @escaping () -> LiveApplyEnvironment) {
-        liveEnvironmentProviderLock.lock()
-        defer { liveEnvironmentProviderLock.unlock() }
-        liveEnvironmentProvider = provider
-    }
-
-    static func resetLiveEnvironmentProviderForTesting() {
-        liveEnvironmentProviderLock.lock()
-        defer { liveEnvironmentProviderLock.unlock() }
-        liveEnvironmentProvider = {
-            AppearanceSettings.defaultLiveEnvironment()
         }
     }
 }

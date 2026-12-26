@@ -50,92 +50,6 @@ actor NotificationSoundStager {
         )
     }
 
-    func stagedName(
-        path rawPath: String,
-        stagingDirectory: URL?
-    ) async -> String? {
-        guard let normalized = NotificationSoundSettings.normalizedPath(rawPath) else {
-            log(.emptyPath)
-            return nil
-        }
-        guard let sourceURL = NotificationSoundSettings.expandedURL(for: normalized) else {
-            log(.emptyPath)
-            return nil
-        }
-        let sourceExtension = sourceURL.pathExtension
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-        guard !sourceExtension.isEmpty else {
-            log(.missingFileExtension(path: sourceURL.path))
-            return nil
-        }
-
-        let destinationExtension = NotificationSoundSettings.stagedFileExtension(
-            forSourceExtension: sourceExtension
-        )
-        let stagedFileName = NotificationSoundSettings.stagedFileName(
-            forSourceURL: sourceURL,
-            destinationExtension: destinationExtension
-        )
-        let stagedURL = NotificationSoundSettings.stagedURL(
-            named: stagedFileName,
-            stagingDirectory: stagingDirectory
-        )
-        let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: sourceURL.path) else {
-            log(.missingFile(path: sourceURL.path))
-            return nil
-        }
-
-        if isCurrentArtifact(
-            sourceURL: sourceURL,
-            stagedURL: stagedURL,
-            fileManager: fileManager
-        ) {
-            return stagedFileName
-        }
-
-        switch await prepareCustomSound(path: normalized, stagingDirectory: stagingDirectory) {
-        case .success(let preparedName):
-            return preparedName
-        case .failure(let issue):
-            log(issue)
-            return nil
-        }
-    }
-
-    /// Returns an existing current artifact without copying or transcoding.
-    func stagedNameIfReady(
-        path rawPath: String,
-        stagingDirectory: URL?
-    ) -> String? {
-        guard let normalized = NotificationSoundSettings.normalizedPath(rawPath),
-              let sourceURL = NotificationSoundSettings.expandedURL(for: normalized) else {
-            return nil
-        }
-        let sourceExtension = sourceURL.pathExtension
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-        guard !sourceExtension.isEmpty else { return nil }
-
-        let destinationExtension = NotificationSoundSettings.stagedFileExtension(
-            forSourceExtension: sourceExtension
-        )
-        let stagedFileName = NotificationSoundSettings.stagedFileName(
-            forSourceURL: sourceURL,
-            destinationExtension: destinationExtension
-        )
-        let stagedURL = NotificationSoundSettings.stagedURL(
-            named: stagedFileName,
-            stagingDirectory: stagingDirectory
-        )
-        return isCurrentArtifact(
-            sourceURL: sourceURL,
-            stagedURL: stagedURL,
-            fileManager: .default
-        ) ? stagedFileName : nil
-    }
-
     func prepareCustomSound(
         path rawPath: String,
         stagingDirectory: URL?
@@ -904,11 +818,5 @@ actor NotificationSoundStager {
         } catch {
             return false
         }
-    }
-
-    private func log(_ issue: PreparationIssue) {
-        notificationSoundStagerLogger.error(
-            "Notification custom sound unavailable: \(issue.logMessage, privacy: .private)"
-        )
     }
 }

@@ -63,14 +63,6 @@ final class CmuxEventSequenceStore: @unchecked Sendable {
         return reserveRange(count: Int64(count), minimum: minimum)
     }
 
-#if DEBUG
-    func resetForTesting() {
-        try? FileManager.default.removeItem(at: stateURL)
-        nextSequence = 0
-        reservedThrough = 0
-    }
-#endif
-
     private func reserveRange(count: Int64, minimum: Int64) -> (start: Int64, end: Int64)? {
         withFileLock {
             let current = readState()

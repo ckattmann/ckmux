@@ -169,21 +169,6 @@ final class WorkspaceTerminalFontSizeArbiter {
     func associatePanelTransfer(
         _ handle:
             WorkspaceTerminalFontSizePanelTransfer,
-        with windowDockSlot:
-            WorkspaceTerminalFontSizeCoordinator.WindowDockSlot
-    ) {
-        guard let windowDock = windowDockSlot.value else {
-            return
-        }
-        associatePanelTransfer(
-            handle,
-            with: windowDock
-        )
-    }
-
-    func associatePanelTransfer(
-        _ handle:
-            WorkspaceTerminalFontSizePanelTransfer,
         with windowDock: DockSplitStore
     ) {
         associatePanelTransfer(
@@ -722,48 +707,6 @@ final class WorkspaceTerminalFontSizeArbiter {
             magnificationPercent:
                 configuration.magnificationPercent
         )
-    }
-
-    func removeDeferredCoordinatorJoins(
-        preferredCoordinator:
-            WorkspaceTerminalFontSizeCoordinator
-    ) {
-        removeDeferredCoordinatorJoins {
-            $0.preferredCoordinator === preferredCoordinator
-        }
-    }
-
-    private func removeDeferredCoordinatorJoins(
-        where shouldRemove:
-            (DeferredWorkspaceTerminalFontSizeCoordinatorJoin) -> Bool
-    ) {
-        let pending = deferredCoordinatorJoins[
-            deferredCoordinatorJoinHead...
-        ]
-        let removed = pending.filter(shouldRemove)
-        deferredCoordinatorJoins = pending.filter {
-            !shouldRemove($0)
-        }
-        deferredCoordinatorJoinHead = 0
-        let removedAfterFontSizeWorkIdle =
-            deferredCoordinatorJoinsAfterFontSizeWorkIdle.filter(
-                shouldRemove
-            )
-        deferredCoordinatorJoinsAfterFontSizeWorkIdle =
-            deferredCoordinatorJoinsAfterFontSizeWorkIdle.filter {
-                !shouldRemove($0)
-            }
-        for join in removed {
-            retireDeferredProjectionToken(
-                join.projectionToken
-            )
-        }
-        for join in removedAfterFontSizeWorkIdle {
-            retireDeferredProjectionToken(
-                join.projectionToken
-            )
-        }
-        performFontSizeWorkIdleActionsIfPossible()
     }
 
     func hasDeferredCoordinatorJoin(

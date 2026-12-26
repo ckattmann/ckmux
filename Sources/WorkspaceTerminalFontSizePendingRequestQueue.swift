@@ -38,11 +38,6 @@ extension WorkspaceTerminalFontSizeCoordinator {
             return request
         }
 
-        mutating func removeAll() {
-            storage.removeAll(keepingCapacity: false)
-            head = 0
-        }
-
         mutating func removeAll(
             where shouldRemove: (PendingRequest) -> Bool
         ) -> [PendingRequest] {

@@ -148,11 +148,6 @@ struct ProjectPanelView: View {
     }
 
     @ViewBuilder
-    private var pathHint: some View {
-        EmptyView()
-    }
-
-    @ViewBuilder
     private var tabStrip: some View {
         HStack(spacing: 2) {
             ForEach(ProjectPanelTab.allCases, id: \.self) { tab in

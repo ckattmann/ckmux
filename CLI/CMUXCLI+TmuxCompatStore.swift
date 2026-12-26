@@ -159,12 +159,6 @@ extension CMUXCLI {
         }
     }
 
-    func saveTmuxCompatStore(_ store: TmuxCompatStore) throws {
-        try withLockedTmuxCompatStore { current in
-            current = store
-        }
-    }
-
     private func saveTmuxCompatStore(
         _ store: TmuxCompatStore,
         in directory: TmuxCompatStoreDirectory
@@ -212,15 +206,6 @@ extension CMUXCLI {
         isOpen = false
         try directory.rename(tempName, to: directory.storeName)
         didReplace = true
-    }
-
-    /// Serializes cross-process mutations of a tmux compatibility store.
-    ///
-    /// Each CLI invocation is a separate process, so an in-memory lock cannot
-    /// protect the store. The lock file remains stable while the JSON file is
-    /// atomically replaced by its writer.
-    func withTmuxCompatStoreFileLock<T>(at storeURL: URL, _ body: () throws -> T) throws -> T {
-        try withLockedStoreDirectory(at: storeURL) { _ in try body() }
     }
 
     private func withLockedStoreDirectory<T>(

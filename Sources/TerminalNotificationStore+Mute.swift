@@ -66,14 +66,4 @@ extension TerminalNotificationStore {
         return changed
     }
 
-    @discardableResult
-    func muteNotifications(forTabIds tabIds: [UUID]) -> Bool {
-        setWorkspaceNotificationsMuted(true, forTabIds: tabIds)
-    }
-
-    @discardableResult
-    func unmuteNotifications(forTabIds tabIds: [UUID]) -> Bool {
-        setWorkspaceNotificationsMuted(false, forTabIds: tabIds)
-    }
-
 }

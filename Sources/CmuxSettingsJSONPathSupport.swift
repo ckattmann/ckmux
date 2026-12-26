@@ -4,24 +4,6 @@ import Foundation
 
 // Keep the portable settings skill's source fallback aware of catalog-owned
 // viewer paths when the generated all-keys reference is unavailable.
-private enum SettingsJSONPathFallbackCatalog {
-    static let viewerPaths = [
-        "app.openSupportedFilesInCmux",
-        "app.openMarkdownInCmuxViewer",
-        "app.preferredEditor",
-        "markdown.fontSize",
-        "markdown.fontFamily",
-        "markdown.maxWidth",
-        "fileEditor.wordWrap",
-        "fileEditor.syntaxHighlighting",
-        "fileEditor.lineNumbers",
-        "fileEditor.indentGuides",
-        "fileEditor.currentLineHighlight",
-        "fileEditor.tabWidth",
-        "fileExplorer.doubleClickAction",
-        "diffViewer.defaultLayout",
-    ]
-}
 
 typealias RightSidebarWidthSettings = CmuxSettings.RightSidebarWidthSettings
 
@@ -66,10 +48,6 @@ enum SidebarWorkspaceTitleWrapSettings {
     private static let setting = SidebarCatalogSection().wrapWorkspaceTitles
     static let key = setting.userDefaultsKey
     static let defaultWrap = setting.defaultValue
-
-    static func wraps(defaults: UserDefaults = .standard) -> Bool {
-        UserDefaultsSettingsClient(defaults: defaults).value(for: setting)
-    }
 }
 
 extension SidebarWorkspaceDetailDefaults {
@@ -84,28 +62,8 @@ extension SidebarWorkspaceDetailDefaults {
         UserDefaultsSettingsClient(defaults: defaults).value(for: SidebarCatalogSection().showPullRequests)
     }
 
-    static func showBranchDirectoryValue(defaults: UserDefaults) -> Bool {
-        UserDefaultsSettingsClient(defaults: defaults).value(for: SidebarCatalogSection().showBranchDirectory)
-    }
-
     static func watchGitStatusValue(defaults: UserDefaults) -> Bool {
         UserDefaultsSettingsClient(defaults: defaults).value(for: SidebarCatalogSection().watchGitStatus)
-    }
-
-    static func auxiliaryDetailVisibility(defaults: UserDefaults) -> SidebarWorkspaceAuxiliaryDetailVisibility {
-        let sidebar = SidebarCatalogSection()
-        let settings = UserDefaultsSettingsClient(defaults: defaults)
-        let details = SidebarWorkspaceDetailSettings(defaults: defaults)
-        return SidebarWorkspaceAuxiliaryDetailVisibility.resolved(
-            showMetadata: details.showCustomMetadata,
-            showLog: details.showLog,
-            showProgress: details.showProgress,
-            showAgentUsage: details.showAgentUsage,
-            showBranchDirectory: details.showBranchDirectory,
-            showPullRequests: details.showPullRequests,
-            showPorts: details.showPorts,
-            hideAllDetails: settings.value(for: sidebar.hideAllDetails)
-        )
     }
 
     /// Whether listening-port discovery may run at all. The ports detail is the
@@ -143,12 +101,6 @@ struct SettingsFileBooleanMapping {
 struct SettingsFileStringMapping {
     let jsonKey: String
     let defaultsKey: String
-}
-
-struct SettingsFileStringArrayMapping {
-    let jsonKey: String
-    let defaultsKey: String
-    let invalidPath: String
 }
 
 enum AppSettingsFileMapping {
@@ -467,36 +419,6 @@ enum ChiefSettingsFileMapping {
         .init(
             jsonKey: "dangerouslySkipPermissions",
             defaultsKey: chief.dangerouslySkipPermissions.userDefaultsKey
-        ),
-    ]
-}
-
-enum BrowserSettingsFileMapping {
-    static let booleanSettings: [SettingsFileBooleanMapping] = [
-        .init(jsonKey: "showSearchSuggestions", defaultsKey: BrowserSearchSettingsStore.searchSuggestionsEnabledKey),
-        .init(
-            jsonKey: "askWhereToSaveDownloads",
-            defaultsKey: SettingCatalog().browser.askWhereToSaveDownloads.userDefaultsKey
-        ),
-        .init(
-            jsonKey: "showLinkHoverURL",
-            defaultsKey: SettingCatalog().browser.showLinkHoverURL.userDefaultsKey
-        ),
-    ]
-
-    static let stringSettings: [SettingsFileStringMapping] = [
-    ]
-
-    static let stringArraySettings: [SettingsFileStringArrayMapping] = [
-        .init(
-            jsonKey: "urlsToAlwaysOpenExternally",
-            defaultsKey: BrowserExternalURLPolicy.userDefaultsKey,
-            invalidPath: "browser.urlsToAlwaysOpenExternally"
-        ),
-        .init(
-            jsonKey: "urlAllowlist",
-            defaultsKey: BrowserURLAllowlistPolicy.userDefaultsKey,
-            invalidPath: "browser.urlAllowlist"
         ),
     ]
 }

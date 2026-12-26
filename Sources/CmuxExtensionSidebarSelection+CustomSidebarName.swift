@@ -14,11 +14,6 @@ extension CmuxExtensionSidebarSelection {
         CustomSidebarDirectoryOverrideForTesting.value
     }
 
-    static func withCustomSidebarsDirectoryForTesting<T>(_ directory: URL, _ body: () throws -> T) rethrows -> T {
-        try CustomSidebarDirectoryOverrideForTesting.$value.withValue(directory) {
-            try body()
-        }
-    }
     #endif
 
     static func customSidebarFileURL(forName name: String) -> URL? {
@@ -33,7 +28,6 @@ extension CmuxExtensionSidebarSelection {
         )
     }
 }
-
 
 enum CustomSidebarFileWriteResult: Equatable {
     case created(name: String, fileURL: URL)

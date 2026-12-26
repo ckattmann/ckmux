@@ -421,7 +421,6 @@ extension SavingTextView {
     }
 }
 
-
 final class SavingTextView: NSTextView {
     private static let defaultPreviewFontSize: CGFloat = 13
     private static let minimumPreviewFontSize: CGFloat = 8
@@ -670,27 +669,6 @@ extension FilePreviewPanel {
     func attachTextView(_ textView: NSTextView) {
         self.textView = textView
         focusCoordinator.register(root: textView, primaryResponder: textView, intent: .textEditor)
-    }
-
-    @discardableResult
-    func zoomTextPreviewIn() -> Bool {
-        guard previewMode == .text,
-              let textView = textView as? SavingTextView else { return false }
-        return textView.zoomPreviewFontIn()
-    }
-
-    @discardableResult
-    func zoomTextPreviewOut() -> Bool {
-        guard previewMode == .text,
-              let textView = textView as? SavingTextView else { return false }
-        return textView.zoomPreviewFontOut()
-    }
-
-    @discardableResult
-    func resetTextPreviewZoom() -> Bool {
-        guard previewMode == .text,
-              let textView = textView as? SavingTextView else { return false }
-        return textView.resetPreviewFontSize()
     }
 }
 

@@ -28,14 +28,6 @@ extension Workspace {
         }
     }
 
-    func surfaceDropRejection(_ transfer: TabDragTransfer) -> SurfaceTransferRejection? {
-        let paneTransfer = PaneDragTransfer(tabDragTransfer: transfer)
-        guard let source = PaneTransferSourceResolver().source(for: paneTransfer) else {
-            return surfaceOwnershipPolicy.rejection(for: nil)
-        }
-        return surfaceDropRejection(paneTransfer, source: source)
-    }
-
     func acceptsSurface(from source: Workspace, panelID: UUID) -> Bool {
         !isRetiredFromOwningTabManager
     }

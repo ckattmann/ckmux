@@ -19,25 +19,6 @@ extension TerminalTextBoxInputSettings {
         return TextBoxSubmitAction.normalizedCatalog(decoded)
     }
 
-    static func defaultSubmitActionIDValue(defaults: UserDefaults = .standard) -> String {
-        let configured = defaults.string(forKey: defaultSubmitActionKey)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let actions = submitActions(defaults: defaults)
-        if configured == TextBoxSubmitAction.textEntryAction.id {
-            return TextBoxSubmitAction.textEntryAction.id
-        }
-        guard let configured,
-              !configured.isEmpty else {
-            return defaultSubmitActionID
-        }
-        guard actions.contains(where: { $0.id == configured }) else {
-            return TextBoxSubmitAction.selectableActions.contains(where: { $0.id == configured })
-                ? defaultSubmitActionID
-                : TextBoxSubmitAction.textEntryAction.id
-        }
-        return configured
-    }
-
     static func rememberedSubmitActionIDValue(defaults: UserDefaults = .standard) -> String? {
         guard let remembered = defaults.string(forKey: lastSelectedSubmitActionKey),
               !remembered.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

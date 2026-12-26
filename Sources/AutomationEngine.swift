@@ -409,10 +409,6 @@ final class AutomationEngine {
         return true
     }
 
-    func setEnabled(id: String, enabled: Bool) async -> Result<AutomationRule, Error> {
-        await setEnabled(id: id, enabled: enabled, requestID: nil)
-    }
-
     private func setEnabled(
         id: String,
         enabled: Bool,

@@ -26,40 +26,10 @@ private let didInstallShortcutRoutingWindowMakeKeyAndOrderFrontSwizzleForTesting
 }()
 
 extension AppDelegate {
-    func debugResetShortcutRoutingStateForTesting(clearFocusedWindowOverride: Bool = true) {
-        clearConfiguredShortcutChordState()
-        shortcutEventFocusContextCache = nil
-        shortcutEventAlternateScreenCache = nil
-        debugShortcutRoutingFocusedWindowOverrideForTesting.keyRepairFirstResponder = nil
-        debugFocusedTerminalKeyRepairObserverForTesting = nil
-        if clearFocusedWindowOverride {
-            debugShortcutRoutingFocusedWindowOverrideForTesting.window = nil
-        }
-    }
-
     func debugSetShortcutRoutingFocusedWindowForTesting(_ window: NSWindow?) {
         debugShortcutRoutingFocusedWindowOverrideForTesting.window = window
         shortcutEventFocusContextCache = nil
         shortcutEventAlternateScreenCache = nil
-    }
-
-    func debugSetShortcutRoutingKeyRepairFirstResponderForTesting(_ responder: NSResponder?) {
-        debugShortcutRoutingFocusedWindowOverrideForTesting.keyRepairFirstResponder = responder
-    }
-
-    func debugBeginShortcutRoutingFocusedWindowCaptureForTesting() {
-        debugShortcutRoutingFocusedWindowOverrideForTesting.focusedWindowCaptureDepth += 1
-        debugResetShortcutRoutingStateForTesting()
-    }
-
-    func debugEndShortcutRoutingFocusedWindowCaptureForTesting() {
-        let override = debugShortcutRoutingFocusedWindowOverrideForTesting
-        override.focusedWindowCaptureDepth = max(override.focusedWindowCaptureDepth - 1, 0)
-        debugResetShortcutRoutingStateForTesting()
-    }
-
-    static func installShortcutRoutingFocusedWindowSwizzleForTesting() {
-        _ = didInstallShortcutRoutingWindowMakeKeyAndOrderFrontSwizzleForTesting
     }
 }
 

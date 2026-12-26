@@ -28,28 +28,6 @@ extension AppDelegate {
         return true
     }
 
-    func savedLayoutNewWorkspaceMenuItem(layoutNames: [String], windowId: UUID) -> NSMenuItem? {
-        guard !layoutNames.isEmpty else { return nil }
-        let parent = NSMenuItem(
-            title: String(localized: "menu.savedLayout.newWorkspaceFromLayout", defaultValue: "New Workspace from Template"),
-            action: nil,
-            keyEquivalent: ""
-        )
-        let submenu = NSMenu()
-        for layoutName in layoutNames {
-            let item = NSMenuItem(
-                title: layoutName,
-                action: #selector(performSavedLayoutContextMenuItem(_:)),
-                keyEquivalent: ""
-            )
-            item.target = self
-            item.representedObject = SavedLayoutContextMenuActionBox(windowId: windowId, layoutName: layoutName)
-            submenu.addItem(item)
-        }
-        parent.submenu = submenu
-        return parent
-    }
-
     @objc private func performSavedLayoutContextMenuItem(_ sender: NSMenuItem) {
         guard let box = sender.representedObject as? SavedLayoutContextMenuActionBox,
               let context = mainWindowContexts.values.first(where: { $0.windowId == box.windowId }),

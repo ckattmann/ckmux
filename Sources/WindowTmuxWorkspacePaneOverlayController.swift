@@ -16,10 +16,6 @@ final class WindowTmuxWorkspacePaneOverlayController: NSObject {
     private weak var installedReferenceView: NSView?
     private var lastRenderState: TmuxWorkspacePaneOverlayRenderState?
 
-    var hasRenderedState: Bool {
-        lastRenderState != nil || !containerView.isHidden
-    }
-
     /// Geometry supplied to the overlay is measured in this view's coordinates.
     var coordinateReferenceView: NSView? {
         ensureInstalled() ? installedReferenceView : nil
@@ -132,11 +128,6 @@ final class WindowTmuxWorkspacePaneOverlayController: NSObject {
             containerView.alphaValue = 0
             containerView.isHidden = true
         }
-    }
-
-    func updateWorkspaceAttentionColor(_ color: WorkspaceAttentionColor) {
-        guard let lastRenderState else { return }
-        update(state: lastRenderState.replacingWorkspaceAttentionColor(with: color))
     }
 
 }

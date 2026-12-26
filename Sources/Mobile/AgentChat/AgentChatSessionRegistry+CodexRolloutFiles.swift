@@ -1,16 +1,6 @@
 import Foundation
 
 extension AgentChatSessionRegistry {
-    func preferredCodexSessionIDBySurfaceID(
-        onlySurfaceIDs: Set<UUID>?
-    ) -> [String: String] {
-        let requestedSurfaceIDs = onlySurfaceIDs.map { Set($0.map(\.uuidString)) }
-        return codexHookBindingBySurfaceID.reduce(into: [:]) { result, element in
-            guard requestedSurfaceIDs?.contains(element.key) ?? true else { return }
-            result[element.key] = element.value.sessionID
-        }
-    }
-
     func rememberCodexHookBinding(
         sessionID: String,
         surfaceID: String,

@@ -49,25 +49,6 @@ struct TerminalFontSizeChangeInheritanceContext {
     }
 
     func inheritedLineage(
-        from sourceTerminalPanel: TerminalPanel?
-    ) -> TerminalFontSizeLineage {
-        guard let sourceTerminalPanel else { return fallbackLineage }
-        let sourceLineage =
-            sourceTerminalPanel.surface.fontSizeLineageForAdjustment(
-                fallbackRuntimePoints: configuredRuntimePoints,
-                magnificationPercent: magnificationPercent
-            )
-        return inheritedLineage(
-            from: sourceLineage,
-            alreadyIncludesChange:
-                sourceTerminalPanel.surface
-                    .hasAppliedFontSizeChange(
-                        token: token
-                    )
-        )
-    }
-
-    func inheritedLineage(
         from sourceLineage: TerminalFontSizeLineage?,
         alreadyIncludesChange: Bool
     ) -> TerminalFontSizeLineage {

@@ -71,18 +71,6 @@ extension TabManager {
         CmuxSelectionEventState.clearWorkspace(workspace.id)
     }
 
-    func publishCmuxWorkspaceSelected(_ workspace: Workspace) {
-        CmuxEventBus.shared.publishWorkspaceSelected(
-            workspaceId: workspace.id,
-            title: workspace.cmuxEventWorkspaceTitle,
-            customTitle: workspace.customTitle,
-            currentDirectory: workspace.currentDirectory,
-            previousWorkspaceId: nil,
-            index: tabs.firstIndex(where: { $0.id == workspace.id }),
-            tabCount: tabs.count
-        )
-    }
-
     func publishCmuxWorkspaceSelectedChange(from previousWorkspaceId: UUID?) {
         guard let selectedTabId,
               let workspace = tabs.first(where: { $0.id == selectedTabId }) else { return }

@@ -33,27 +33,6 @@ extension NotificationSoundSettings {
 
     private static let overrideSnapshotCache = OverrideSnapshotCache()
 
-    /// Captures global and optional matrix settings before asynchronous preparation.
-    static func resolutionSnapshot(
-        context: NotificationSoundOverrideContext?,
-        defaults: UserDefaults = .standard
-    ) -> NotificationSoundResolutionSnapshot {
-        let globalSelection = ResolvedNotificationSoundPlaybackSelection(
-            value: defaults.string(forKey: key) ?? defaultValue,
-            customFilePath: defaults.string(forKey: customFilePathKey)
-        )
-        let overrides = configuredOverrides(
-            rawValue: defaults.string(
-                forKey: NotificationsCatalogSection().soundOverrides.userDefaultsKey
-            )
-        )
-        return makeResolutionSnapshot(
-            context: context,
-            globalSelection: globalSelection,
-            overrides: overrides
-        )
-    }
-
     /// Captures settings synchronously, then decodes the matrix on the cache
     /// actor. Callers that are already on the main actor use this path so JSON
     /// parsing never occupies the UI executor.
@@ -128,15 +107,5 @@ extension NotificationSoundSettings {
                 named: UNNotificationSoundName(rawValue: fileName)
             )
         }
-    }
-
-    private static func configuredOverrides(rawValue: String?) -> NotificationSoundOverrides? {
-        guard let rawValue, !rawValue.isEmpty else {
-            return .empty
-        }
-        guard rawValue.utf8.count <= NotificationSoundOverrides.maximumJSONBytes else {
-            return nil
-        }
-        return NotificationSoundOverrides(jsonString: rawValue)
     }
 }

@@ -12,12 +12,6 @@ struct OpenCodeEventTextAccumulator {
     private var storedTextStartOffsetByPartID: [String: Int] = [:]
     private var emittedCharacterCountByPartID: [String: Int] = [:]
 
-    var retainedTextCharacterCountForTesting: Int {
-        textByPartID.values.reduce(0) { partial, text in
-            partial + text.count
-        }
-    }
-
     mutating func consumeEvent(_ event: [String: Any], sessionID: String) -> [String] {
         guard let type = event["type"] as? String,
               let properties = event["properties"] as? [String: Any],

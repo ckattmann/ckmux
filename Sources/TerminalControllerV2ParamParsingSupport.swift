@@ -44,18 +44,6 @@ extension TerminalController {
         return nil
     }
 
-    nonisolated func v2TrimmedStringMap(_ params: [String: Any], keys: [String]) -> [String: String] {
-        for key in keys {
-            guard let raw = v2StringMap(params, key) else { continue }
-            return raw.reduce(into: [String: String]()) { result, pair in
-                let normalizedKey = pair.key.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !normalizedKey.isEmpty else { return }
-                result[normalizedKey] = pair.value
-            }
-        }
-        return [:]
-    }
-
     nonisolated func v2ActionKey(_ params: [String: Any], _ key: String = "action") -> String? {
         guard let action = v2String(params, key) else { return nil }
         return action.lowercased().replacingOccurrences(of: "-", with: "_")
@@ -63,25 +51,6 @@ extension TerminalController {
 
     nonisolated func v2RawString(_ params: [String: Any], _ key: String) -> String? {
         params[key] as? String
-    }
-
-    nonisolated func v2OptionalTrimmedRawString(_ params: [String: Any], _ key: String) -> String? {
-        let trimmed = v2RawString(params, key)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (trimmed?.isEmpty == false) ? trimmed : nil
-    }
-
-    nonisolated func v2InitialDividerPosition(_ params: [String: Any]) -> (value: Double?, error: V2CallResult?) {
-        guard v2HasNonNullParam(params, "initial_divider_position") else {
-            return (nil, nil)
-        }
-        guard let rawPosition = v2Double(params, "initial_divider_position"),
-              rawPosition.isFinite else {
-            return (
-                nil,
-                .err(code: "invalid_params", message: "initial_divider_position must be numeric", data: nil)
-            )
-        }
-        return (min(max(rawPosition, 0.1), 0.9), nil)
     }
 
     nonisolated func v2UUID(_ params: [String: Any], _ key: String) -> UUID? {
@@ -139,14 +108,6 @@ extension TerminalController {
         return nil
     }
 
-    nonisolated func v2Double(_ params: [String: Any], _ key: String) -> Double? {
-        if let d = params[key] as? Double { return d }
-        if let f = params[key] as? Float { return Double(f) }
-        if let n = params[key] as? NSNumber { return n.doubleValue }
-        if let s = params[key] as? String { return Double(s) }
-        return nil
-    }
-
     nonisolated func v2HasNonNullParam(_ params: [String: Any], _ key: String) -> Bool {
         guard let raw = params[key] else { return false }
         return !(raw is NSNull)
@@ -179,11 +140,6 @@ extension TerminalController {
         }
 
         return nil
-    }
-
-    nonisolated func v2PanelType(_ params: [String: Any], _ key: String) -> PanelType? {
-        guard let s = v2String(params, key) else { return nil }
-        return v2PanelType(rawToken: s)
     }
 
     nonisolated func v2PanelType(rawToken: String) -> PanelType? {

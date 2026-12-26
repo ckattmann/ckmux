@@ -64,17 +64,6 @@ struct VaultSessionFilter: Equatable, Sendable {
         case ended
 
         var id: String { rawValue }
-
-        var label: String {
-            switch self {
-            case .all:
-                return String(localized: "sessionIndex.filter.status.all", defaultValue: "All statuses")
-            case .live:
-                return String(localized: "sessionIndex.filter.status.live", defaultValue: "Live")
-            case .ended:
-                return String(localized: "sessionIndex.filter.status.ended", defaultValue: "Ended")
-            }
-        }
     }
 
     enum DatePreset: String, CaseIterable, Identifiable, Sendable {
@@ -84,19 +73,6 @@ struct VaultSessionFilter: Equatable, Sendable {
         case last30Days
 
         var id: String { rawValue }
-
-        var label: String {
-            switch self {
-            case .anyTime:
-                return String(localized: "sessionIndex.filter.date.anyTime", defaultValue: "Any time")
-            case .today:
-                return String(localized: "sessionIndex.filter.date.today", defaultValue: "Today")
-            case .last7Days:
-                return String(localized: "sessionIndex.filter.date.last7Days", defaultValue: "Last 7 days")
-            case .last30Days:
-                return String(localized: "sessionIndex.filter.date.last30Days", defaultValue: "Last 30 days")
-            }
-        }
 
         /// Earliest `modified` still inside the preset window; nil = unbounded.
         nonisolated func startDate(now: Date, calendar: Calendar) -> Date? {
@@ -120,10 +96,6 @@ struct VaultSessionFilter: Equatable, Sendable {
     var folder: String?
     var datePreset: DatePreset = .anyTime
 
-    var isActive: Bool {
-        agentID != nil || liveness != .all || folder != nil || datePreset != .anyTime
-    }
-
     /// Core predicate with the date boundary already resolved — `build`
     /// resolves it once per pass instead of once per entry.
     nonisolated func matches(
@@ -142,19 +114,6 @@ struct VaultSessionFilter: Equatable, Sendable {
         case .ended:
             return !liveKeys.contains(VaultLiveSessionKeys.key(for: entry))
         }
-    }
-
-    nonisolated func matches(
-        _ entry: SessionEntry,
-        liveKeys: Set<String>,
-        now: Date,
-        calendar: Calendar
-    ) -> Bool {
-        matches(
-            entry,
-            liveKeys: liveKeys,
-            dateStart: datePreset.startDate(now: now, calendar: calendar)
-        )
     }
 }
 

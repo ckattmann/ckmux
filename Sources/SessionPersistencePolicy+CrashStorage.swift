@@ -107,28 +107,6 @@ extension SessionPersistencePolicy {
         return (pruned, removedAny)
     }
 
-    static func isCmuxCrashDiagnosticWindow(
-        _ window: SessionWindowSnapshot,
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        let crashDirectoryComponents = cmuxCrashDirectoryURLs(homeDirectory: homeDirectory, environment: environment)
-            .map { pathComponents(for: $0.path(percentEncoded: false)) }
-        let workspaces = window.tabManager.workspaces
-        guard !workspaces.isEmpty else { return false }
-        var pathCache: [String: Bool] = [:]
-        for workspace in workspaces {
-            guard isCmuxCrashDiagnosticWorkspace(
-                workspace,
-                crashDirectoryComponents: crashDirectoryComponents,
-                pathCache: &pathCache
-            ) else {
-                return false
-            }
-        }
-        return true
-    }
-
     private static func pruningCmuxCrashDiagnosticWorkspaces(
         from window: SessionWindowSnapshot,
         crashDirectoryComponents: [[String]],

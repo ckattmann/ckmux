@@ -4,16 +4,6 @@ import Foundation
 struct RightSidebarRemoteTarget: Equatable, Sendable {
     var windowId: UUID? = nil
     var workspaceId: UUID? = nil
-
-    var isActiveTarget: Bool {
-        windowId == nil && workspaceId == nil
-    }
-}
-
-extension FileExplorerState {
-    var rightSidebarRemoteModeRawValue: String {
-        mode.rawValue
-    }
 }
 
 enum RightSidebarRemoteCommand: Equatable, Sendable {
@@ -35,17 +25,6 @@ struct RightSidebarRemoteRequest: Equatable, Sendable {
 
 struct RightSidebarRemoteParseError: Error, Equatable, Sendable {
     let message: String
-}
-
-struct RightSidebarRemoteState: Equatable, Sendable {
-    let visible: Bool
-    let modeRawValue: String
-}
-
-enum RightSidebarRemoteApplyResult: Equatable, Sendable {
-    case ok
-    case state(RightSidebarRemoteState)
-    case failure(String)
 }
 
 extension RightSidebarRemoteRequest {

@@ -184,19 +184,6 @@ enum RestorableAgentKind: Codable, Hashable, Sendable {
         "\(rawValue)-hook-sessions.json"
     }
 
-    func resumeCommand(
-        sessionId: String,
-        launchCommand: AgentLaunchCommandSnapshot?,
-        workingDirectory: String?
-    ) -> String? {
-        AgentResumeCommandBuilder.resumeShellCommand(
-            kind: self,
-            sessionId: sessionId,
-            launchCommand: launchCommand,
-            workingDirectory: workingDirectory
-        )
-    }
-
     func hookStoreFileURL(
         homeDirectory: String = NSHomeDirectory(),
         environment: [String: String] = ProcessInfo.processInfo.environment

@@ -359,37 +359,5 @@ extension TerminalController: ControlWorkspaceContext {
         return requestedWorkspaceID ?? fallbackTabManager?.selectedTabId
     }
 
-    private func controlRemoteTerminalDockOwner(
-        app: AppDelegate,
-        dock: DockSplitStore,
-        requestedWorkspaceID: UUID
-    ) -> (tabManager: TabManager, workspace: Workspace?)? {
-        guard let tabManager = app.dockReferenceTabManager(for: dock) else { return nil }
-        // Presentation follows the launch workspace carried by the callback,
-        // while the result window follows the Dock that now owns the surface.
-        let workspace = app.tabManagerFor(tabId: requestedWorkspaceID)?
-            .workspacesById[requestedWorkspaceID]
-        return (tabManager, workspace)
-    }
-
     // MARK: - Ref helpers (mint through the shared registry the coordinator owns)
-
-    /// The `workspace:N` ref JSON value for the configure result, minted through
-    /// the same handle registry the coordinator uses so refs stay consistent.
-    private func controlWorkspaceRefValue(_ uuid: UUID) -> JSONValue {
-        .string(controlCommandCoordinator.ensureRef(kind: .workspace, uuid: uuid))
-    }
-
-    /// The `window:N` ref JSON value (or `null` when absent) for the configure
-    /// result.
-    private func controlWindowRefValue(_ uuid: UUID?) -> JSONValue {
-        guard let uuid else { return .null }
-        return .string(controlCommandCoordinator.ensureRef(kind: .window, uuid: uuid))
-    }
-
-    /// The window id JSON value (or `null` when absent).
-    private func controlWindowOrNull(_ uuid: UUID?) -> JSONValue {
-        guard let uuid else { return .null }
-        return .string(uuid.uuidString)
-    }
 }

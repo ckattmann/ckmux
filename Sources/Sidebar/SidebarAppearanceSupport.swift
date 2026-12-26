@@ -98,19 +98,6 @@ func coloredCircleImage(color: NSColor) -> NSImage {
     return image
 }
 
-func sidebarActiveForegroundNSColor(
-    opacity: CGFloat,
-    appAppearance: NSAppearance? = nil
-) -> NSColor {
-    let colorScheme = appAppearance.map {
-        $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? ColorScheme.dark : .light
-    } ?? SidebarAppearanceColorResolver().currentColorScheme()
-    return SidebarAppearanceColorResolver().activeForegroundColor(
-        opacity: opacity,
-        for: colorScheme
-    )
-}
-
 /// The appearance titlebar controls draw over: the terminal backdrop.
 @MainActor
 func titlebarControlAppearance() -> WindowAppearanceSnapshot {
@@ -127,14 +114,6 @@ func titlebarControlAppearance() -> WindowAppearanceSnapshot {
         defaults: .standard,
         colorScheme: AppearanceSettings.currentAmbientColorScheme()
     )
-}
-
-/// Light or dark for chrome drawn over the titlebar, the same choice that
-/// colors the titlebar icons. Shortcut-hint pills there use it so their
-/// palette matches the icons instead of the window appearance.
-@MainActor
-func titlebarControlColorScheme() -> ColorScheme {
-    cmuxReadableColorScheme(for: titlebarControlAppearance().compositedTerminalBackgroundColor)
 }
 
 @MainActor
@@ -323,14 +302,6 @@ struct SidebarRemoteErrorCopyEntry: Equatable {
 }
 
 enum SidebarRemoteErrorCopySupport {
-    static func menuLabel(for entries: [SidebarRemoteErrorCopyEntry]) -> String? {
-        guard !entries.isEmpty else { return nil }
-        if entries.count == 1 {
-            return String(localized: "contextMenu.copyError", defaultValue: "Copy Error")
-        }
-        return String(localized: "contextMenu.copyErrors", defaultValue: "Copy Errors")
-    }
-
     static func clipboardText(for entries: [SidebarRemoteErrorCopyEntry]) -> String? {
         guard !entries.isEmpty else { return nil }
         if entries.count == 1, let entry = entries.first {
@@ -422,13 +393,6 @@ func sidebarSelectedWorkspaceBackgroundNSColor(
         increaseContrast: increaseContrast
     )
     return cmuxCompositedNSColor(fill.color, over: surface)
-}
-
-func sidebarSelectedWorkspaceForegroundNSColor(opacity: CGFloat) -> NSColor {
-    sidebarSelectedWorkspaceForegroundNSColor(
-        on: sidebarSelectedWorkspaceBackgroundNSColor(for: .dark),
-        opacity: opacity
-    )
 }
 
 func sidebarSelectedWorkspaceForegroundNSColor(

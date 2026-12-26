@@ -47,19 +47,6 @@ struct PaneMemoryGuardrailEngine {
         )
     }
 
-    /// User dismissed the banner for `key`; suppress re-firing while it stays
-    /// high. The badge persists until the pane drops below the clear level.
-    mutating func dismiss(_ key: PaneMemoryPaneKey) {
-        dismissedPanes.insert(key)
-    }
-
-    /// The pane's runaway tree was killed; drop its warned/dismissed state so a
-    /// future leak re-warns cleanly.
-    mutating func acknowledgeHandled(_ key: PaneMemoryPaneKey) {
-        warnedPanes.remove(key)
-        dismissedPanes.remove(key)
-    }
-
     mutating func reset() {
         warnedPanes.removeAll()
         dismissedPanes.removeAll()

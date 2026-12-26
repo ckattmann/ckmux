@@ -53,10 +53,6 @@ final class LocalSurfaceProvider: SurfaceProvider {
         SurfaceResourceID(machine: .local, kind: .terminal, key: panelID.uuidString)
     }
 
-    static func resourceID(forBrowserPanel panelID: UUID) -> SurfaceResourceID {
-        SurfaceResourceID(machine: .local, kind: .browser, key: panelID.uuidString)
-    }
-
     /// The resource a pane represents, or nil for pane kinds that are not surfaces
     /// (markdown, file preview, tools, loading placeholders, …).
     func resource(for panel: any Panel, in workspace: Workspace) -> SurfaceResource? {
@@ -128,11 +124,6 @@ final class LocalSurfaceProvider: SurfaceProvider {
     /// A pane left a workspace for good (closed, torn down). Transfers never reach this.
     func panelWillDisappear(panelID: UUID) {
         catalog.endProjections(panelID: panelID)
-    }
-
-    func projectionDidEnd(_ projection: SurfaceProjection) {
-        guard projection.resource.machine.isLocal else { return }
-        catalog.remove(projection.resource)
     }
 
     /// Local materialization moves an existing pane instead of creating one. A late result

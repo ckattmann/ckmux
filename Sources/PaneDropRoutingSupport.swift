@@ -64,38 +64,7 @@ struct PaneDragTransfer: Equatable {
         self.sourcePaneId = sourcePaneId
         self.sourceProcessId = sourceProcessId
     }
-
-    /// Decodes the legacy JSON representation used by older synthetic sources.
-    static func decode(from pasteboard: NSPasteboard) -> PaneDragTransfer? {
-        if let data = pasteboard.data(forType: DragOverlayRoutingPolicy.bonsplitTabTransferType) {
-            return decode(from: data)
-        }
-        if let raw = pasteboard.string(forType: DragOverlayRoutingPolicy.bonsplitTabTransferType) {
-            return decode(from: Data(raw.utf8))
-        }
-        return nil
-    }
-
-    static func decode(from data: Data) -> PaneDragTransfer? {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tab = json["tab"] as? [String: Any],
-              let tabIdRaw = tab["id"] as? String,
-              let tabId = UUID(uuidString: tabIdRaw),
-              let sourcePaneIdRaw = json["sourcePaneId"] as? String,
-              let sourcePaneId = UUID(uuidString: sourcePaneIdRaw) else {
-            return nil
-        }
-
-        let sourceProcessId = (json["sourceProcessId"] as? NSNumber)?.int32Value ?? -1
-        return PaneDragTransfer(
-            tabId: tabId,
-            sourcePaneId: sourcePaneId,
-            sourceProcessId: sourceProcessId
-        )
-    }
 }
-
-typealias TerminalPaneDragTransfer = PaneDragTransfer
 
 @MainActor
 protocol PaneDropRoutingHost: AnyObject {
@@ -164,13 +133,6 @@ enum PaneDropRouting {
         }
     }
 
-    static func overlayFrame(for zone: DropZone, in size: CGSize, topChromeHeight: CGFloat = 0) -> CGRect {
-        overlayFrame(
-            for: zone,
-            in: CGRect(origin: .zero, size: fullPaneSize(for: size, topChromeHeight: topChromeHeight))
-        )
-    }
-
     static func overlayFrame(for zone: DropZone, in bounds: CGRect) -> CGRect {
         let midX = bounds.midX
         let midY = bounds.midY
@@ -216,8 +178,6 @@ enum PaneDropRouting {
     }
 
 }
-
-typealias TerminalPaneDropRouting = PaneDropRouting
 
 /// Shows, moves and hides a pane drop-zone highlight.
 ///

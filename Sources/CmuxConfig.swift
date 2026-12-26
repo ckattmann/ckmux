@@ -567,11 +567,6 @@ enum CmuxButtonIcon: Codable, Sendable, Hashable {
         return preparedImage.fingerprint
     }
 
-    func resolvingRelativeImagePath(relativeToConfig configSourcePath: String?) -> CmuxButtonIcon {
-        guard case .imagePath(let path) = self else { return self }
-        return .imagePath(Self.resolvePath(path, relativeToConfig: configSourcePath))
-    }
-
     private static let maxImageBytes = 1_000_000
 
     private static func emojiScale(in container: KeyedDecodingContainer<CodingKeys>) throws -> Double {
@@ -920,10 +915,6 @@ enum CmuxSurfaceTabBarButtonAction: Sendable, Hashable {
         case .actionReference(let identifier):
             return identifier
         }
-    }
-
-    var defaultIcon: String {
-        defaultButtonIcon.symbolName
     }
 
     var defaultButtonIcon: CmuxButtonIcon {
@@ -1475,18 +1466,6 @@ struct CmuxResolvedConfigAction: Identifiable, Sendable, Hashable {
     }
 
     // Compatibility overload for callers that only track one source path.
-    static func fromDefinition(
-        id: String,
-        definition: CmuxConfigActionDefinition,
-        sourcePath: String?
-    ) -> CmuxResolvedConfigAction? {
-        fromDefinition(
-            id: id,
-            definition: definition,
-            actionSourcePath: sourcePath,
-            iconSourcePath: sourcePath
-        )
-    }
 
     static func fromDefinition(
         id: String,
@@ -2979,10 +2958,6 @@ final class CmuxConfigStore: ObservableObject {
         return (visibleButtons, workspaceCommands)
     }
 
-    func resolvedNewWorkspaceCommand() -> CmuxResolvedCommand? {
-        resolvedNewWorkspaceCommandCache
-    }
-
     func resolvedNewWorkspaceAction() -> CmuxResolvedConfigAction? {
         resolvedNewWorkspaceActionCache
     }
@@ -3447,18 +3422,6 @@ final class CmuxConfigStore: ObservableObject {
         )
         NSLog("[CmuxConfig] %@", issue.logMessage)
         return NewWorkspaceCommandResolution(command: nil, issue: issue)
-    }
-
-    private func resolvedWorkspaceCommand(
-        named commandName: String,
-        settingName: String
-    ) -> CmuxResolvedCommand? {
-        resolvedWorkspaceCommand(
-            named: commandName,
-            settingName: settingName,
-            commands: loadedCommands,
-            sourcePaths: commandSourcePaths
-        )
     }
 
     private func resolvedWorkspaceCommand(

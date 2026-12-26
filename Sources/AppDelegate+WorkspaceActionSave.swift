@@ -281,20 +281,6 @@ extension AppDelegate {
         }
     }
 
-    /// Actions defined in the global config (where saved workspace layouts
-    /// write) are deletable from the UI; project-local and built-in actions
-    /// are not.
-    func isDeletableGlobalAction(
-        _ action: CmuxResolvedConfigAction,
-        cmuxConfigStore: CmuxConfigStore
-    ) -> Bool {
-        guard let sourcePath = action.actionSourcePath else { return false }
-        func canonical(_ path: String) -> String {
-            URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-        }
-        return canonical(sourcePath) == canonical(cmuxConfigStore.globalConfigPath)
-    }
-
     func openWorkspaceLayoutsCustomization() {
         // Open inside cmux's own file editor rather than an external app — the
         // OS-default handler for .json can be Xcode, which is never what

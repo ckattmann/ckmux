@@ -349,40 +349,6 @@ extension ContentView {
         return false
     }
 
-    static func commandPaletteImmediateForkExecutionSnapshot(
-        workspaceId: UUID,
-        panelId: UUID,
-        isRemoteTerminal: Bool,
-        supportedPanelKeys: Set<String>,
-        supportedRemoteContextsByPanelKey: [String: Bool],
-        snapshotFingerprintsByPanelKey: [String: String],
-        executableFingerprintsByPanelKey: [String: String] = [:],
-        resultHadFallbackByPanelKey: [String: Bool] = [:],
-        validatedAtByPanelKey: [String: Date] = [:],
-        now: Date = Date(),
-        liveIndexSnapshot: SessionRestorableAgentSnapshot? = nil,
-        fallbackSnapshot: SessionRestorableAgentSnapshot?,
-        cachedSnapshot: SessionRestorableAgentSnapshot?,
-        allowsAgentContinuation: Bool
-    ) -> SessionRestorableAgentSnapshot? {
-        commandPaletteImmediateForkExecutionSnapshotSelection(
-            workspaceId: workspaceId,
-            panelId: panelId,
-            isRemoteTerminal: isRemoteTerminal,
-            supportedPanelKeys: supportedPanelKeys,
-            supportedRemoteContextsByPanelKey: supportedRemoteContextsByPanelKey,
-            snapshotFingerprintsByPanelKey: snapshotFingerprintsByPanelKey,
-            executableFingerprintsByPanelKey: executableFingerprintsByPanelKey,
-            resultHadFallbackByPanelKey: resultHadFallbackByPanelKey,
-            validatedAtByPanelKey: validatedAtByPanelKey,
-            now: now,
-            liveIndexSnapshot: liveIndexSnapshot,
-            fallbackSnapshot: fallbackSnapshot,
-            cachedSnapshot: cachedSnapshot,
-            allowsAgentContinuation: allowsAgentContinuation
-        )?.snapshot
-    }
-
     static func commandPaletteImmediateForkExecutionSnapshotSelection(
         workspaceId: UUID,
         panelId: UUID,
@@ -574,23 +540,6 @@ enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Senda
         }
     }
 
-    var commandPaletteCommandId: String {
-        switch self {
-        case .right:
-            return "palette.forkAgentConversationRight"
-        case .left:
-            return "palette.forkAgentConversationLeft"
-        case .top:
-            return "palette.forkAgentConversationTop"
-        case .bottom:
-            return "palette.forkAgentConversationBottom"
-        case .newTab:
-            return "palette.forkAgentConversationNewTab"
-        case .newWorkspace:
-            return "palette.forkAgentConversationNewWorkspace"
-        }
-    }
-
     var title: String {
         switch self {
         case .right:
@@ -622,23 +571,6 @@ enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Senda
             return String(localized: "forkConversation.destination.newTab", defaultValue: "New Tab")
         case .newWorkspace:
             return String(localized: "forkConversation.destination.newWorkspace", defaultValue: "New Workspace")
-        }
-    }
-
-    var settingsDescription: String {
-        switch self {
-        case .right:
-            return String(localized: "forkConversation.destination.right.description", defaultValue: "Right-click Fork Conversation creates a split to the right.")
-        case .left:
-            return String(localized: "forkConversation.destination.left.description", defaultValue: "Right-click Fork Conversation creates a split to the left.")
-        case .top:
-            return String(localized: "forkConversation.destination.top.description", defaultValue: "Right-click Fork Conversation creates a split above the current pane.")
-        case .bottom:
-            return String(localized: "forkConversation.destination.bottom.description", defaultValue: "Right-click Fork Conversation creates a split below the current pane.")
-        case .newTab:
-            return String(localized: "forkConversation.destination.newTab.description", defaultValue: "Right-click Fork Conversation creates a sibling tab in the current pane.")
-        case .newWorkspace:
-            return String(localized: "forkConversation.destination.newWorkspace.description", defaultValue: "Right-click Fork Conversation creates a new workspace.")
         }
     }
 

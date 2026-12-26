@@ -34,12 +34,6 @@ extension AppDelegate {
         return windows
     }
 
-    func hasDetachedInspectorWindowForCloseShortcut(event: NSEvent) -> Bool {
-        for window in closeShortcutWindowCandidates(event: event) {
-        }
-        return false
-    }
-
     func handleDetachedInspectorCloseShortcutOutsideMainContext(event: NSEvent) -> Bool {
         guard isCloseTabShortcutEventOrChordPrefix(event) else { return false }
         if matchConfiguredShortcut(event: event, action: .closeTab) {
@@ -81,7 +75,6 @@ extension AppDelegate {
                 sender: sender,
                 allowFallback: Self.allowsWindowFallback(for: action)
             ) else { return false }
-
 
             return false
         }

@@ -324,14 +324,6 @@ final class SidebarAgentUsageCoordinator {
         }
     }
 
-    /// Waits until no sample is scheduled or running (tests use this to
-    /// observe the result of a coalesced sample deterministically).
-    func waitUntilIdle() async {
-        while let task = flushTasks.values.first {
-            await task.value
-        }
-    }
-
     static func sidebarUsage(_ snapshot: AgentUsageSnapshot) -> SidebarAgentUsage {
         SidebarAgentUsage(
             modelName: snapshot.modelDisplayName,

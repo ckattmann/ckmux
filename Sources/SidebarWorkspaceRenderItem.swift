@@ -201,10 +201,6 @@ enum SidebarWorkspaceRenderItem {
         numberedWorkspaceIds(from: renderItems(tabs: tabs, groupsById: groupsById))
     }
 
-    static func memberWorkspaceIdsByGroupId(tabs: [Workspace]) -> [UUID: [UUID]] {
-        memberWorkspaceIdsByGroupId(tabs: tabs, groupsById: nil)
-    }
-
     /// Returns the group membership that is safe for sidebar rendering.
     ///
     /// A workspace may carry a stale group id after a restore or an

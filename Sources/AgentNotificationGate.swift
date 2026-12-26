@@ -102,10 +102,6 @@ struct AgentNotificationMeta {
     static func isValidAgentKindTag(_ value: String) -> Bool {
         NotificationSoundOverrideContext.isValidAgentID(value)
     }
-
-    static func isValidCorrelationKey(_ value: String) -> Bool {
-        UUID(uuidString: value) != nil
-    }
 }
 
 /// Pure delivery decision for agent-tagged notifications. Kept free of any I/O

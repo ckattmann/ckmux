@@ -86,10 +86,6 @@ extension TextBoxInputContainer {
         )
     }
 
-    var isProviderLaunchAwaitingAgentOrCommand: Bool {
-        pendingProviderLaunchAction != nil
-    }
-
     var allowsSubmitActionSelection: Bool {
         Self.allowsSubmitActionSelection(
             pendingProviderLaunchAction: pendingProviderLaunchAction,

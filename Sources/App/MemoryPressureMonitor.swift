@@ -132,21 +132,6 @@ final class MemoryPressureMonitor {
         lastAppliedSampledAt = .distantPast
     }
 
-    func samplePhysicalFootprint(at sampledAt: Date = .now) async {
-        let sample = await Self.captureFootprintSample(
-            footprintSampler: footprintSampler,
-            aggregateSampler: aggregateSampler,
-            at: sampledAt
-        )
-        guard !Task.isCancelled else { return }
-        apply(
-            systemSeverity: heldSystemSeverity(at: sampledAt),
-            physicalFootprintBytes: sample.footprint,
-            aggregateSample: sample.aggregate,
-            sampledAt: sampledAt
-        )
-    }
-
     #if compiler(>=6.2)
     @concurrent
     #else

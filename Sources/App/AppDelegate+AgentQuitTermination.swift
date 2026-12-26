@@ -52,13 +52,6 @@ extension AppDelegate {
         return owners
     }
 
-    /// Only complete Codex process scopes in locally owned panels can be quit targets.
-    func quitAgentTerminationScopes(
-        index: RestorableAgentSessionIndex
-    ) -> [AgentHibernationController.ProcessTerminationScope] {
-        quitAgentTerminationScopes(index: index, owners: localTerminalQuitOwners())
-    }
-
     private func quitAgentTerminationScopes(
         index: RestorableAgentSessionIndex,
         owners: [AgentHibernationPanelKey: QuitOwnerCheck]

@@ -703,14 +703,6 @@ final class SessionIndexStore: ObservableObject {
         }
     }
 
-#if DEBUG
-    func replaceEntriesForTesting(_ entries: [SessionEntry]) {
-        self.entries = entries
-        backfillAgentOrderFromEntries()
-        backfillDirectoryOrderFromEntries()
-    }
-#endif
-
     // MARK: - Directory snapshot cache
 
     private var directorySnapshotCache: [String: DirectorySnapshot] = [:]
@@ -1320,15 +1312,6 @@ final class SessionIndexStore: ObservableObject {
         body: ([String: Any]) -> Bool
     ) -> SessionIndexJSONLReadMetrics {
         SessionIndexJSONLReader().fromStart(url: url, maxBytes: maxBytes, body: body)
-    }
-
-    @discardableResult
-    nonisolated static func forEachJSONLineFromTail(
-        url: URL,
-        maxBytes: Int,
-        body: ([String: Any]) -> Bool
-    ) -> SessionIndexJSONLReadMetrics {
-        SessionIndexJSONLReader().fromTail(url: url, maxBytes: maxBytes, body: body)
     }
 
     // MARK: OpenCode

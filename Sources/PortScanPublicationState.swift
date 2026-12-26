@@ -76,10 +76,6 @@ final class PortScanPublicationState {
         return lastIssuedAgentRevision
     }
 
-    func isCurrentAgentRevision(_ revision: UInt64, workspaceId: UUID) -> Bool {
-        activeAgentLifecycleByWorkspace[workspaceId]?.revision == revision
-    }
-
     func finishAgentLifecycle(workspaceId: UUID, revision: UInt64) {
         guard activeAgentLifecycleByWorkspace[workspaceId]?.revision == revision else { return }
         activeAgentLifecycleByWorkspace.removeValue(forKey: workspaceId)

@@ -69,7 +69,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
     private var contextMenuDidClose: (() -> Void)?
     /// Active inline-rename session; the title is display-only when nil.
     private var renameSession: SidebarRowInlineRenameSession?
-    var isEditing: Bool { renameSession != nil }
     private var pumpCancellables: [AnyCancellable] = []
     private weak var pumpWorkspace: Workspace?
     private var pumpRebuild: (@MainActor () -> Void)?
@@ -187,10 +186,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         applyModel(model)
         needsLayout = true
     }
-
-#if DEBUG
-    var hasOptimisticSelectionForTesting: Bool { optimisticSelection != nil }
-#endif
 
     /// True when a press at this view should not repaint selection (the
     /// close button closes without selecting; the status glyph and checklist
@@ -740,16 +735,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         topDropIndicator.isHidden = !top
         bottomDropIndicator.isHidden = !bottom
     }
-
-#if DEBUG
-    var dropIndicatorPaintForTesting: (top: Bool, bottom: Bool) {
-        (!topDropIndicator.isHidden, !bottomDropIndicator.isHidden)
-    }
-
-    var closeButtonPaintForTesting: (isHidden: Bool, alpha: CGFloat) {
-        (closeButton.isHidden, closeButton.alphaValue)
-    }
-#endif
 
     private func configureStatusSlot(
         model: SidebarWorkspaceRowModel,

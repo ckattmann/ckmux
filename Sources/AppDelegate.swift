@@ -122,18 +122,6 @@ final class ConfiguredGroupActionAsyncWorkspaceObserver {
         return watcher.id
     }
 
-    static func disposePending(tabManager: TabManager, observerId: UUID) {
-        let key = ObjectIdentifier(tabManager)
-        guard pending[key]?.id == observerId else { return }
-        pending[key]?.dispose()
-    }
-
-    static func finishPending(tabManager: TabManager, observerId: UUID, workspaceId: UUID?) {
-        let key = ObjectIdentifier(tabManager)
-        guard let watcher = pending[key], watcher.id == observerId else { return }
-        watcher.finish(workspaceId: workspaceId)
-    }
-
     private init(
         tabManager: TabManager,
         groupId: UUID,
@@ -165,19 +153,6 @@ final class ConfiguredGroupActionAsyncWorkspaceObserver {
             dispose()
             return
         }
-    }
-
-    private func finish(workspaceId: UUID?) {
-        defer { dispose() }
-        guard let workspaceId, let tabManager else { return }
-        guard tabManager.workspaceGroups.contains(where: { $0.id == groupId }) else { return }
-        guard tabManager.tabs.contains(where: { $0.id == workspaceId }) else { return }
-        tabManager.addWorkspaceToGroup(
-            workspaceId: workspaceId,
-            groupId: groupId,
-            placement: placement,
-            referenceWorkspaceId: referenceWorkspaceId
-        )
     }
 
     private func dispose() {
@@ -659,14 +634,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     nonisolated static let persistedWindowGeometrySchemaVersion = 2
     private nonisolated static let persistedWindowGeometryDefaultsKey = SessionSnapshotPersistenceWriter.persistedWindowGeometryDefaultsKey
-#if DEBUG
-    nonisolated static var debugPersistedWindowGeometryDefaultsKey: String { persistedWindowGeometryDefaultsKey }
-
-    private nonisolated static func forgetPersistedWindowGeometryForTestProcess() {
-        UserDefaults.standard.removeObject(forKey: persistedWindowGeometryDefaultsKey)
-        removeLegacyPersistedWindowGeometry()
-    }
-#endif
 
     weak var tabManager: TabManager?
     weak var notificationStore: TerminalNotificationStore?
@@ -808,10 +775,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Applies MDM managed-policy transitions (browser/remote-control) while
     /// the app runs. Installed once from `installManagedPolicyEnforcement()`.
     var managedPolicyEnforcementObserver: ManagedPolicyEnforcementObserver?
-    /// Serializes `DisableCloud` transitions. A lift chains behind the
-    /// teardown it follows, so an in-flight disable can never land after
-    /// discovery has restarted (see `applyManagedCloudPolicy`).
-    var managedCloudPolicyTask: Task<Void, Never>?
     private var reloadConfigurationMenuItemRefreshScheduled = false
     /// Orchestrates per-window cmux config-store reloads + window-title refresh.
     /// Holds `self` weakly through the environment seam to avoid a retain cycle.
@@ -872,9 +835,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var ghosttyGotoSplitPreviousShortcut: StoredShortcut?
     var ghosttyGotoSplitNextShortcut: StoredShortcut?
     private var browserAddressBarFocusedPanelId: UUID?
-    private var browserAddressBarFocusObserver: NSObjectProtocol?
-    private var browserAddressBarBlurObserver: NSObjectProtocol?
-    private var browserWebViewFirstResponderObserver: NSObjectProtocol?
     let updateLog = UpdateLogStore()
     let focusLog = FocusLogStore()
     /// Process-wide identity of the workspace currently being sidebar-dragged in
@@ -977,20 +937,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// Live `cmux diff` viewer subprocesses, keyed by pid, retained until they exit.
     /// Declared outside `#if DEBUG` because process retention is production behavior.
     private var diffViewerProcesses: [Int32: Process] = [:]
-    /// In-flight agent-aware diff launches, keyed so repeated shortcuts do not fan out large baseline parses.
-    var openDiffViewerAgentContextTasks: [String: Task<Void, Never>] = [:]
 #if DEBUG
     private var didSetupJumpUnreadUITest = false
     private var jumpUnreadFocusExpectation: (tabId: UUID, surfaceId: UUID)?
     private var jumpUnreadFocusObserver: NSObjectProtocol?
     private var didSetupTerminalCmdClickUITest = false
-    private var didSetupGotoSplitUITest = false
     private var didSetupBonsplitTabDragUITest = false
     private var didSetupTerminalViewportUITest = false
     private var terminalCmdClickUITestPoller: DispatchSourceTimer?
     private var bonsplitTabDragUITestRecorder: DispatchSourceTimer?
     private var terminalViewportUITestRecorder: TerminalViewportUITestRecorder?
-    private var gotoSplitUITestObservers: [NSObjectProtocol] = []
     private var didSetupMultiWindowNotificationsUITest = false
     private var didSetupDisplayResolutionUITestDiagnostics = false
     private var displayResolutionUITestObservers: [NSObjectProtocol] = []
@@ -1079,7 +1035,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// assert routing without launching a subprocess.
     var debugOpenDiffViewerHandler: (() -> Void)?
     // Keep debug-only windows alive when tests intentionally inject key mismatches.
-    private var debugDetachedContextWindows: [NSWindow] = []
 
     private func childExitKeyboardProbePath() -> String? {
         let env = ProcessInfo.processInfo.environment
@@ -1124,9 +1079,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
     var saveWorkspaceActionTasks: [UUID: Task<Void, Never>] = [:]
     var cloudDiagnosticsWindowController: NSWindowController?
-    /// The in-flight sign-out teardown of that tunnel, so a second sign-out
-    /// replaces rather than stacks it.
-    var cloudTunnelTeardownTask: Task<Void, Never>?
     private var mainWindowControllers: [MainWindowController] = []
 
     /// Tracks the cascade point for new windows, matching Ghostty's upstream algorithm.
@@ -1291,7 +1243,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     let commandPaletteWindowStore = CommandPaletteWindowStore()
     private let mainThreadHangWatchdog: MainThreadHangWatchdog
 
-
 #if DEBUG
     private func pointerString(_ object: AnyObject?) -> String {
         guard let object else { return "nil" }
@@ -1410,8 +1361,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         GhosttyApp.terminalSurfaceRegistry.attachRouteRetirer(self)
     }
     func application(_ application: NSApplication, open urls: [URL]) {
-        #if DEBUG
-        #endif
 
         let promptRequests = urls.compactMap(AgentPromptLaunchRequest.init(url:))
         if !promptRequests.isEmpty {
@@ -1574,7 +1523,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self?.uiTestDiagnosticsWriter.write(stage: "after1s")
         }
 #endif
-
 
         if telemetryEnabled && !isRunningUnderXCTest {
             StartupBreadcrumbLog.append("appDelegate.didFinish.posthog.begin")
@@ -2151,16 +2099,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if Self.shouldSaveSessionSnapshotOnApplicationResign(isTerminatingApp: isTerminatingApp) {
             saveSessionSnapshotAfterLoadingProcessDetectedIndexes(includeScrollback: false)
         }
-    }
-
-    func persistSessionForUpdateRelaunch() {
-        isTerminatingApp = true
-        mainWindowLifecycleCoordinator.cancelAllWindowlessRouteFreezeTasks()
-        _ = saveSessionSnapshotUsingCachedProcessDetectedIndexes(
-            includeScrollback: true,
-            removeWhenEmpty: false
-        )
-        ClosedItemHistoryStore.shared.flushPendingSaves()
     }
 
     func configure(
@@ -4039,7 +3977,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         lifecycleSnapshotObservers.append(sessionResignObserver)
 
-
         registerDisplayReconfigurationCallbackIfNeeded()
         let displayReconfigurationObserver = NotificationCenter.default.addObserver(
             forName: Self.displayReconfigurationNotification,
@@ -4317,16 +4254,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
     }
 
-    func debugBuildSessionSnapshotForTesting(
-        includeScrollback: Bool,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil
-    ) -> AppSessionSnapshot? {
-        buildSessionSnapshot(
-            includeScrollback: includeScrollback,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex
-        )
-    }
-
     func debugSeedSessionSnapshotScrollback(charactersPerTerminal: Int) -> [String: Any] {
         let workspaces = mainWindowRouteSnapshots().flatMap { route in
             route.tabManager.tabs.filter { !$0.isRemoteWorkspace }
@@ -4352,16 +4279,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             && !didApplyStartupSessionRestore
             && !isApplyingSessionRestore
             && !isStartupSessionRestorePending
-    }
-
-    nonisolated static func shouldRunSessionAutosaveTick(
-        isTerminatingApp: Bool,
-        isStartupSessionRestorePending: Bool
-    ) -> Bool {
-        SessionAutosaveCoordinator.shouldRunSessionAutosaveTick(
-            isTerminatingApp: isTerminatingApp,
-            isStartupSessionRestorePending: isStartupSessionRestorePending
-        )
     }
 
     nonisolated static func shouldSaveSessionSnapshotOnApplicationResign(isTerminatingApp _: Bool) -> Bool {
@@ -4510,26 +4427,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         isTerminatingApp && includeScrollback
     }
 
-    nonisolated static func shouldSkipSessionAutosaveForUnchangedFingerprint(
-        isTerminatingApp: Bool,
-        includeScrollback: Bool,
-        previousFingerprint: Int?,
-        currentFingerprint: Int?,
-        lastPersistedAt: Date,
-        now: Date,
-        maximumAutosaveSkippableInterval: TimeInterval = 60
-    ) -> Bool {
-        SessionAutosaveCoordinator.shouldSkipSessionAutosaveForUnchangedFingerprint(
-            isTerminatingApp: isTerminatingApp,
-            includeScrollback: includeScrollback,
-            previousFingerprint: previousFingerprint,
-            currentFingerprint: currentFingerprint,
-            lastPersistedAt: lastPersistedAt,
-            now: now,
-            maximumAutosaveSkippableInterval: maximumAutosaveSkippableInterval
-        )
-    }
-
     private nonisolated static func hashFrame(_ frame: NSRect, into hasher: inout Hasher) {
         let standardized = frame.standardized
         let quantized = [
@@ -4653,23 +4550,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             scrollbackCapturedAt: includeScrollback ? createdAt : nil
         )
         return (snapshot, didRemoveCrashDiagnosticData)
-    }
-
-    func sessionWindowSnapshot(
-        for context: MainWindowContext,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex,
-        surfaceResumeBindingIndex: SurfaceResumeBindingIndex? = nil,
-        downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable: Bool = false
-    ) -> SessionWindowSnapshot {
-        sessionWindowSnapshot(
-            for: registeredMainWindowRouteSnapshot(for: context),
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: surfaceResumeBindingIndex,
-            downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable:
-                downgradeStoredProcessDetectedResumeBindingsWhenDetectionUnavailable
-        )
     }
 
     func sessionWindowSnapshot(
@@ -5025,12 +4905,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// In release builds, once per Mac after the first main window is up. Tests
     /// never see it; debug builds can open it from Help when needed.
     private func presentCloudWelcomeIfNeeded(over window: NSWindow) {}
-
-#if DEBUG
-    func sessionSnapshotForTesting(includeScrollback: Bool = false) -> AppSessionSnapshot? {
-        buildSessionSnapshot(includeScrollback: includeScrollback)
-    }
-#endif
 
     /// Lifted to ``CmuxWindowing/MainWindowSummary``; aliased so existing
     /// `AppDelegate.MainWindowSummary` references stay source-identical.
@@ -5977,32 +5851,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return nil
     }
 
-    func locateGhosttySurface(_ surface: ghostty_surface_t?) -> (windowId: UUID, workspaceId: UUID, panelId: UUID, tabManager: TabManager)? {
-        guard let surface else { return nil }
-        for ctx in mainWindowContexts.values {
-            for ws in ctx.tabManager.tabs {
-                for (panelId, panel) in ws.panels {
-                    guard let terminal = panel as? TerminalPanel else { continue }
-                    if terminal.surface.surface == surface {
-                        return (ctx.windowId, ws.id, panelId, ctx.tabManager)
-                    }
-                }
-            }
-        }
-        for route in recoverableMainWindowRoutes() {
-            guard let manager = route.tabManager else { continue }
-            for ws in manager.tabs {
-                for (panelId, panel) in ws.panels {
-                    guard let terminal = panel as? TerminalPanel else { continue }
-                    if terminal.surface.surface == surface {
-                        return (route.windowId, ws.id, panelId, manager)
-                    }
-                }
-            }
-        }
-        return nil
-    }
-
     func focusMainWindow(windowId: UUID) -> Bool {
         guard let window = mainWindowRouteSnapshot(windowId: windowId)?.window else { return false }
         let didFocus = mainWindowVisibilityController.focus(window, reason: .focusMainWindow)
@@ -6913,21 +6761,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return mainWindowContexts.values.first
     }
 
-    private func activateMainWindowContextForShortcutEvent(_ event: NSEvent) {
-        let preferredWindow = mainWindowForShortcutEvent(event)
-#if DEBUG
-        cmuxDebugLog(
-            "shortcut.activate.pre event=\(NSWindow.keyDescription(event)) preferred={\(debugWindowToken(preferredWindow))} \(debugShortcutRouteSnapshot(event: event))"
-        )
-#endif
-        _ = synchronizeActiveMainWindowContext(preferredWindow: preferredWindow)
-#if DEBUG
-        cmuxDebugLog(
-            "shortcut.activate.post event=\(NSWindow.keyDescription(event)) preferred={\(debugWindowToken(preferredWindow))} \(debugShortcutRouteSnapshot(event: event))"
-        )
-#endif
-    }
-
     @discardableResult
     func toggleSidebarInActiveMainWindow(preferredWindow: NSWindow? = nil) -> Bool {
         func toggle(_ context: MainWindowContext) -> Bool {
@@ -7703,12 +7536,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         mainWindowContext(for: tabManager)?.cmuxConfigStore?.resolvedNewWorkspaceAction() != nil
     }
 
-    func proUpgradeWorkspaceExists(workspaceId: UUID) -> Bool {
-        mainWindowContexts.values.contains { context in
-            context.tabManager.tabs.contains { $0.id == workspaceId }
-        } || (tabManager?.tabs.contains { $0.id == workspaceId } == true)
-    }
-
     private func performNewWorkspaceCreationAction(
         initialSurface: NewWorkspaceInitialSurface,
         preferredTabManager: TabManager?,
@@ -7936,169 +7763,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             openNewMainWindow(nil)
         }
         return true
-    }
-
-    private func proUpgradeWorkspaceContext(workspaceId: UUID) -> (MainWindowContext, Workspace)? {
-        for context in mainWindowContexts.values {
-            if let workspace = context.tabManager.tabs.first(where: { $0.id == workspaceId }) {
-                return (context, workspace)
-            }
-        }
-        if let tabManager,
-           let workspace = tabManager.tabs.first(where: { $0.id == workspaceId }),
-           let context = mainWindowContexts.values.first(where: { $0.tabManager === tabManager }) {
-            return (context, workspace)
-        }
-        return nil
-    }
-
-    /// Resolves a Cloud palette action to the window that opened the palette.
-    /// The tab manager takes precedence so a secondary window cannot fall back
-    /// to another window's selected workspace.
-    func contextForCloudVMCommand(
-        preferredTabManager: TabManager?,
-        preferredWindow: NSWindow?,
-        debugSource: String
-    ) -> MainWindowContext? {
-        preferredTabManager.flatMap { mainWindowContext(for: $0) }
-            ?? preferredWindow.flatMap { contextForMainWindow($0) }
-            ?? preferredMainWindowContextForWorkspaceCreation(event: nil, debugSource: debugSource)
-    }
-
-    enum CurrentCloudVMCommand {
-        case status
-        case fork
-        case snapshot
-        case ports
-        case tools
-        case handoff
-        case promoteTemplate
-
-        var successTitle: String {
-            switch self {
-            case .status:
-                return String(localized: "command.cloudVM.status.result.title", defaultValue: "Cloud VM Status")
-            case .fork:
-                return String(localized: "command.cloudVM.fork.result.title", defaultValue: "Cloud VM Forked")
-            case .snapshot:
-                return String(localized: "command.cloudVM.snapshot.result.title", defaultValue: "Cloud VM Checkpoint")
-            case .ports:
-                return String(localized: "command.cloudVM.ports.result.title", defaultValue: "Cloud VM Ports")
-            case .tools:
-                return String(localized: "command.cloudVM.tools.result.title", defaultValue: "Cloud VM Tools")
-            case .handoff:
-                return String(localized: "command.cloudVM.handoff.result.title", defaultValue: "Cloud VM Handoff")
-            case .promoteTemplate:
-                return String(localized: "command.cloudVM.template.result.title", defaultValue: "Cloud VM Template")
-            }
-        }
-
-        var presentOutputOnSuccess: Bool {
-            switch self {
-            case .fork:
-                return false
-            case .status, .snapshot, .ports, .tools, .handoff, .promoteTemplate:
-                return true
-            }
-        }
-
-        @MainActor var commandPaletteID: String {
-            return ""
-        }
-
-        func arguments(vmId: String) -> [String] {
-            switch self {
-            case .status:
-                return ["vm", "status", vmId]
-            case .fork:
-                return ["vm", "fork", vmId]
-            case .snapshot:
-                return ["vm", "snapshot", vmId]
-            case .ports:
-                return ["vm", "ports", vmId]
-            case .tools:
-                return ["vm", "tools", vmId]
-            case .handoff:
-                return ["vm", "handoff", vmId]
-            case .promoteTemplate:
-                return ["vm", "promote-template", vmId]
-            }
-        }
-    }
-
-    /// Closes every workspace attached to a Cloud VM that no longer exists.
-    /// Deleting a machine from the Cloud panel otherwise leaves a "Connected"
-    /// workspace behind that can never reconnect.
-    func closeWorkspaces(forManagedCloudVMID vmID: String) {
-        let target = vmID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !target.isEmpty else { return }
-        // The sidebar's headless link to that machine has nothing left to talk to.
-    }
-
-    /// The local workspace attached to a cloud machine, through either transport: the
-    /// legacy remote configuration or the cmux-tui binding. Base wins over other
-    /// workspaces of the same machine.
-    func workspace(forCloudVMID vmID: String) -> Workspace? {
-        let target = vmID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !target.isEmpty else { return nil }
-        let candidates = liveWorkspaceIdentityTabManagers(preferredTabManager: tabManager)
-            .flatMap(\.tabs)
-            .filter { $0.cloudVMID?.lowercased() == target }
-        return candidates.first(where: { $0.cloudVMBinding?.isBase == true }) ?? candidates.first
-    }
-
-    /// The workspace that currently hosts a surface, across every window.
-    func workspace(containingSurfaceID surfaceID: UUID) -> Workspace? {
-        for manager in liveWorkspaceIdentityTabManagers(preferredTabManager: tabManager) {
-            if let workspace = manager.tabs.first(where: { $0.panels[surfaceID] != nil }) {
-                return workspace
-            }
-        }
-        return nil
-    }
-
-    /// Why this Mac may no longer use Cloud; selects the detail shown on the
-    /// panes that get disconnected.
-    enum CloudVMAccessEndReason {
-        case signOut
-        case managedPolicy
-    }
-
-    private func currentCloudVMId(tabManager: TabManager) -> String? {
-        guard let workspaceId = tabManager.selectedTabId,
-              let workspace = tabManager.tabs.first(where: { $0.id == workspaceId }) else {
-            return nil
-        }
-        return workspace.cloudVMID
-    }
-
-    private func promptForCloudVMSnapshotId(preferredWindow: NSWindow?) -> String? {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = String(localized: "command.cloudVM.restore.prompt.title", defaultValue: "Restore Cloud VM")
-        alert.informativeText = String(localized: "command.cloudVM.restore.prompt.message", defaultValue: "Paste a checkpoint or snapshot id to restore.")
-        alert.addButton(withTitle: String(localized: "common.restore", defaultValue: "Restore"))
-        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel"))
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.placeholderString = String(localized: "command.cloudVM.restore.prompt.placeholder", defaultValue: "snapshot-id")
-        alert.accessoryView = field
-        let response = alert.runModal()
-        guard response == .alertFirstButtonReturn else { return nil }
-        let snapshotId = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return snapshotId.isEmpty ? nil : snapshotId
-    }
-
-    private func presentCloudVMNotice(title: String, message: String, preferredWindow: NSWindow?) {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = title
-        alert.informativeText = message
-        alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK"))
-        if let preferredWindow {
-            alert.beginSheetModal(for: preferredWindow, completionHandler: nil)
-        } else {
-            _ = alert.runModal()
-        }
     }
 
     func mainWindowContext(for tabManager: TabManager) -> MainWindowContext? {
@@ -8414,69 +8078,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return
         }
         _ = createMainWindow(initialWorkingDirectory: workingDirectory)
-    }
-
-    private func openTerminalDefaultFileRequest(
-        debugSource: String
-    ) {
-        if addWorkspaceInPreferredMainWindow(
-            shouldBringToFront: true,
-            debugSource: debugSource
-        ) != nil {
-            return
-        }
-        _ = createMainWindow(
-        )
-    }
-
-    @discardableResult
-    func pasteTextInPreferredMainWindowFromExternalLink(
-        _ text: String,
-        preferredWindow: NSWindow? = nil,
-        shouldBringToFront: Bool = true,
-        debugSource: String = "externalLink",
-        onSendFailure: (() -> Void)? = nil
-    ) -> Bool {
-        let context: MainWindowContext? = {
-            if let existing = preferredRegisteredMainWindowContext(preferredWindow: preferredWindow) {
-                return existing
-            }
-            let windowId = createMainWindow(initialTerminalInput: "", shouldActivate: shouldBringToFront)
-            return mainWindowContexts.values.first { $0.windowId == windowId }
-        }()
-        guard let context else { return false }
-
-        let window = context.window ?? windowForMainWindowId(context.windowId)
-        if shouldBringToFront, let window {
-            bringToFront(window)
-            setActiveMainWindow(window)
-        }
-
-        guard let workspace = context.tabManager.selectedWorkspace
-            ?? context.tabManager.addWorkspaceIfActive(select: shouldBringToFront, autoWelcomeIfNeeded: false) else {
-            return false
-        }
-        // In a remote tmux mirror workspace, paste targets the existing focused
-        // pane. Do NOT fall back to creating a new surface there: that would
-        // route to a remote `new-window` (a surprising side effect) yet still
-        // have no local pane to deliver the text to.
-        let terminalPanel = workspace.focusedTerminalInputTarget()?.panel
-            ?? (workspace.isRemoteTmuxMirror ? nil : workspace.newTerminalSurfaceInFocusedPane(focus: shouldBringToFront))
-        guard let terminalPanel else { return false }
-
-#if DEBUG
-        cmuxDebugLog("textURL.paste source=\(debugSource) workspace=\(workspace.id.uuidString.prefix(8)) surface=\(terminalPanel.id.uuidString.prefix(8)) chars=\(text.count)")
-#endif
-        if shouldBringToFront {
-            workspace.focusPanel(terminalPanel.id)
-        }
-        sendTextWhenReady(
-            text,
-            to: workspace,
-            preferredPanelId: terminalPanel.id,
-            onFailure: onSendFailure
-        )
-        return true
     }
 
     @discardableResult
@@ -9536,10 +9137,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         menuBarExtraController?.refreshForDebugControls()
     }
 
-    func openTaskManagerWindow() {
-        TaskManagerWindowController.shared.show()
-    }
-
     func captureMainWindowVisibilityRestoreTargetsForApplicationHide() {
         var windows = mainWindowsForVisibilityController()
         // A window can be in the recoverable ledger while its context is being
@@ -9555,10 +9152,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func mainWindowParticipatesInRestoreTopology(_ window: NSWindow) -> Bool {
         mainWindowVisibilityController.participatesInRestoreTopology(window)
-    }
-
-    func dismissMainWindowFromWindowChrome(_ window: NSWindow) {
-        mainWindowVisibilityController.dismissWindows(windows: [window], reason: .titlebarDismiss)
     }
 
     func toggleApplicationVisibilityFromGlobalHotkey() {
@@ -9775,7 +9368,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             agentInboxReplyFieldWindow = nil
         }
     }
-
 
     nonisolated private static func debugShortId(_ id: UUID?) -> String {
         id.map { String($0.uuidString.prefix(5)) } ?? "nil"
@@ -11652,15 +11244,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         titlebarAccessoryController.toggleNotificationsPopover(animated: animated, anchorView: anchorView)
     }
 
-    @discardableResult
-    func dismissNotificationsPopoverIfShown() -> Bool {
-        titlebarAccessoryController.dismissNotificationsPopoverIfShown()
-    }
-
-    func isNotificationsPopoverShown() -> Bool {
-        titlebarAccessoryController.isNotificationsPopoverShown()
-    }
-
     /// Forwards to `notificationNavigation` (the extracted
     /// `NotificationNavigationCoordinator`). The nil-store guard and the
     /// `#if DEBUG` UI-test recorder stay here because they read app-target state
@@ -11718,33 +11301,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         return notificationStore?.notifications.first(where: { $0.id == openedId })
     }
-
-    /// Installs the production responder guards plus the test window-routing override.
-    static func installWindowResponderSwizzlesForTesting() {
-        TextViewUndoRegistrationLifetime.install()
-        _ = didInstallApplicationAccessibilitySwizzle
-        _ = didInstallApplicationSendActionSwizzle
-        _ = didInstallApplicationSendEventSwizzle
-        _ = didInstallWindowKeyEquivalentSwizzle
-        _ = didInstallWindowFirstResponderSwizzle
-        _ = didInstallWindowSendEventSwizzle
-        SwiftUIKeyViewProxyResponderGuard.install()
-#if DEBUG
-        installShortcutRoutingFocusedWindowSwizzleForTesting()
-#endif
-    }
-
-#if DEBUG
-    static func setWindowFirstResponderGuardTesting(currentEvent: NSEvent?, hitView: NSView?) {
-        cmuxFirstResponderGuardCurrentEventOverride = currentEvent
-        cmuxFirstResponderGuardHitViewOverride = hitView
-    }
-
-    static func clearWindowFirstResponderGuardTesting() {
-        cmuxFirstResponderGuardCurrentEventOverride = nil
-        cmuxFirstResponderGuardHitViewOverride = nil
-    }
-#endif
 
     /// Installs event routing and stale SwiftUI proxy guards once during application setup.
     private func installWindowResponderSwizzles() {
@@ -12270,7 +11826,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if NSApp.modalWindow != nil || shortcutRoutingKeyWindow?.attachedSheet != nil {
             return false
         }
-
 
         let normalizedFlags = flags.subtracting([.numericPad, .function, .capsLock])
         let commandPaletteTargetWindow = commandPaletteWindowForShortcutEvent(event)
@@ -12837,7 +12392,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-
         if matchConfiguredShortcut(event: event, action: .newLocalWorkspace) {
 #if DEBUG
             cmuxDebugLog("shortcut.action name=newLocalWorkspace \(debugShortcutRouteSnapshot(event: event))")
@@ -12845,8 +12399,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             performNewLocalWorkspaceAction(event: event, debugSource: "shortcut.ctrlOptCmdN")
             return true
         }
-
-
 
         // New Window: Cmd+Shift+N
         // Handled here instead of relying on SwiftUI's CommandGroup menu item because
@@ -13333,8 +12885,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             AppDelegate.moveMainAreaPaneFocus(.direction(.left), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-#endif
             return true
         }
         if matchConfiguredDirectionalShortcut(
@@ -13352,8 +12902,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             AppDelegate.moveMainAreaPaneFocus(.direction(.right), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-#endif
             return true
         }
         if matchConfiguredDirectionalShortcut(
@@ -13371,8 +12919,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             AppDelegate.moveMainAreaPaneFocus(.direction(.up), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-#endif
             return true
         }
         if matchConfiguredDirectionalShortcut(
@@ -13390,8 +12936,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
             AppDelegate.moveMainAreaPaneFocus(.direction(.down), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-#endif
             return true
         }
 
@@ -13680,10 +13224,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-
-
-
-
         // Safari defaults:
         // - Option+Command+I => Show/Toggle Web Inspector
         // - Option+Command+C => Show JavaScript Console
@@ -13715,8 +13255,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if !didHandle { NSSound.beep() }
             return true
         }
-
-
 
         if matchConfiguredShortcut(event: event, action: .toggleFileEditorWordWrap) { return shortcutFocusedSavingTextView(in: resolvedShortcutEventWindow(event))?.toggleFilePreviewWordWrap() ?? false }
         if matchConfiguredShortcut(event: event, action: .markdownZoomIn) {
@@ -13879,7 +13417,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return accepted ? .acceptedMutation : .rejected
     }
 
-
     func shouldSuppressSplitShortcutForTransientTerminalFocusState(
         direction: SplitDirection? = nil,
         tabManager preferredTabManager: TabManager? = nil
@@ -13920,60 +13457,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-#if DEBUG
-    private func browserFocusStateSnapshot() -> String {
-        let selected = tabManager?.selectedTabId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        let focused = tabManager?.selectedWorkspace?.focusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        let addressBar = browserAddressBarFocusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-        let keyWindow = NSApp.keyWindow?.windowNumber ?? -1
-        let firstResponderType = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        return "selected=\(selected) focused=\(focused) addr=\(addressBar) keyWin=\(keyWindow) fr=\(firstResponderType)"
-    }
-
-    private func redactedDebugURL(_ url: URL?) -> String {
-        guard let url else { return "nil" }
-        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return "<invalid>"
-        }
-        components.user = nil
-        components.password = nil
-        components.query = nil
-        components.fragment = nil
-        return components.string ?? "<redacted>"
-    }
-#endif
-
     func focusedBrowserAddressBarPanelId() -> UUID? {
         browserAddressBarFocusedPanelId
-    }
-
-    private func browserAddressBarShortcutFocusedPanelId(
-        in context: MainWindowContext
-    ) -> UUID? {
-        if let mode = context.keyboardFocusCoordinator.activeRightSidebarMode {
-            guard mode == .dock else { return nil }
-            return existingWindowDock(forWindowId: context.windowId)?
-                .focusedPanelId
-        }
-        return context.tabManager.selectedWorkspace?.focusedPanelId
-    }
-
-    private func browserAddressBarShortcutHostDescription(
-        in context: MainWindowContext
-    ) -> String {
-        if let mode = context.keyboardFocusCoordinator.activeRightSidebarMode {
-            if mode == .dock {
-                return "windowDock=\(context.windowId.uuidString.prefix(5))"
-            }
-            return "rightSidebar=\(mode.rawValue)"
-        }
-        let workspaceId = context.tabManager.selectedWorkspace?.id
-            .uuidString.prefix(5) ?? "nil"
-        return "workspace=\(workspaceId)"
-    }
-
-    private func isBrowserOmnibarResponder(_ responder: NSResponder?) -> Bool {
-        return false
     }
 
     private func controlOmnibarSelectionDelta(
@@ -14121,28 +13606,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return handleCustomShortcut(event: event)
     }
 
-    /// WebKit can consume the configured Find shortcut as a browser find key equivalent before SwiftUI
-    /// command actions run. Keep this pre-menu route narrow so normal menu-backed
-    /// browser shortcuts such as New Workspace, Close Tab, and Reload Page still use AppKit.
-    @discardableResult
-    func handleBrowserSurfaceKeyEquivalentBeforeMainMenu(_ event: NSEvent) -> Bool {
-        if matchConfiguredShortcut(event: event, action: .find) {
-            if performFocusedDockShortcut(
-                .startFind,
-                action: .find,
-                event: event
-            ) {
-                return true
-            }
-            let shortcutWindow = resolvedShortcutEventWindow(event)
-            cmuxRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: shortcutWindow ?? shortcutRoutingKeyWindow); return performFindShortcutInActiveMainWindow(preferredWindow: shortcutWindow)
-        }
-        if matchConfiguredShortcut(event: event, action: .findInDirectory) {
-            return focusFileSearchInActiveMainWindow(preferredWindow: resolvedShortcutEventWindow(event))
-        }
-        return false
-    }
-
     @discardableResult
     func requestRenameWorkspaceViaCommandPalette(preferredWindow: NSWindow? = nil) -> Bool {
         let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
@@ -14247,69 +13710,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     // Debug/test hook: allow socket-driven shortcut simulation to reuse the same shortcut routing
     // logic as the local NSEvent monitor, without relying on AppKit event monitor behavior for
     // synthetic NSEvents.
-    func debugHandleCustomShortcut(event: NSEvent) -> Bool {
-        handleCustomShortcut(event: event)
-    }
 
     // Debug/test hook: mirrors local monitor routing (keyDown + keyUp lifecycle).
-    func debugHandleShortcutMonitorEvent(event: NSEvent) -> Bool {
-        if event.type == .systemDefined {
-            return false
-        }
-        if event.type == .keyDown {
-            return handleCustomShortcut(event: event)
-        }
-        return clearEscapeSuppressionForKeyUp(event: event, consumeIfSuppressed: true)
-    }
-
-    func debugMatchesConfiguredShortcut(
-        event: NSEvent,
-        action: KeyboardShortcutSettings.Action
-    ) -> Bool {
-        matchConfiguredShortcut(event: event, action: action)
-    }
-
-    func debugMarkCommandPaletteOpenPending(window: NSWindow) {
-        markCommandPaletteOpenRequested(for: window)
-    }
-
-    @discardableResult
-    func debugSetCommandPalettePendingOpenAge(window: NSWindow, age: TimeInterval) -> Bool {
-        guard let windowId = mainWindowId(for: window) else { return false }
-        commandPaletteWindowStore.setPendingOpenAge(
-            windowId,
-            now: ProcessInfo.processInfo.systemUptime,
-            age: age
-        )
-        return true
-    }
 
     // Test hook: remap a window context under a detached window key so direct
     // ObjectIdentifier(window) lookups fail and fallback logic is exercised.
-    @discardableResult
-    func debugInjectWindowContextKeyMismatch(windowId: UUID) -> Bool {
-        guard let context = mainWindowContexts.values.first(where: { $0.windowId == windowId }),
-              let window = context.window ?? windowForMainWindowId(windowId) else {
-            return false
-        }
-
-        let detachedWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 16, height: 16),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        debugDetachedContextWindows.append(detachedWindow)
-
-        guard mainWindowLifecycleCoordinator.reindex(
-            context,
-            lookupKey: ObjectIdentifier(detachedWindow)
-        ) else {
-            return false
-        }
-        context.window = window
-        return true
-    }
 #endif
 
     private func findButton(in view: NSView, titled title: String) -> NSButton? {
@@ -14332,47 +13737,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if findStaticText(in: subview, equals: text) {
                 return true
             }
-        }
-        return false
-    }
-
-    @discardableResult
-    func handleBrowserPopupCloseShortcutKeyEquivalent(event: NSEvent, popupWindow: NSWindow) -> Bool {
-        guard event.type == .keyDown else {
-            clearConfiguredShortcutChordState()
-            return false
-        }
-        guard !KeyboardShortcutRecorderActivity.isAnyRecorderActive else {
-            clearConfiguredShortcutChordState()
-            return false
-        }
-
-        let configuredShortcutEventWindowNumber = configuredShortcutChordWindowNumber(for: event)
-        if let pendingConfiguredShortcutChord,
-           pendingConfiguredShortcutChord.windowNumber == configuredShortcutEventWindowNumber {
-            activeConfiguredShortcutChordPrefixForCurrentEvent = pendingConfiguredShortcutChord.firstStroke
-        } else {
-            activeConfiguredShortcutChordPrefixForCurrentEvent = nil
-        }
-        pendingConfiguredShortcutChord = nil
-        defer {
-            activeConfiguredShortcutChordPrefixForCurrentEvent = nil
-            clearShortcutEventFocusContextCache(for: event)
-        }
-
-        if matchConfiguredShortcut(event: event, action: .closeTab) {
-#if DEBUG
-            cmuxDebugLog("popup.panel.closeShortcut close")
-#endif
-            popupWindow.performClose(nil)
-            return true
-        }
-        if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
-           armConfiguredShortcutChordIfNeeded(event: event, actions: [.closeTab]) {
-#if DEBUG
-            cmuxDebugLog("popup.panel.closeShortcut armChord")
-#endif
-            return true
         }
         return false
     }
@@ -14889,10 +14253,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    private func numberedShortcutDigit(event: NSEvent, stroke: ShortcutStroke) -> Int? {
-        shortcutMatcher.numberedDigit(event: event, stroke: stroke)
-    }
-
     private func numberedShortcutDigit(event: NSEvent, shortcut: StoredShortcut) -> Int? {
         shortcutMatcher.numberedDigit(event: event, shortcut: shortcut)
     }
@@ -14983,22 +14343,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
     }
-
-#if DEBUG
-    func scheduleLaunchServicesBundleRegistrationForTesting(
-        bundleURL: URL,
-        scheduler: @escaping (@escaping @Sendable () -> Void) -> Void,
-        register: @escaping (CFURL) -> OSStatus,
-        breadcrumb: @escaping (_ message: String, _ data: [String: Any]) -> Void = { _, _ in }
-    ) {
-        scheduleLaunchServicesBundleRegistration(
-            bundleURL: bundleURL,
-            scheduler: scheduler,
-            register: register,
-            breadcrumb: breadcrumb
-        )
-    }
-#endif
 
     private func enforceSingleInstance() {
         guard let bundleId = Bundle.main.bundleIdentifier else {
@@ -15478,29 +14822,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func closeWindowSnapshotPruningCrashDiagnostics(
-        for route: MainWindowRouteSnapshot,
-        includeScrollback: Bool,
-        restorableAgentIndex: RestorableAgentSessionIndex
-    ) -> (snapshot: SessionWindowSnapshot?, isCrashDiagnostic: Bool) {
-        let windowSnapshot = sessionWindowSnapshot(
-            for: route,
-            includeScrollback: includeScrollback,
-            restorableAgentIndex: restorableAgentIndex
-        )
-        let pruned = SessionPersistencePolicy.pruningCmuxCrashDiagnosticWindows(
-            from: AppSessionSnapshot(
-                version: SessionSnapshotSchema.currentVersion,
-                createdAt: Date().timeIntervalSince1970,
-                windows: [windowSnapshot]
-            )
-        )
-        return (
-            pruned.snapshot?.windows.first,
-            pruned.removedAny && pruned.snapshot == nil
-        )
-    }
-
-    private func closeWindowSnapshotPruningCrashDiagnostics(
         for context: MainWindowContext,
         includeScrollback: Bool,
         restorableAgentIndex: RestorableAgentSessionIndex
@@ -15544,32 +14865,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
     }
 
-    private func recordClosedWindowHistoryIfNeeded(for route: MainWindowRouteSnapshot) {
-        let shouldSuppressClosedWindowHistory = closedWindowHistorySuppressedWindowIds.remove(route.windowId) != nil
-        guard !shouldSuppressClosedWindowHistory,
-              !isTerminatingApp,
-              !isApplyingSessionRestore else {
-            return
-        }
-        let restorableAgentIndex = SharedLiveAgentIndex.shared.currentIndexSchedulingRefresh()
-            ?? RestorableAgentSessionIndex.load()
-        guard let snapshot = closeWindowSnapshotPruningCrashDiagnostics(
-            for: route,
-            includeScrollback: true,
-            restorableAgentIndex: restorableAgentIndex
-        ).snapshot else {
-            return
-        }
-        guard !snapshot.tabManager.workspaces.isEmpty else {
-            return
-        }
-        ClosedItemHistoryStore.shared.push(.window(ClosedWindowHistoryEntry(
-            windowId: route.windowId,
-            snapshot: snapshot,
-            workspaceIds: snapshot.tabManager.workspaces.compactMap(\.workspaceId)
-        )))
-    }
-
     private func recordClosedWindowHistoryIfNeeded(for context: MainWindowContext) {
         recordClosedWindowHistoryIfNeeded(
             windowId: context.windowId,
@@ -15610,21 +14905,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             workspaceIds: snapshot.tabManager.workspaces.compactMap(\.workspaceId)
         )))
     }
-
-#if DEBUG
-    func suppressClosedWindowHistoryForTesting(windowId: UUID) {
-        closedWindowHistorySuppressedWindowIds.insert(windowId)
-    }
-
-    func recordClosedWindowHistoryForTesting(windowId: UUID) {
-        guard let context = mainWindowContexts.values.first(where: { $0.windowId == windowId }) else { return }
-        recordClosedWindowHistoryIfNeeded(for: registeredMainWindowRouteSnapshot(for: context))
-    }
-
-    func isClosedWindowHistorySuppressedForTesting(windowId: UUID) -> Bool {
-        closedWindowHistorySuppressedWindowIds.contains(windowId)
-    }
-#endif
 
     func isMainTerminalWindow(_ window: NSWindow) -> Bool {
         if mainWindowContexts[ObjectIdentifier(window)] != nil {
@@ -15724,17 +15004,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             notification.notificationNavigationSnapshot
         )
     }
-    /// Performs a notification click action. Forwards to the shared
-    /// `NotificationClickPerformer` (which owns the tilde-expansion and
-    /// file-vs-directory reveal logic); `AppDelegate` only supplies the
-    /// `NSWorkspace`/`FileManager` side effect through `FinderRevealing`. Both
-    /// the navigation coordinator and the `UNUserNotificationCenter` delegate
-    /// path reach reveal-in-Finder through this one performer.
-    @discardableResult
-    @MainActor
-    func performTerminalNotificationClickAction(_ action: TerminalNotificationClickAction) -> Bool {
-        notificationClickPerformer.perform(action.notificationNavigationAction)
-    }
 
 #if DEBUG
     func recordJumpUnreadFocusFromModelIfNeeded(
@@ -15806,13 +15075,6 @@ private var cmuxFirstResponderGuardHitViewOverride: NSView?
 private var cmuxFirstResponderGuardCurrentEventContext: NSEvent?
 private var cmuxFirstResponderGuardHitViewContext: NSView?
 private var cmuxFirstResponderGuardContextWindowNumber: Int?
-private var cmuxFieldEditorOwningWebViewAssociationKey: UInt8 = 0
-
-private final class CmuxFieldEditorOwningWebViewBox: NSObject {
-    override init() {
-        super.init()
-    }
-}
 
 private extension NSApplication {
     @objc func cmux_accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
@@ -16414,7 +15676,6 @@ private extension NSWindow {
             }
         }
 
-
         if shouldDispatchCommandPaletteHorizontalArrowViaFirstResponderKeyDown(
             keyCode: event.keyCode,
             firstResponderIsCommandPaletteFieldEditor: firstResponderIsCommandPaletteFieldEditor,
@@ -16428,7 +15689,6 @@ private extension NSWindow {
             }
             return true
         }
-
 
         if shouldDispatchTextBoxInputArrowViaFirstResponderKeyDown(
             keyCode: event.keyCode,
@@ -16634,20 +15894,6 @@ private extension NSWindow {
         return result
     }
 
-    private static func cmuxAllowsPortalSlotTextEntryFocus(_ view: NSView) -> Bool {
-        var current: NSView? = view
-        while let candidate = current {
-            if let textField = candidate as? NSTextField {
-                return textField.isEditable || textField.acceptsFirstResponder
-            }
-            if let textView = candidate as? NSTextView {
-                return textView.isEditable || textView.isSelectable || textView.isFieldEditor
-            }
-            current = candidate.superview
-        }
-        return false
-    }
-
     private static func cmuxCurrentEvent(for window: NSWindow) -> NSEvent? {
 #if DEBUG
         if let override = cmuxFirstResponderGuardCurrentEventOverride {
@@ -16756,9 +16002,3 @@ private extension NSWindow {
 // MARK: - CmuxAppKitSupportUI seam conformance
 
 extension AppDelegate: WindowDecorating {}
-
-/// Internal bridge for key-event routing. The browser ownership implementation
-/// stays private to AppDelegate.swift while the replay guard remains in its
-/// focused source file.
-extension NSWindow {
-}

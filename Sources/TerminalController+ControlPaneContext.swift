@@ -196,7 +196,6 @@ extension TerminalController: ControlPaneContext {
             return .noSourceSurface
         }
 
-
         // Terminal splits check the minimum pane size in
         // `newTerminalSplitOutcome`; other panel types check it here (#15371).
         if panelType != .terminal, !ws.isRemoteTmuxMirror,
@@ -260,25 +259,6 @@ extension TerminalController: ControlPaneContext {
     }
 
     private func panelType(forRawToken raw: String) -> PanelType? { v2PanelType(rawToken: raw) }
-    /// The byte-faithful twin of `v2BrowserDisabledExternalOpenResult`, mapped
-    /// onto ``ControlPaneCreateResolution``.
-    private func browserDisabledCreateResolution(
-        rawURL: String?,
-        url: URL?,
-        tabManager: TabManager?
-    ) -> ControlPaneCreateResolution {
-        if let rawURL, url == nil {
-            return .browserDisabledInvalidURL(rawURL: rawURL)
-        }
-        guard let url else {
-            return .browserDisabledNoURL
-        }
-        guard NSWorkspace.shared.open(url) else {
-            return .browserDisabledExternalOpenFailed(url: url.absoluteString)
-        }
-        let windowId = v2ResolveWindowId(tabManager: tabManager)
-        return .browserDisabledOpenedExternally(windowID: windowId, url: url.absoluteString)
-    }
 
     // MARK: - resize
 

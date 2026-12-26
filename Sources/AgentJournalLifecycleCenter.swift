@@ -248,11 +248,6 @@ final class AgentJournalLifecycleCenter: Sendable {
         lazyStore?.close()
     }
 
-    /// Whether the journal is configured (a database URL resolved). The
-    /// store itself opens lazily off-main on first append/consume; this
-    /// check never opens it, so it is safe from any context.
-    var isAvailable: Bool { lazyStore != nil }
-
     /// Full body of the `agent_journal_append` socket verb: decode, commit
     /// durably, enqueue reduction, and reply with the committed sequence.
     ///
@@ -348,16 +343,6 @@ final class AgentJournalLifecycleCenter: Sendable {
     /// fold deduplicates by sequence, and only replay-safe phases repaint.
     func noteStartupReplayReady() {
         operations?.yield(.startupReplay)
-    }
-
-    /// Enqueues lifecycle observations without blocking the main actor or creating a hook process.
-    func observe(_ draft: AgentJournalEventDraft) {
-        operations?.yield(.submit(draft, nil))
-    }
-
-    /// Uses the same durable semantic gate for actionable Feed delivery.
-    func admitNotification(_ draft: AgentJournalEventDraft) async -> Bool {
-        await admit { .submit(draft, $0) }
     }
 
     func observeFeed(_ input: AgentFeedSemanticInput) {

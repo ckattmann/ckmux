@@ -78,10 +78,6 @@ enum WorkspaceSurfaceIdentifierClipboardText {
         CmuxNavigationURLRequest.paneLink(workspaceId: workspaceId, paneId: paneId)
     }
 
-    static func makeSurfaceLink(workspaceId: UUID, surfaceId: UUID) -> String {
-        CmuxNavigationURLRequest.surfaceLink(workspaceId: workspaceId, surfaceId: surfaceId)
-    }
-
     static func makeSurfaceLink(
         workspaceId: UUID,
         surfaceId: UUID,
@@ -140,10 +136,6 @@ enum WorkspaceSurfaceIdentifierClipboardText {
         }
         lines.append("workspace_id=\(workspaceId.uuidString)")
         return lines.joined(separator: "\n")
-    }
-
-    static func make(workspaceIds: [UUID]) -> String {
-        workspaceIds.map { make(workspaceId: $0) }.joined(separator: "\n\n")
     }
 
     static func make(workspaces: [(id: UUID, ref: String?)]) -> String {

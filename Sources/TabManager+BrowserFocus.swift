@@ -20,19 +20,4 @@ extension TabManager {
         return panel
     }
 
-    @discardableResult
-    func zoomInFocusedTextFilePreview() -> Bool {
-        performFocusedTextFilePreviewZoom { $0.zoomTextPreviewIn() } ?? false
-    }
-
-    @discardableResult
-    func zoomOutFocusedTextFilePreview() -> Bool {
-        performFocusedTextFilePreviewZoom { $0.zoomTextPreviewOut() } ?? false
-    }
-
-    @discardableResult
-    func resetZoomFocusedTextFilePreview() -> Bool {
-        performFocusedTextFilePreviewZoom { $0.resetTextPreviewZoom() } ?? false
-    }
-
 }

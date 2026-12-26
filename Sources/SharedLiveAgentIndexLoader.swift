@@ -63,10 +63,6 @@ struct SharedLiveAgentIndexLoader {
         ).loadResultSynchronously()
     }
 
-    func loadSynchronously() -> RestorableAgentSessionIndex {
-        loadResultSynchronously().index
-    }
-
     func loadResultSynchronously() -> LoadResult {
         let resolvedRegistry = registry
             ?? CmuxVaultAgentRegistry.load(homeDirectory: homeDirectory, fileManager: fileManager)

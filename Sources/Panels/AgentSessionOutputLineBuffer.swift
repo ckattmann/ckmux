@@ -5,10 +5,6 @@ struct AgentSessionOutputLineBuffer {
 
     private var buffer = Data()
 
-    var bufferedByteCountForTesting: Int {
-        buffer.count
-    }
-
     mutating func append(_ data: Data) -> [String] {
         var lines: [String] = []
         var cursor = data.startIndex

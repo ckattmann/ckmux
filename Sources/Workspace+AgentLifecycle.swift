@@ -49,22 +49,6 @@ extension Workspace {
         )
     }
 
-    nonisolated static func repairedLegacyHermesSessionPanelSnapshot(
-        _ snapshot: SessionPanelSnapshot,
-        workspaceId: UUID?,
-        recover: LegacyHermesSessionRecovery
-    ) -> SessionPanelSnapshot {
-        repairedLegacyHermesSessionPanelSnapshot(
-            snapshot,
-            workspaceId: workspaceId,
-            resolve: { workspaceId, surfaceId, corruptSessionId in
-                recover(workspaceId, surfaceId, corruptSessionId)
-                    .map(LegacyHermesSessionResolution.recovered)
-                    ?? .missing
-            }
-        )
-    }
-
     private nonisolated static func repairedLegacyHermesSessionPanelSnapshot(
         _ snapshot: SessionPanelSnapshot,
         workspaceId: UUID?,
@@ -711,16 +695,6 @@ extension Workspace {
             }
         }
         deferredAgentResumeRestoresByPanelId.removeAll()
-    }
-
-    /// Uses the most recent completed index when a refresh could not settle.
-    /// A missing refreshed index means the scan was inconclusive, not that the
-    /// previously loaded session index is stale.
-    nonisolated static func deferredResumeIndex(
-        refreshed: RestorableAgentSessionIndex?,
-        lastKnown: RestorableAgentSessionIndex?
-    ) -> RestorableAgentSessionIndex? {
-        refreshed ?? lastKnown
     }
 
     func agentHibernationLifecycleState(

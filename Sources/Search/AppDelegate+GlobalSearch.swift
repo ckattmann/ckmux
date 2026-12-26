@@ -186,37 +186,4 @@ extension AppDelegate {
             tabManager.focusSurface(tabId: workspace.id, surfaceId: panelID)
         }
     }
-
-    private func applyMarkdownInlineSearch(query: String, hit: SearchIndexHit, to panel: MarkdownPanel) {
-        guard let needle = GlobalSearchInlineSearch.needle(for: query, hit: hit) else { return }
-        panel.applySearchNeedle(needle)
-    }
-
-    /// Opens the surface find bar on the needle, the same entry point Cmd+F
-    /// uses. Ghostty searches screen and history on its own thread, scrolls to
-    /// the match and highlights it.
-    private func applyTerminalInlineSearch(query: String, hit: SearchIndexHit, to panel: TerminalPanel) {
-        guard let needle = GlobalSearchInlineSearch.needle(for: query, hit: hit) else { return }
-        _ = startOrFocusTerminalSearch(panel.surface, initialNeedle: needle)
-    }
-}
-
-enum GlobalSearchInlineSearch {
-    static func browserNeedle(for query: String, hit: SearchIndexHit) -> String? {
-        needle(for: query, hit: hit)
-    }
-
-    static func needle(for query: String, hit: SearchIndexHit) -> String? {
-        let tokens = SearchIndex.queryTokens(for: query)
-        guard !tokens.isEmpty else { return nil }
-
-        let hitText = [
-            hit.snippet,
-            hit.title,
-            hit.location,
-            hit.anchor
-        ].joined(separator: "\n").lowercased()
-
-        return tokens.first { hitText.contains($0) } ?? tokens[0]
-    }
 }

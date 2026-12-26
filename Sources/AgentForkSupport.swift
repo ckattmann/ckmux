@@ -3,32 +3,6 @@ import Foundation
 import CMUXAgentLaunch
 import Darwin
 
-/// Coordinates cancellation with `Process.run()`: Foundation raises an
-/// Objective-C exception if termination APIs touch a task before launch.
-/// Callers own synchronization because the same gate is mutated with adjacent
-/// process cancellation state.
-struct ProcessTerminationGate: Sendable {
-    private var didLaunch = false
-    private var didFinish = false
-    private var terminationRequested = false
-
-    mutating func requestTermination() -> Bool {
-        guard !didFinish else { return false }
-        terminationRequested = true
-        return didLaunch
-    }
-
-    mutating func markLaunched() -> Bool {
-        guard !didFinish else { return false }
-        didLaunch = true
-        return terminationRequested
-    }
-
-    mutating func markFinished() {
-        didFinish = true
-    }
-}
-
 enum AgentForkSupport {
     typealias ForkValidationExecutableResolution = (
         status: String,
@@ -77,22 +51,6 @@ enum AgentForkSupport {
     static let commandTerminateTimeoutNanoseconds: Int64 = 500_000_000
     static let executableIdentityResolutionTimeoutNanoseconds: UInt64 = 3_000_000_000
     static let commandOutputMaximumBytes = 64 * 1024
-
-    static func supportsFork(
-        snapshot: SessionRestorableAgentSnapshot,
-        isRemoteContext: Bool = false,
-        probeOutputTimeoutNanoseconds: Int64 = commandOutputTimeoutNanoseconds
-    ) async -> Bool {
-        let executableIdentityResolver = AgentForkExecutableIdentityResolver()
-        let forkCapabilityProbeCache = ForkCapabilityProbeResultCache()
-        return await supportsFork(
-            snapshot: snapshot,
-            isRemoteContext: isRemoteContext,
-            executableIdentityResolver: executableIdentityResolver,
-            forkCapabilityProbeCache: forkCapabilityProbeCache,
-            probeOutputTimeoutNanoseconds: probeOutputTimeoutNanoseconds
-        )
-    }
 
     static func supportsFork(
         snapshot: SessionRestorableAgentSnapshot,
@@ -800,18 +758,6 @@ enum AgentForkSupport {
     }
 
     static func forkValidationExecutableFingerprint(
-        snapshot: SessionRestorableAgentSnapshot,
-        isRemoteContext: Bool = false
-    ) -> String {
-        forkValidationExecutableFingerprint(
-            forkValidationExecutableResolution(
-                snapshot: snapshot,
-                isRemoteContext: isRemoteContext
-            )
-        )
-    }
-
-    static func forkValidationExecutableFingerprint(
         _ executableResolution: ForkValidationExecutableResolution
     ) -> String {
         let parts: [String] = [
@@ -822,23 +768,6 @@ enum AgentForkSupport {
             executableResolution.watchDirectories.joined(separator: "\u{1f}")
         ]
         return parts.joined(separator: "\u{1e}")
-    }
-
-    static func forkValidationExecutableIdentity(
-        snapshot: SessionRestorableAgentSnapshot,
-        isRemoteContext: Bool = false
-    ) -> (lookupPath: String, realPath: String, cachePart: String)? {
-        let resolution = forkValidationExecutableResolution(
-            snapshot: snapshot,
-            isRemoteContext: isRemoteContext
-        )
-        guard resolution.status == "resolved",
-              let lookupPath = resolution.lookupPath,
-              let realPath = resolution.realPath,
-              let cachePart = resolution.cachePart else {
-            return nil
-        }
-        return (lookupPath, realPath, cachePart)
     }
 
     private static func resolvedProbeExecutable(

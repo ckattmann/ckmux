@@ -202,16 +202,6 @@ struct MarkdownWebRenderer: NSViewRepresentable {
         private var pendingShellBaseURL: URL?
         private let navigationPolicy = MarkdownViewerNavigationPolicy()
 
-#if DEBUG
-        var isShellLoadingForTesting: Bool {
-            isShellLoading
-        }
-
-        var webContentProcessRecoveryAttemptsForTesting: Int {
-            webContentProcessRecoveryAttempts
-        }
-#endif
-
         func bind(panelId: UUID, workspaceId: UUID, filePath: String) {
             self.panelId = panelId
             self.workspaceId = workspaceId
@@ -578,10 +568,6 @@ struct MarkdownWebRenderer: NSViewRepresentable {
             for load in loads {
                 load.cancel()
             }
-        }
-
-        func cancelLocalImageLoads() {
-            cancelImageLoads()
         }
 
         private func imageLoadTask(for requestURL: URL) -> Task<ImageLoadResult, Never> {

@@ -50,26 +50,6 @@ final class CodeRouterHandoffArmGrantStore: Sendable {
         self.monotonicNowNanoseconds = monotonicNowNanoseconds
     }
 
-    /// Replaces the pending grant for this PID with one current arm.
-    @discardableResult
-    func arm(
-        token: SocketPeerAuditToken,
-        processStartTime: SocketPeerProcessStartTime,
-        authorizationGeneration: UInt64,
-        sessionBinding: CodeRouterHandoffSessionBinding,
-        capabilityNonce: Data,
-        clientChallenge: Data
-    ) -> Bool {
-        armWithResult(
-            token: token,
-            processStartTime: processStartTime,
-            authorizationGeneration: authorizationGeneration,
-            sessionBinding: sessionBinding,
-            capabilityNonce: capabilityNonce,
-            clientChallenge: clientChallenge
-        ) == .armed
-    }
-
     func armWithResult(
         token: SocketPeerAuditToken,
         processStartTime: SocketPeerProcessStartTime,
@@ -117,38 +97,6 @@ final class CodeRouterHandoffArmGrantStore: Sendable {
         }
     }
 
-    /// Atomically consumes a valid arm for a post-`exec` peer token.
-    ///
-    /// A same-PID attempt always retires its grant. This makes unchanged-token
-    /// attempts and malformed launch sequences non-replayable.
-    func consume(
-        token: SocketPeerAuditToken,
-        processStartTime: SocketPeerProcessStartTime,
-        authorizationGeneration: UInt64,
-        currentSessionBinding: CodeRouterHandoffSessionBinding
-    ) -> CodeRouterHandoffSessionBinding? {
-        let now = monotonicNowNanoseconds()
-        return state.withLock { state in
-            Self.removeExpiredGrants(from: &state, now: now)
-            guard let grant = state.grantsByProcessID.removeValue(
-                forKey: token.processID
-            ) else {
-                return nil
-            }
-            guard Self.isValid(
-                grant,
-                for: token,
-                processStartTime: processStartTime,
-                authorizationGeneration: authorizationGeneration,
-                currentSessionBinding: currentSessionBinding,
-                now: now
-            ) else {
-                return nil
-            }
-            return grant.sessionBinding
-        }
-    }
-
     /// Checks that a grant can begin the post-`exec` challenge without
     /// consuming it. Only the matching completion frame consumes the grant.
     func sessionBindingForBegin(
@@ -172,14 +120,6 @@ final class CodeRouterHandoffArmGrantStore: Sendable {
                 return nil
             }
             return grant.sessionBinding
-        }
-    }
-
-    var pendingGrantCount: Int {
-        let now = monotonicNowNanoseconds()
-        return state.withLock { state in
-            Self.removeExpiredGrants(from: &state, now: now)
-            return state.grantsByProcessID.count
         }
     }
 

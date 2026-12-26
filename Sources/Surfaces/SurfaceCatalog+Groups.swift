@@ -16,10 +16,6 @@ struct SurfaceResourceGroup: Hashable, Codable, Sendable {
     var resources: [SurfaceResourceID] { placements.map(\.resource) }
     var isEmpty: Bool { placements.isEmpty }
 
-    func withRemoteWorkspaceID(_ id: String?) -> Self {
-        SurfaceResourceGroup(title: title, placements: placements, remoteWorkspaceID: id ?? remoteWorkspaceID, representsWorkspace: representsWorkspace)
-    }
-
     init(title: String, resources: [SurfaceResourceID], remoteWorkspaceID: String? = nil) {
         self.init(
             title: title,
@@ -86,28 +82,9 @@ struct SurfaceResourceGroup: Hashable, Codable, Sendable {
     }
 }
 
-
 extension SurfaceCatalog {
     /// Finds the pane hosting a panel, so the rest of a group can join it as tabs.
     typealias PaneLookup = @MainActor (_ panelID: UUID, _ workspaceID: UUID) -> String?
-
-    /// Projects a group: the first resource lands at `destination`, every following
-    /// one becomes a tab in the pane the first one created.
-    @discardableResult
-    func projectGroup(
-        _ ids: [SurfaceResourceID],
-        into destination: SurfaceDestination,
-        focus: Bool,
-        remoteWorkspaceID: String? = nil,
-        paneLookup: PaneLookup = { panelID, workspaceID in SurfacePaneFactory.paneID(ofPanel: panelID, in: workspaceID) }
-    ) async throws -> [SurfaceProjection] {
-        try await projectGroup(
-            SurfaceResourceGroup(title: "", resources: ids, remoteWorkspaceID: remoteWorkspaceID),
-            into: destination,
-            focus: focus,
-            paneLookup: paneLookup
-        )
-    }
 
     @discardableResult
     func projectGroup(
@@ -145,63 +122,5 @@ extension SurfaceCatalog {
         if projected.isEmpty, let firstError { throw firstError }
         if projected.isEmpty { throw SurfaceCatalogError.destinationNotFound("empty group") }
         return projected
-    }
-
-    struct NewWorkspaceHost {
-        var create: @MainActor (_ title: String, _ focus: Bool) throws -> (workspaceID: UUID, starterPanelID: UUID?)
-        var paneLookup: PaneLookup
-        var closeStarter: @MainActor (_ panelID: UUID, _ workspaceID: UUID) -> Void
-
-        @MainActor
-        static let app = NewWorkspaceHost(
-            create: { title, focus in try SurfacePaneFactory.createLocalWorkspace(title: title, titleSource: .auto, focus: focus) },
-            paneLookup: { panelID, workspaceID in SurfacePaneFactory.paneID(ofPanel: panelID, in: workspaceID) },
-            closeStarter: { panelID, workspaceID in SurfacePaneFactory.close(panelID: panelID, in: workspaceID) }
-        )
-    }
-
-    /// Opens a group as a new local workspace with every resource as its own pane,
-    /// alternating right and down splits.
-    @discardableResult
-    func projectGroupAsNewLocalWorkspace(
-        _ group: SurfaceResourceGroup,
-        title: String,
-        focus: Bool,
-        host: NewWorkspaceHost
-    ) async throws -> (workspaceID: UUID, projections: [SurfaceProjection]) {
-        guard !group.resources.isEmpty else { throw SurfaceCatalogError.destinationNotFound("empty group") }
-        let created = try host.create(title, focus)
-        var projected: [SurfaceProjection] = []
-        var firstError: Error?
-        var lastPane: String?
-        for (index, member) in group.placements.enumerated() {
-            let target: SurfaceDestination
-            if let lastPane {
-                let direction: SurfaceSplitDirection = index % 2 == 1 ? .right : .down
-                target = .split(workspaceID: created.workspaceID, paneID: lastPane, direction: direction)
-            } else {
-                target = .workspace(id: created.workspaceID, placement: .split)
-            }
-            do {
-                let result = try await project(
-                    member.resource,
-                    into: target,
-                    focus: projected.isEmpty && focus,
-                    reuseExisting: false
-                )
-                if projected.isEmpty, let starter = created.starterPanelID, starter != result.projection.panelID {
-                    host.closeStarter(starter, created.workspaceID)
-                }
-                projected.append(result.projection)
-                lastPane = host.paneLookup(result.projection.panelID, created.workspaceID) ?? lastPane
-            } catch {
-                if firstError == nil { firstError = error }
-            }
-        }
-        if projected.isEmpty {
-            if let starter = created.starterPanelID { host.closeStarter(starter, created.workspaceID) }
-            throw firstError ?? SurfaceCatalogError.destinationNotFound("empty group")
-        }
-        return (created.workspaceID, projected)
     }
 }

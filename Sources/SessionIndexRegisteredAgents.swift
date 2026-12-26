@@ -378,32 +378,6 @@ extension SessionIndexStore {
         needle: String,
         cwdFilter: String?,
         offset: Int,
-        limit: Int
-    ) async -> [SessionEntry] {
-        if registration.isBuiltInMuse {
-            return loadMuseEntries(
-                registration: registration,
-                needle: needle,
-                cwdFilter: cwdFilter,
-                offset: offset,
-                limit: limit,
-                errorBag: ErrorBag()
-            )
-        }
-        return await loadFileBackedRegisteredAgentEntries(
-            registration: registration,
-            needle: needle,
-            cwdFilter: cwdFilter,
-            offset: offset,
-            limit: limit
-        )
-    }
-
-    nonisolated static func loadRegisteredAgentEntries(
-        registration: CmuxVaultAgentRegistration,
-        needle: String,
-        cwdFilter: String?,
-        offset: Int,
         limit: Int,
         errorBag: ErrorBag = ErrorBag(),
         ampSessionRepository: any AmpHookSessionReading

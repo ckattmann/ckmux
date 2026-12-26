@@ -322,15 +322,6 @@ enum VSCodeServeWebURLBuilder {
         }
         return nil
     }
-
-    static func openFolderURL(baseWebUIURL: URL, directoryPath: String) -> URL? {
-        var components = URLComponents(url: baseWebUIURL, resolvingAgainstBaseURL: false)
-        var queryItems = components?.queryItems ?? []
-        queryItems.removeAll { $0.name == "folder" }
-        queryItems.append(URLQueryItem(name: "folder", value: directoryPath))
-        components?.queryItems = queryItems
-        return components?.url
-    }
 }
 
 struct VSCodeCLILaunchConfiguration {
@@ -512,34 +503,6 @@ final class VSCodeServeWebController {
         self.launchProcessOverride = launchProcessOverride
     }
 
-#if DEBUG
-    static func makeForTesting(
-        launchProcessOverride: @escaping (URL, UInt64) -> (process: Process, url: URL)?
-    ) -> VSCodeServeWebController {
-        VSCodeServeWebController(launchProcessOverride: launchProcessOverride)
-    }
-
-    func trackConnectionTokenFileForTesting(
-        _ connectionTokenFileURL: URL,
-        setAsLaunchingProcess: Bool = false,
-        setAsServeWebProcess: Bool = false
-    ) {
-        let process = Process()
-        queue.sync {
-            if setAsLaunchingProcess {
-                self.launchingProcess = process
-            }
-            if setAsServeWebProcess {
-                self.serveWebProcess = process
-            }
-            if !setAsLaunchingProcess && !setAsServeWebProcess {
-                self.testingTrackedProcesses.append(process)
-            }
-            self.connectionTokenFilesByProcessID[ObjectIdentifier(process)] = connectionTokenFileURL
-        }
-    }
-#endif
-
     func ensureServeWebURL(vscodeApplicationURL: URL, completion: @escaping (URL?) -> Void) {
         queue.async {
             if let process = self.serveWebProcess,
@@ -672,14 +635,6 @@ final class VSCodeServeWebController {
     func restart(vscodeApplicationURL: URL, completion: @escaping (URL?) -> Void) {
         stop()
         ensureServeWebURL(vscodeApplicationURL: vscodeApplicationURL, completion: completion)
-    }
-
-    func isServeWebURL(_ candidateURL: URL?) -> Bool {
-        guard let candidateURL else { return false }
-        let serveWebURL = queue.sync {
-            self.serveWebURL
-        }
-        return Self.urlsShareLoopbackOrigin(candidateURL, serveWebURL)
     }
 
     private func launchServeWebProcess(
@@ -847,18 +802,6 @@ final class VSCodeServeWebController {
 
     private static func removeConnectionTokenFile(at url: URL) {
         try? FileManager.default.removeItem(at: url)
-    }
-
-    private static func urlsShareLoopbackOrigin(_ lhs: URL, _ rhs: URL?) -> Bool {
-        guard let rhs else { return false }
-        guard lhs.scheme?.lowercased() == "http",
-              rhs.scheme?.lowercased() == "http" else {
-            return false
-        }
-        guard lhs.port == rhs.port, lhs.port != nil else { return false }
-        guard let lhsHost = lhs.host, let rhsHost = rhs.host else { return false }
-        return RemoteLoopbackProxyAlias.isLoopbackHost(lhsHost)
-            && RemoteLoopbackProxyAlias.isLoopbackHost(rhsHost)
     }
 }
 

@@ -172,21 +172,6 @@ extension SurfaceResumeApprovalStore {
     static func validRecordsLookup(
         fileURL: URL = defaultURL(),
         fileManager: FileManager = .default,
-        signingSecret: Data? = nil
-    ) -> SurfaceResumeApprovalLookup<[SurfaceResumeApprovalRecord]> {
-        validRecordsLookup(
-            fileURL: fileURL,
-            fileManager: fileManager,
-            signingSecretResolution: signingSecretResolution(
-                explicit: signingSecret,
-                fileManager: fileManager
-            )
-        )
-    }
-
-    static func validRecordsLookup(
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default,
         signingSecretResolution: SurfaceResumeApprovalSigningSecretResolution
     ) -> SurfaceResumeApprovalLookup<[SurfaceResumeApprovalRecord]> {
         switch signingSecretResolution {
@@ -200,35 +185,6 @@ extension SurfaceResumeApprovalStore {
                 signingSecret: signingSecret
             ))
         }
-    }
-
-    static func matchingRecord(
-        for binding: SurfaceResumeBindingSnapshot,
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default,
-        signingSecret: Data
-    ) -> SurfaceResumeApprovalRecord? {
-        bestRecord(
-            in: validRecords(fileURL: fileURL, fileManager: fileManager, signingSecret: signingSecret),
-            matching: binding
-        )
-    }
-
-    static func matchingRecordLookup(
-        for binding: SurfaceResumeBindingSnapshot,
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default,
-        signingSecret: Data? = nil
-    ) -> SurfaceResumeApprovalLookup<SurfaceResumeApprovalRecord?> {
-        matchingRecordLookup(
-            for: binding,
-            fileURL: fileURL,
-            fileManager: fileManager,
-            signingSecretResolution: signingSecretResolution(
-                explicit: signingSecret,
-                fileManager: fileManager
-            )
-        )
     }
 
     static func matchingRecordLookup(
@@ -247,28 +203,6 @@ extension SurfaceResumeApprovalStore {
         case let .resolved(records):
             return .resolved(bestRecord(in: records, matching: binding))
         }
-    }
-
-    static func applyingStoredApproval(
-        to binding: SurfaceResumeBindingSnapshot,
-        fileURL: URL = defaultURL(),
-        fileManager: FileManager = .default,
-        signingSecret: Data
-    ) -> SurfaceResumeBindingSnapshot {
-        if binding.isUntrustedSessionImportBinding {
-            return binding.forcingManualRestore()
-        }
-        if let trustedBinding = trustedBinding(from: binding) {
-            return trustedBinding
-        }
-
-        let record = matchingRecord(
-            for: binding,
-            fileURL: fileURL,
-            fileManager: fileManager,
-            signingSecret: signingSecret
-        )
-        return bindingByApplying(record: record, to: binding)
     }
 
     static func applyingStoredApprovalLookup(
@@ -363,23 +297,6 @@ extension SurfaceResumeApprovalStore {
             return .pendingSigningSecret
         case let .resolved(record):
             return .resolved((bindingByApplying(record: record, to: binding), record))
-        }
-    }
-
-    static func isValid(_ record: SurfaceResumeApprovalRecord, signingSecret: Data) -> Bool {
-        record.hasValidSignature(secret: signingSecret)
-    }
-
-    static func isValidLookup(
-        _ record: SurfaceResumeApprovalRecord,
-        signingSecret: Data? = nil
-    ) -> SurfaceResumeApprovalLookup<Bool> {
-        switch signingSecretResolution(explicit: signingSecret, fileManager: .default) {
-        case .pending:
-            return .pendingSigningSecret
-        case let .ready(signingSecret):
-            guard let signingSecret else { return .resolved(false) }
-            return .resolved(isValid(record, signingSecret: signingSecret))
         }
     }
 

@@ -10,10 +10,6 @@ enum PaneChromeSettings {
         normalizedColorHex(defaults.string(forKey: Self.paneBorderColorKey))
     }
 
-    static func activePaneBorderColorHex(defaults: UserDefaults = .standard) -> String? {
-        normalizedColorHex(defaults.string(forKey: Self.activePaneBorderColorKey))
-    }
-
     static func resolvedPaneBorderHex(configuredHex: String?, fallback: String) -> String {
         normalizedColorHex(configuredHex) ?? fallback
     }

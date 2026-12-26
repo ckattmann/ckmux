@@ -4,14 +4,6 @@ import CmuxAppKitSupportUI
 import CmuxSettings
 import SwiftUI
 
-func titlebarShortcutHintShouldShow(
-    shortcut: StoredShortcut,
-    alwaysShowShortcutHints: Bool,
-    modifierPressed: Bool
-) -> Bool {
-    !shortcut.isUnbound && (alwaysShowShortcutHints || (shortcut.command && modifierPressed))
-}
-
 enum HeaderChromeIconStyle {
     static let opacity = 0.86
     static let hoveredOpacity = 0.96
@@ -20,10 +12,6 @@ enum HeaderChromeIconStyle {
     static let weight: Font.Weight = .regular
     static let foregroundColor = Color.secondary
     static let sidebarGlyphStrokeWidth: CGFloat = 1
-
-    static func iconFrameSize(forIconSize iconSize: CGFloat) -> CGFloat {
-        HeaderChromeControlMetrics.iconFrameSize(forIconSize: iconSize)
-    }
 
     static func symbol(_ systemName: String) -> some View {
         CmuxSystemSymbolImage(
@@ -96,7 +84,6 @@ enum RightSidebarChromeControlStyle {
 
     }
 
-
     static func foregroundOpacity(isSelected: Bool, isHovered: Bool, isEnabled: Bool = true) -> Double {
         guard isEnabled else { return HeaderChromeIconStyle.disabledOpacity }
         if isSelected {
@@ -163,13 +150,6 @@ struct RightSidebarChromePillModifier: ViewModifier {
     private var controlHeight: CGFloat {
         _ = globalFontPercent
         return RightSidebarChromeMetrics.controlHeight
-    }
-
-    private var foregroundOpacity: Double {
-        RightSidebarChromeControlStyle.foregroundOpacity(
-            isSelected: isSelected,
-            isHovered: isHovered
-        )
     }
 
     private var backgroundColor: Color {

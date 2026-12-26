@@ -68,13 +68,6 @@ actor GhosttyTitleUpdateDispatcher {
         scheduleFlushIfNeeded()
     }
 
-    func flushNow() async {
-        scheduledFlushGeneration &+= 1
-        cancelScheduledFlush?()
-        cancelScheduledFlush = nil
-        await flush()
-    }
-
     func retireUpdates(before minimumGeneration: UInt64) {
         minimumAttachmentGeneration = max(minimumAttachmentGeneration, minimumGeneration)
         guard let activeAttachmentGeneration,

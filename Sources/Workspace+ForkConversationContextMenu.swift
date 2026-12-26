@@ -137,14 +137,6 @@ extension Workspace {
         }
     }
 
-    private static func normalizedForkWorkingDirectory(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !trimmed.isEmpty else {
-            return nil
-        }
-        return trimmed
-    }
-
     private func forkAgentConversationToNewWorkspace(
         fromPanelId panelId: UUID,
         snapshot: SessionRestorableAgentSnapshot

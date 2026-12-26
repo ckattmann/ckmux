@@ -449,11 +449,6 @@ final class SharedLiveAgentIndex {
         return index
     }
 
-    /// Whether an agent-index refresh has been scheduled and has not completed yet.
-    var hasScheduledRefresh: Bool {
-        refreshTask != nil || forkAvailabilityRefreshTask != nil
-    }
-
     /// Starts a full refresh for an ownership-sensitive restore.
     ///
     /// A TTL-valid cache is still only a historical observation: a new agent
@@ -1461,12 +1456,6 @@ final class SharedLiveAgentIndex {
 
     private var pendingForkValidationPanels: Set<ForkProbeKey> {
         Set(pendingForkValidationRequests.keys)
-    }
-
-    private func pendingForkValidationPanelIdsByWorkspaceId() -> [UUID: Set<UUID>] {
-        pendingForkValidationPanels.reduce(into: [UUID: Set<UUID>]()) { result, probeKey in
-            result[probeKey.panelKey.workspaceId, default: []].insert(probeKey.panelKey.panelId)
-        }
     }
 
     private static func mergePanelIdsByWorkspaceId(
@@ -2500,10 +2489,6 @@ final class SharedLiveAgentIndex {
             return panelKey
         }
         return validatedForkPanels.first { $0.panelId == panelKey.panelId }
-    }
-
-    private var isForkAvailabilityRefreshInFlight: Bool {
-        refreshTask != nil || forkAvailabilityRefreshTask != nil
     }
 
     private func handleHookStoreChange() {

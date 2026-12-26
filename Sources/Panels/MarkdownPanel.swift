@@ -78,7 +78,6 @@ final class MarkdownPanel: Panel, ObservableObject, FilePreviewTextEditingPanel 
 
     // MARK: - Find in preview
 
-
     /// Incremented whenever find focus ownership changes, so stale async
     /// focus requests posted before a hide/re-show can never steal focus.
     @Published var searchFocusRequestGeneration: UInt64 = 0
@@ -88,9 +87,6 @@ final class MarkdownPanel: Panel, ObservableObject, FilePreviewTextEditingPanel 
     /// a newly mounted overlay cannot mistake an invalidated request for a
     /// fresh one.
     var activeSearchFocusRequestGeneration: UInt64?
-
-    private var searchNeedleCancellable: AnyCancellable?
-    var lastSearchNeedle = ""
 
     // MARK: - File watching
 
@@ -187,28 +183,6 @@ final class MarkdownPanel: Panel, ObservableObject, FilePreviewTextEditingPanel 
         Task { @MainActor [weak self] in
             guard let self else { return }
         }
-    }
-
-    private func handleSearchStateChange() {
-    }
-
-    private func executeFindSearch(_ needle: String) {
-        guard !needle.isEmpty else {
-            executeFindClear()
-            return
-        }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-        }
-    }
-
-    private func executeFindClear() {
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-        }
-    }
-
-    private func applyFindMatchCount() {
     }
 
     /// A content re-render replaces the preview DOM, wiping `<mark>` find
@@ -434,14 +408,6 @@ final class MarkdownPanel: Panel, ObservableObject, FilePreviewTextEditingPanel 
 
     func retryPendingFocus() {
         focus()
-    }
-
-    func applySearchNeedle(_ needle: String) {
-        let trimmed = needle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        pendingSearchNeedle = trimmed
-        setDisplayMode(.text)
-        applyPendingSearchNeedleIfPossible()
     }
 
     func updateTextContent(_ nextContent: String) {

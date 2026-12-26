@@ -6,7 +6,6 @@ import SwiftUI
 /// Gallery…). Strings are English-only by design: the file is `#if DEBUG`,
 /// matching the other debug windows.
 final class SpinnerGalleryDebugWindowController: ReleasingWindowController {
-    static let shared = SpinnerGalleryDebugWindowController()
 
     override func makeWindow() -> NSWindow {
         let window = NSWindow(
@@ -25,11 +24,6 @@ final class SpinnerGalleryDebugWindowController: ReleasingWindowController {
         window.center()
         window.contentView = NSHostingView(rootView: SpinnerGalleryRootView())
         return window
-    }
-
-    func show() {
-        showManagedWindow(activateApplication: true, orderFrontRegardless: true)
-        window?.makeKey()
     }
 }
 #endif

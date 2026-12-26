@@ -137,22 +137,6 @@ final class FileDropHintBadgeView: NSView {
         setAccessibilityLabel(nil)
     }
 
-    func hide() {
-        guard !isHidden else { return }
-        animationGeneration &+= 1
-        let generation = animationGeneration
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.12
-            animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                guard self.animationGeneration == generation else { return }
-                self.isHidden = true
-            }
-        }
-    }
-
     private func configureNativeGlassIfNeeded(_ view: NSView) {
         guard view.className == "NSGlassEffectView" else { return }
 
