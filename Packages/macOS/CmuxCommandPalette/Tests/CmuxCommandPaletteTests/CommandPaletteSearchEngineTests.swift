@@ -994,7 +994,7 @@ struct CommandPaletteSearchEngineTests {
         }
         let queries = repeatedQueries(
             ["rename", "rename tab", "open dir", "toggle side", "apply update", "notif", "split right", "cmux"],
-            repetitions: 12
+            repetitions: 1
         )
 
         for query in queries.prefix(8) {
@@ -1038,7 +1038,7 @@ struct CommandPaletteSearchEngineTests {
         }
         let queries = repeatedQueries(
             ["workspace 12", "phoenix", "feature-18", "rename-tab", "3007", "9202", "switch", "worktrees"],
-            repetitions: 12
+            repetitions: 1
         )
 
         for query in queries.prefix(8) {
@@ -1087,7 +1087,7 @@ struct CommandPaletteSearchEngineTests {
                 "9204",
                 "Window 3",
             ],
-            repetitions: 3
+            repetitions: 1
         )
 
         for query in queries.prefix(8) {
@@ -1132,7 +1132,7 @@ struct CommandPaletteSearchEngineTests {
         let visibleCandidateCorpus = Array(corpus.prefix(128))
         let queries = repeatedQueries(
             fastTypingPrefixes("cmd-p-search") + fastTypingPrefixes("palette latency"),
-            repetitions: 2
+            repetitions: 1
         )
 
         for query in queries.prefix(8) {

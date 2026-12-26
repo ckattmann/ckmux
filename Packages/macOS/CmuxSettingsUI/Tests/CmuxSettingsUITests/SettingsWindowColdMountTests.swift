@@ -51,8 +51,8 @@ import Testing
         return Fixture(runtime: runtime, defaults: UserDefaults(suiteName: suiteName)!)
     }
 
-    static func makeMountModel(initial: SettingsSectionID = .account) -> SettingsSectionMountModel {
-        SettingsSectionMountModel(initial: initial, order: SettingsWindowRoot.mountOrder(cloudAvailable: false))
+    static func makeMountModel(initial: SettingsSectionID = .app) -> SettingsSectionMountModel {
+        SettingsSectionMountModel(initial: initial, order: SettingsWindowRoot.mountOrder())
     }
 
     /// AppKit-backed controls (`NSSwitch`, `NSPopUpButton`, `NSStepper`,
@@ -110,8 +110,8 @@ import Testing
         let model = Self.makeMountModel()
         let window = Self.host(SettingsWindowRoot(runtime: fixture.runtime, mountModel: model), in: fixture)
         defer { window.orderOut(nil) }
-        let accountControls = Self.controlCount(in: window.contentView)
-        #expect(model.mounted == [.account])
+        let appControls = Self.controlCount(in: window.contentView)
+        #expect(model.mounted == [.app])
 
         NotificationCenter.default.post(
             name: SettingsWindowRoot.navigationRequestName,
@@ -126,12 +126,12 @@ import Testing
         // selected one is in the hierarchy, so the window never carries
         // the couple of hundred controls of the full settings tree.
         #expect(!model.isMounted(.workspaceColors))
-        #expect(shortcutControls != accountControls, "pane did not switch: \(shortcutControls) controls")
+        #expect(shortcutControls != appControls, "pane did not switch: \(shortcutControls) controls")
         #expect(shortcutControls < 100, "inactive sections are in the hierarchy: \(shortcutControls) controls")
 
         // Returning to a section mounted on an earlier visit rebuilds its
         // pane, so the scroll still waits for that content to appear.
-        for section in [SettingsSectionID.account, .keyboardShortcuts] {
+        for section in [SettingsSectionID.app, .keyboardShortcuts] {
             NotificationCenter.default.post(
                 name: SettingsWindowRoot.navigationRequestName,
                 object: nil,
@@ -167,30 +167,25 @@ import Testing
         #expect(model.deferredScroll == nil)
     }
 
-    /// `cmux settings open computers`, persisted targets, and anchors saved
-    /// while Devices was nested under Mobile all land on the Devices section
-    /// and select its sidebar row (https://github.com/manaflow-ai/cmux/issues/14771).
-    @Test(arguments: zip(
-        [SettingsSectionID.computers, .computers, .computers, .mobile],
-        [nil, "section:computers", "setting:computers:pair", "setting:mobile:computers"] as [String?]
-    ))
-    func devicesNavigationTargetsTheDevicesSection(target: SettingsSectionID, anchor: String?) async {
+    /// A targeted open with no anchor or the section's own anchor lands at the
+    /// top of that pane and selects its sidebar row.
+    @Test(arguments: [nil, "section:browser"] as [String?])
+    func sectionNavigationOpensThePaneAtItsTop(anchor: String?) async {
         let fixture = Self.makeFixture()
         let model = Self.makeMountModel()
         let window = Self.host(SettingsWindowRoot(runtime: fixture.runtime, mountModel: model), in: fixture)
         defer { window.orderOut(nil) }
 
-        var userInfo: [String: Any] = ["target": target.rawValue, "highlight": true]
+        var userInfo: [String: Any] = ["target": SettingsSectionID.browser.rawValue, "highlight": true]
         if let anchor { userInfo["anchor"] = anchor }
         NotificationCenter.default.post(name: SettingsWindowRoot.navigationRequestName, object: nil, userInfo: userInfo)
 
-        await Self.wait(for: model) { model.pinnedScroll.map { $0.section != .account } ?? false }
-        // Every one of them opens the Devices pane at its top.
-        #expect(model.pinnedScroll?.section == .computers)
+        await Self.wait(for: model) { model.pinnedScroll.map { $0.section != .app } ?? false }
+        #expect(model.pinnedScroll?.section == .browser)
         #expect(model.pinnedScroll?.anchorID == SettingsDetailScrollPlacement.topAnchorID)
         #expect(model.pinnedScroll?.anchor == .top)
-        #expect(model.mounted.contains(.computers))
-        #expect(fixture.defaults.string(forKey: SettingsWindowRoot.selectedSectionDefaultsKey) == "computers")
+        #expect(model.mounted.contains(.browser))
+        #expect(fixture.defaults.string(forKey: SettingsWindowRoot.selectedSectionDefaultsKey) == "browser")
     }
 
     @Test func targetedOpenDoesNotRestoreTheLastViewedSection() {
@@ -231,17 +226,17 @@ import Testing
 
     @Test func targetedOpenMountsTheTargetSectionFirst() {
         let fixture = Self.makeFixture()
-        let accountWindow = Self.host(SettingsWindowRoot(runtime: fixture.runtime, initialSection: .account), in: fixture)
-        defer { accountWindow.orderOut(nil) }
-        let accountControls = Self.controlCount(in: accountWindow.contentView)
+        let resetWindow = Self.host(SettingsWindowRoot(runtime: fixture.runtime, initialSection: .reset), in: fixture)
+        defer { resetWindow.orderOut(nil) }
+        let resetControls = Self.controlCount(in: resetWindow.contentView)
 
         // `browserImport` is an anchor inside the Browser section, whose
-        // rows carry far more controls than the Account section.
+        // rows carry far more controls than the Reset section.
         let browserWindow = Self.host(SettingsWindowRoot(runtime: fixture.runtime, initialSection: .browserImport), in: fixture)
         defer { browserWindow.orderOut(nil) }
         let browserControls = Self.controlCount(in: browserWindow.contentView)
 
-        #expect(browserControls > accountControls + 10, "browser: \(browserControls), account: \(accountControls)")
+        #expect(browserControls > resetControls + 10, "browser: \(browserControls), reset: \(resetControls)")
     }
 
     @Test func constrainedWindowKeepsHostedContentInsideViewport() {

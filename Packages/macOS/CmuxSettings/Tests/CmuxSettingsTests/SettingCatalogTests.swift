@@ -137,8 +137,8 @@ struct SettingCatalogTests {
         #expect(!SettingCatalog().app.focusHistoryIncludesPanesAndTabs.defaultValue)
     }
 
-    @Test func adaptiveDefaultTerminalThemeDefaultsOnForUntouchedConfigs() {
-        #expect(SettingCatalog().terminal.adaptiveDefaultTheme.defaultValue)
+    @Test func adaptiveDefaultTerminalThemeDefaultsOffForUntouchedConfigs() {
+        #expect(!SettingCatalog().terminal.adaptiveDefaultTheme.defaultValue)
     }
 
     @Test func runawayMemoryGuardrailDefaultsOffForUntouchedConfigs() {

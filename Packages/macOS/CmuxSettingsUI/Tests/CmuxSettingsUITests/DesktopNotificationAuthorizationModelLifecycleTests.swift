@@ -7,12 +7,8 @@ import Testing
 @MainActor
 @Suite struct DesktopNotificationAuthorizationModelLifecycleTests {
     @Test func startObservingSeedsCurrentStatusAndRefreshesHostAuthorization() {
-        let (mobileStream, _) = AsyncStream<MobilePairingStatusSnapshot>.makeStream()
         let (desktopStream, _) = AsyncStream<DesktopNotificationAuthorizationState>.makeStream()
-        let hostActions = CountingMobilePairingHostActions(
-            stream: mobileStream,
-            desktopStream: desktopStream
-        )
+        let hostActions = CountingDesktopNotificationHostActions(desktopStream: desktopStream)
         hostActions.desktopStatus = .authorized
         let model = DesktopNotificationAuthorizationModel(hostActions: hostActions)
 
@@ -25,12 +21,8 @@ import Testing
     }
 
     @Test func repeatedStartObservingRefreshesHostAuthorizationWithoutResubscribing() {
-        let (mobileStream, _) = AsyncStream<MobilePairingStatusSnapshot>.makeStream()
         let (desktopStream, _) = AsyncStream<DesktopNotificationAuthorizationState>.makeStream()
-        let hostActions = CountingMobilePairingHostActions(
-            stream: mobileStream,
-            desktopStream: desktopStream
-        )
+        let hostActions = CountingDesktopNotificationHostActions(desktopStream: desktopStream)
         hostActions.desktopStatus = .notDetermined
         let model = DesktopNotificationAuthorizationModel(hostActions: hostActions)
 
@@ -78,4 +70,42 @@ import Testing
         desktopContinuation.finish()
         changeContinuation.finish()
     }
+}
+
+@MainActor
+private final class CountingDesktopNotificationHostActions: SettingsHostActions {
+    var desktopStatus: DesktopNotificationAuthorizationState = .unknown
+    private(set) var desktopStatusReads = 0
+    private(set) var desktopStreamCreations = 0
+    private(set) var desktopRefreshes = 0
+    private let desktopStream: AsyncStream<DesktopNotificationAuthorizationState>
+
+    init(desktopStream: AsyncStream<DesktopNotificationAuthorizationState>) {
+        self.desktopStream = desktopStream
+    }
+
+    func desktopNotificationAuthorizationStatus() -> DesktopNotificationAuthorizationState {
+        desktopStatusReads += 1
+        return desktopStatus
+    }
+
+    func desktopNotificationAuthorizationStatusUpdates() -> AsyncStream<DesktopNotificationAuthorizationState> {
+        desktopStreamCreations += 1
+        return desktopStream
+    }
+
+    func refreshDesktopNotificationAuthorizationStatus() {
+        desktopRefreshes += 1
+    }
+
+    func clearBrowserHistory() {}
+    func openConfigInExternalEditor() {}
+    func sendFeedback() {}
+    func sendTestNotification() {}
+    func openSystemNotificationSettings() {}
+    func restartApp() {}
+    func openBrowserImportFlow() {}
+    func requestNotificationAuthorization() {}
+    func openTerminalConfigWindow() {}
+    func previewNotificationSound(value: String, customFilePath: String) {}
 }

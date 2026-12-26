@@ -398,7 +398,7 @@ import Testing
             Text(items.reduce(0.0) { $0 + $1.cost }.formatted(.currency(code: "USD")))
         }
         """, state: ["items": items])
-        #expect(node?.children.first?.text == "$4.00")
+        #expect(node?.children.first?.text == 4.0.formatted(.currency(code: "USD")))
     }
 
     @Test func inclusiveRangeIterates() {

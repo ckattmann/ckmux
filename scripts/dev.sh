@@ -4,6 +4,7 @@
 #   scripts/dev.sh run          build, then launch "cmux DEV.app" (tag: ckmux)
 #   scripts/dev.sh stop         quit the running debug app
 #   scripts/dev.sh cli ...      run the bundled cmux CLI against the debug app's socket
+#   scripts/dev.sh test [pkg]   run the SwiftPM package tests in parallel (all, or the named packages)
 #   scripts/dev.sh clean        remove the derived data folder
 #   scripts/dev.sh release      build Release, install /Applications/ckmux.app and ~/.local/bin/ckmux
 set -euo pipefail
@@ -78,7 +79,8 @@ case "${1:-build}" in
   run) run ;;
   stop) stop ;;
   cli) shift; exec "$APP/Contents/Resources/bin/cmux" --socket "$SOCKET" "$@" ;;
+  test) shift; exec "$ROOT/scripts/test-packages.sh" "$@" ;;
   clean) rm -rf "$DERIVED"; echo "removed $DERIVED" ;;
   release) release ;;
-  *) echo "usage: $0 {build|run|stop|cli ...|clean|release}" >&2; exit 2 ;;
+  *) echo "usage: $0 {build|run|stop|cli ...|test [pkg ...]|clean|release}" >&2; exit 2 ;;
 esac

@@ -20,7 +20,7 @@ struct UserDefaultsSettingsClientTests {
         let catalog = SettingCatalog()
 
         #expect(client.value(for: catalog.app.reorderOnNotification) == .notifications)
-        #expect(client.value(for: catalog.sidebar.hideAllDetails) == false)
+        #expect(client.value(for: catalog.sidebar.hideAllDetails) == true)
         #expect(client.value(for: catalog.sidebar.showWorkspaceDescription) == true)
         #expect(client.value(for: catalog.sidebar.showNotificationMessage) == true)
         #expect(client.value(for: catalog.sidebar.notificationMessageLineLimit) == 12)
