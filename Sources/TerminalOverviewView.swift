@@ -1,4 +1,5 @@
 import AppKit
+import Bonsplit
 import SwiftUI
 
 enum TerminalOverviewArrangement: String, CaseIterable, Identifiable {
@@ -22,6 +23,7 @@ struct TerminalOverviewView: View {
     let onOpen: (TerminalOverviewRow) -> Void
     @StateObject private var model = TerminalOverviewModel()
     @State private var filterText = ""
+    @State private var dropHover: TerminalOverviewDropHover?
     @AppStorage("terminalOverview.arrangement") private var arrangement: TerminalOverviewArrangement = .byWorkspace
 
     private static let contentMaxWidthPt: CGFloat = 960
@@ -57,10 +59,18 @@ struct TerminalOverviewView: View {
                 ForEach(sections) { section in
                     Section {
                         ForEach(section.rows) { row in
-                            rowView(row, showsWorkspace: false)
+                            rowView(row, showsWorkspace: false, isDropTarget: dropHover?.workspaceId == section.id)
+                                .onDrop(
+                                    of: BonsplitTabDragPayload.dropContentTypes,
+                                    delegate: dropDelegate(workspaceId: section.id, elementId: row.id)
+                                )
                         }
                     } header: {
                         sectionHeader(section)
+                            .onDrop(
+                                of: BonsplitTabDragPayload.dropContentTypes,
+                                delegate: dropDelegate(workspaceId: section.id, elementId: section.id)
+                            )
                     }
                 }
             }
@@ -70,7 +80,7 @@ struct TerminalOverviewView: View {
                 emptyState
             } else {
                 ForEach(rows) { row in
-                    rowView(row, showsWorkspace: true)
+                    rowView(row, showsWorkspace: true, isDropTarget: false)
                 }
                 .padding(.top, 8)
             }
@@ -145,16 +155,28 @@ struct TerminalOverviewView: View {
                 .foregroundStyle(.secondary)
             Spacer()
         }
+        .foregroundStyle(dropHover?.workspaceId == section.id ? Color.accentColor : Color.primary)
         .padding(.top, 14)
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottom) {
+            if dropHover?.workspaceId == section.id {
+                Rectangle().fill(Color.accentColor).frame(height: 2)
+            }
+        }
+        .contentShape(Rectangle())
     }
 
-    private func rowView(_ row: TerminalOverviewRow, showsWorkspace: Bool) -> some View {
+    private func dropDelegate(workspaceId: UUID, elementId: UUID) -> TerminalOverviewWorkspaceDropDelegate {
+        TerminalOverviewWorkspaceDropDelegate(workspaceId: workspaceId, elementId: elementId, hover: $dropHover)
+    }
+
+    private func rowView(_ row: TerminalOverviewRow, showsWorkspace: Bool, isDropTarget: Bool) -> some View {
         TerminalOverviewListRow(
             row: row,
             showsWorkspace: showsWorkspace,
+            isDropTarget: isDropTarget,
             groups: model.groups,
             canMove: { groupId in canMove(row, to: groupId) },
             onOpen: { onOpen(row) },
@@ -191,6 +213,7 @@ struct TerminalOverviewView: View {
 private struct TerminalOverviewListRow: View {
     let row: TerminalOverviewRow
     let showsWorkspace: Bool
+    let isDropTarget: Bool
     let groups: [WorkspaceGroupMenuSnapshot.Item]
     let canMove: (UUID?) -> Bool
     let onOpen: () -> Void
@@ -225,21 +248,30 @@ private struct TerminalOverviewListRow: View {
         .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(isHovered ? Color.primary.opacity(0.06) : Color.clear)
+                .fill(rowFill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(row.isFocused ? Color.accentColor.opacity(0.7) : Color.clear, lineWidth: 1)
+                .strokeBorder(
+                    isDropTarget ? Color.accentColor : (row.isFocused ? Color.accentColor.opacity(0.7) : Color.clear),
+                    lineWidth: isDropTarget ? 1.5 : 1
+                )
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .onTapGesture(perform: onOpen)
+        .overlay(TerminalOverviewRowDragSource(row: row, onClick: onOpen))
         .contextMenu {
             Button(String(localized: "terminalOverview.open", defaultValue: "Open"), action: onOpen)
             Menu(String(localized: "terminalOverview.moveToGroup", defaultValue: "Move to Group")) {
                 moveMenuItems
             }
         }
+    }
+
+    private var rowFill: Color {
+        if isDropTarget { return Color.accentColor.opacity(0.22) }
+        return isHovered ? Color.primary.opacity(0.06) : Color.clear
     }
 
     private var subtitle: String? {
@@ -310,5 +342,214 @@ private struct TerminalOverviewListRow: View {
             onMove(nil)
         }
         .disabled(row.groupId == nil || !canMove(nil))
+    }
+}
+
+struct TerminalOverviewDropHover: Equatable {
+    let workspaceId: UUID
+    let elementId: UUID
+}
+
+/// Accepts a dragged tab on one workspace section of the overview.
+@MainActor
+struct TerminalOverviewWorkspaceDropDelegate: DropDelegate {
+    let workspaceId: UUID
+    let elementId: UUID
+    @Binding var hover: TerminalOverviewDropHover?
+
+    private var movableTabId: UUID? {
+        guard let app = AppDelegate.shared,
+              let transfer = BonsplitTabDragPayload.currentTransfer(registry: app.tabDragTransferRegistry),
+              let source = app.locateBonsplitSurface(tabId: transfer.tab.id),
+              source.workspaceId != workspaceId,
+              app.canMoveBonsplitTab(tabId: transfer.tab.id, toWorkspace: workspaceId) else {
+            return nil
+        }
+        return transfer.tab.id
+    }
+
+    func validateDrop(info: DropInfo) -> Bool {
+        movableTabId != nil
+    }
+
+    func dropEntered(info: DropInfo) {
+        guard movableTabId != nil else { return }
+        hover = TerminalOverviewDropHover(workspaceId: workspaceId, elementId: elementId)
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: movableTabId == nil ? .forbidden : .move)
+    }
+
+    func dropExited(info: DropInfo) {
+        if hover?.elementId == elementId { hover = nil }
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        hover = nil
+        guard let app = AppDelegate.shared, let tabId = movableTabId else { return false }
+        let moved = app.moveBonsplitTab(tabId: tabId, toWorkspace: workspaceId, focus: false, focusWindow: false)
+        if moved { app.finishAcceptedBonsplitTabDrop() }
+        return moved
+    }
+}
+
+/// Transparent pointer source over one overview row: a click opens it, a drag carries its tab.
+struct TerminalOverviewRowDragSource: NSViewRepresentable {
+    let row: TerminalOverviewRow
+    let onClick: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> TerminalOverviewRowDragSourceView {
+        TerminalOverviewRowDragSourceView(row: row, onClick: onClick)
+    }
+
+    func updateNSView(_ nsView: TerminalOverviewRowDragSourceView, context: Context) {
+        nsView.row = row
+        nsView.onClick = onClick
+    }
+}
+
+@MainActor
+final class TerminalOverviewRowDragSourceView: NSView {
+    var row: TerminalOverviewRow
+    var onClick: @MainActor () -> Void
+    private var pendingMouseDown: (event: NSEvent, point: NSPoint)?
+    private var dragSource: TerminalOverviewTabDragSource?
+    private let dragThresholdSquaredPt: CGFloat = 16
+
+    override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    init(row: TerminalOverviewRow, onClick: @escaping @MainActor () -> Void) {
+        self.row = row
+        self.onClick = onClick
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard frame.contains(point), let event = NSApp.currentEvent else { return nil }
+        switch event.type {
+        case .leftMouseDown:
+            return event.modifierFlags.contains(.control) ? nil : self
+        case .leftMouseDragged, .leftMouseUp:
+            return self
+        default:
+            return nil
+        }
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        pendingMouseDown = (event, convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let pendingMouseDown else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let deltaX = point.x - pendingMouseDown.point.x
+        let deltaY = point.y - pendingMouseDown.point.y
+        guard deltaX * deltaX + deltaY * deltaY >= dragThresholdSquaredPt else { return }
+        self.pendingMouseDown = nil
+        beginTabDrag(mouseDownEvent: pendingMouseDown.event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard pendingMouseDown != nil else { return }
+        pendingMouseDown = nil
+        onClick()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        pendingMouseDown = nil
+    }
+
+    private func beginTabDrag(mouseDownEvent: NSEvent) {
+        guard bounds.width > 0, bounds.height > 0,
+              let app = AppDelegate.shared,
+              let workspace = app.workspaceFor(tabId: row.workspaceId),
+              let surfaceId = workspace.surfaceIdFromPanelId(row.id),
+              let tab = workspace.bonsplitController.tab(surfaceId),
+              let paneId = workspace.paneId(forPanelId: row.id) else {
+            return
+        }
+        let registry = app.tabDragTransferRegistry
+        guard let registration = registry.register(TabDragTransfer(tab: tab, sourcePaneId: paneId)) else { return }
+        dragSource?.finish()
+        let source = TerminalOverviewTabDragSource(registration: registration, registry: registry) { [weak self] in
+            self?.dragSource = nil
+        }
+        dragSource = source
+        let item = NSDraggingItem(pasteboardWriter: registration.pasteboardItem)
+        item.setDraggingFrame(bounds, contents: dragImage() ?? NSImage(size: bounds.size))
+        let session = beginDraggingSession(with: [item], event: mouseDownEvent, source: source)
+        session.animatesToStartingPositionsOnCancelOrFail = false
+        source.bind(sourceView: self)
+    }
+
+    private func dragImage() -> NSImage? {
+        guard let contentView = window?.contentView else { return nil }
+        let contentFrame = convert(bounds, to: contentView)
+        guard let representation = contentView.bitmapImageRepForCachingDisplay(in: contentFrame) else { return nil }
+        contentView.cacheDisplay(in: contentFrame, to: representation)
+        let image = NSImage(size: bounds.size)
+        image.addRepresentation(representation)
+        return image
+    }
+}
+
+/// Retained native source that revokes the tab capability when the drag ends.
+@MainActor
+final class TerminalOverviewTabDragSource: NSObject, NSDraggingSource {
+    private let registration: TabDragTransferRegistration
+    private let registry: TabDragTransferRegistry
+    private let onEnd: @MainActor () -> Void
+    private var isFinished = false
+    private var sourceView: NSView?
+
+    init(
+        registration: TabDragTransferRegistration,
+        registry: TabDragTransferRegistry,
+        onEnd: @escaping @MainActor () -> Void
+    ) {
+        self.registration = registration
+        self.registry = registry
+        self.onEnd = onEnd
+    }
+
+    func bind(sourceView: NSView) {
+        guard !isFinished else { return }
+        self.sourceView = sourceView
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation {
+        context == .withinApplication ? .move : []
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        endedAt screenPoint: NSPoint,
+        operation: NSDragOperation
+    ) {
+        finish()
+        registration.clearResidualCapability(from: session.draggingPasteboard)
+    }
+
+    func finish() {
+        guard !isFinished else { return }
+        isFinished = true
+        registry.endNativeDrag(registration)
+        AppDelegate.shared?.liveTabDragCapabilityResolver.invalidate()
+        sourceView = nil
+        onEnd()
     }
 }
