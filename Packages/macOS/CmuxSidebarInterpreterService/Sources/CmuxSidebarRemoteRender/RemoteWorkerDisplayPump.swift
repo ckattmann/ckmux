@@ -59,18 +59,6 @@ final class RemoteWorkerDisplayPump: NSObject {
         link?.isPaused = true
     }
 
-    /// Stops the link and releases its target retain. The worker normally
-    /// lives for the whole process, but tests and future owners get a clean
-    /// teardown.
-    func invalidate() {
-        link?.invalidate()
-        link = nil
-        if let screenObserver {
-            NotificationCenter.default.removeObserver(screenObserver)
-            self.screenObserver = nil
-        }
-    }
-
     @objc private func tick(_ link: CADisplayLink) {
         switch gate.tickAction() {
         case .pump:

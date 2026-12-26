@@ -71,9 +71,6 @@ enum SidebarWorkspaceListMetrics {
     static let homeRowTopOffset: CGFloat = MinimalModeChromeMetrics.titlebarHeight + 2
     /// One-line navigation row height (the macOS medium sidebar row).
     static let homeRowHeight: CGFloat = 28
-    /// Space between the Home row and the first workspace row; the list's
-    /// top fade runs through it, and the Home row's hairline sits in its middle.
-    static let homeRowBottomGap: CGFloat = 12
 
     /// Home uses the ordinary workspace list; no overlay band is reserved.
     static let terminalOverviewRowHeight: CGFloat = 36

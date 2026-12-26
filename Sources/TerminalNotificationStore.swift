@@ -1936,16 +1936,6 @@ final class TerminalNotificationStore: ObservableObject {
         emitNotificationsDismissed(ids: [id.uuidString], drainedSuperseded: supersededDrained)
     }
 
-    func clearNotifications(forTabId tabId: UUID, correlationKey: String) {
-        inFlightPolicyRequests.discard(forTabId: tabId, correlationKey: correlationKey)
-        let ids = notifications.compactMap {
-            $0.tabId == tabId && $0.correlationKey == correlationKey ? $0.id : nil
-        }
-        ids.forEach(remove)
-        // `remove(id:)` already performs the combined UserNotifications clear
-        // for each active record; do not issue a second pending-removal batch.
-    }
-
     /// Clears the oldest unread agent prompt on a surface when a later hook
     /// proves that the prompt was answered. Correlation keys are preferred,
     /// but older hooks may omit them, so the agent/session/category identity is

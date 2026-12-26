@@ -185,10 +185,6 @@ class TerminalController {
         var sticky: Bool = false
     }
     private static let mobileViewportReportTTL: TimeInterval = 5
-    /// Stability window for a governed cap-to-cap grid change: long enough to
-    /// coalesce the pre/post keyboard-inset double report, short enough that a
-    /// legitimate keyboard resize is not felt as lag.
-    private static let mobileViewportCapApplyStabilityWindow: Duration = .milliseconds(400)
     var mobileViewportReportsBySurfaceID: [UUID: [String: MobileViewportReport]] = [:]; private var mobileViewportGenerationsBySurfaceID: [UUID: [String: UInt64]] = [:]
     private var mobileTerminalPasteInFlightSurfaceIDs: Set<UUID> = []
     // The terminal-input message/error statics are nonisolated: pure,

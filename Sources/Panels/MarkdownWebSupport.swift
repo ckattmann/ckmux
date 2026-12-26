@@ -209,10 +209,6 @@ final class MarkdownWebView: CmuxUndoableWebView {
         renderingCoordinator = makeRenderingCoordinator(initialBoundsSize: bounds.size)
     }
 
-    override func isWebContentUndoRedoCommandEquivalent(_ event: NSEvent) -> Bool {
-        event.cmuxIsUndoRedoCommandEquivalent
-    }
-
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         Self.installEditableFocusTracking(on: configuration.userContentController)
@@ -548,14 +544,6 @@ open class CmuxUndoableWebView: WKWebView {
     // WebKit reads the responder's undo manager from framework callbacks; do
     // not make that Objective-C getter enter a Swift MainActor check.
     open nonisolated override var undoManager: UndoManager? { webContentUndoManager }
-
-    /// Whether `event` is the keyboard-layout-aware Cmd+Z or Cmd+Shift+Z
-    /// chord this view completes. The keyboard layout lookup lives in the
-    /// app, so each concrete web view class overrides this; the base class
-    /// recognizes no chord.
-    open func isWebContentUndoRedoCommandEquivalent(_ event: NSEvent) -> Bool {
-        false
-    }
 
     /// Completes a routed WebKit undo command after the page declines it.
     open override func keyDown(with event: NSEvent) {

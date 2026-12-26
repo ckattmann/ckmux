@@ -344,7 +344,4 @@ final class CmuxExtensionSidebarInspectorWindowController {
 /// Extension sidebar row web view: completes routed undo/redo chords with the
 /// app's keyboard-layout-aware check.
 private final class ExtensionSidebarWebView: CmuxUndoableWebView {
-    override func isWebContentUndoRedoCommandEquivalent(_ event: NSEvent) -> Bool {
-        event.cmuxIsUndoRedoCommandEquivalent
-    }
 }
