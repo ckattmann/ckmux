@@ -27,12 +27,6 @@ struct AgentSessionSearchTranscript: Sendable {
     let readByteLimit: UInt64
     private(set) var text = AgentSessionSearchText()
 
-    private var byteOffset: UInt64 = 0
-    private var fileInode: UInt64?
-    private var pendingFragment = Data()
-    private var lineCount = 0
-    private var parseState = ChatTranscriptParseState()
-
     init(
         path: String,
         agentKind: ChatAgentKind,
@@ -41,106 +35,6 @@ struct AgentSessionSearchTranscript: Sendable {
         self.path = path
         self.agentKind = agentKind
         self.readByteLimit = readByteLimit
-    }
-
-    /// Reads what the transcript gained since the last call.
-    ///
-    /// - Returns: Whether the searchable text changed.
-    @discardableResult
-    mutating func refresh() -> Bool {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
-        defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
-        let inode = Self.inode(ofPath: path)
-        let replaced = fileInode != nil && inode != nil && inode != fileInode
-        var didReset = false
-        if size < byteOffset || replaced {
-            self = AgentSessionSearchTranscript(path: path, agentKind: agentKind, readByteLimit: readByteLimit)
-            didReset = true
-        }
-        fileInode = inode
-        guard size > byteOffset else { return didReset }
-
-        var start = byteOffset
-        var skipsPartialFirstLine = false
-        if size - byteOffset > readByteLimit {
-            start = size - readByteLimit
-            skipsPartialFirstLine = true
-            // The held fragment begins a line the cap cuts through.
-            pendingFragment = Data()
-        }
-        try? handle.seek(toOffset: start)
-        // Up to the size measured above: bytes appended since wait for the
-        // next refresh, so the cap holds even while the agent writes.
-        guard let data = try? handle.read(upToCount: Int(size - start)), !data.isEmpty else { return didReset }
-        byteOffset = start + UInt64(data.count)
-
-        let buffer: Data
-        if pendingFragment.isEmpty {
-            buffer = data
-        } else {
-            var joined = pendingFragment
-            joined.append(data)
-            buffer = joined
-        }
-        let split = Self.completeLines(in: buffer, dropsFirstLine: skipsPartialFirstLine)
-        pendingFragment = split.remainder
-        let lines = split.lines
-        guard !lines.isEmpty else { return didReset }
-
-        let entriesBefore = text.appendedEntryCount
-        var batchStart = 0
-        while batchStart < lines.count {
-            let batchEnd = min(batchStart + Self.parseBatchLineCount, lines.count)
-            let result = parse(lines: lines[batchStart..<batchEnd], startingSeq: lineCount + batchStart)
-            parseState = result.state
-            text.append(result)
-            batchStart = batchEnd
-        }
-        lineCount += lines.count
-        return didReset || text.appendedEntryCount != entriesBefore
-    }
-
-    /// Splits `buffer` at newlines with `memchr`, so a 32 MB first read does
-    /// not walk `Data` byte by byte. Lines over `maxParsedLineBytes` are
-    /// dropped; the bytes after the last newline come back as the remainder.
-    static func completeLines(in buffer: Data, dropsFirstLine: Bool) -> (lines: [String], remainder: Data) {
-        buffer.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> ([String], Data) in
-            guard let base = raw.baseAddress else { return ([], Data()) }
-            var lines: [String] = []
-            var lineStart = 0
-            var dropsNextLine = dropsFirstLine
-            while lineStart < raw.count,
-                  let found = memchr(base + lineStart, 0x0A, raw.count - lineStart) {
-                let newline = base.distance(to: found)
-                let length = newline - lineStart
-                if dropsNextLine {
-                    dropsNextLine = false
-                } else if length <= maxParsedLineBytes {
-                    let bytes = UnsafeRawBufferPointer(start: base + lineStart, count: length)
-                    lines.append(String(decoding: bytes, as: UTF8.self))
-                }
-                lineStart = newline + 1
-            }
-            let remainder = lineStart < raw.count
-                ? Data(bytes: base + lineStart, count: raw.count - lineStart)
-                : Data()
-            return (lines, remainder)
-        }
-    }
-
-    private func parse(lines: ArraySlice<String>, startingSeq: Int) -> ChatTranscriptParseResult {
-        switch agentKind {
-        case .codex:
-            return CodexTranscriptParser().parse(lines: lines, startingSeq: startingSeq, state: parseState)
-        case .claude, .other:
-            return ClaudeTranscriptParser().parse(lines: lines, startingSeq: startingSeq, state: parseState)
-        }
-    }
-
-    private static func inode(ofPath path: String) -> UInt64? {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
-        return attributes[.systemFileNumber] as? UInt64
     }
 }
 

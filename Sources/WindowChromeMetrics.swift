@@ -74,8 +74,6 @@ enum SidebarWorkspaceListMetrics {
     /// Space between the Home row and the first workspace row; the list's
     /// top fade runs through it, and the Home row's hairline sits in its middle.
     static let homeRowBottomGap: CGFloat = 12
-    /// The Home row's hairline, this far under the row (v2 eval P1-2).
-    static let homeRowHairlineGap: CGFloat = 6
 
     /// Home uses the ordinary workspace list; no overlay band is reserved.
     static let terminalOverviewRowHeight: CGFloat = 36

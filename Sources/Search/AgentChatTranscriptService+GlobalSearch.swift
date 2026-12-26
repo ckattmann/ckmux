@@ -36,16 +36,6 @@ struct AgentSessionTranscriptLookup: Sendable {
         self.record = record
         self.resolver = resolver
     }
-
-    /// Returns a recorded or conventional transcript path, using Codex's
-    /// bounded recent-rollout lookup as the fallback.
-    func path() -> String? {
-        if let path = resolver.boundedTranscriptPath(for: record) {
-            return path
-        }
-        guard record.agentKind == .codex else { return nil }
-        return CodexRolloutLookup(record: record, codexHome: resolver.codexConfigRoot).livePath()
-    }
 }
 
 extension ChatAgentKind {

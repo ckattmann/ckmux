@@ -298,14 +298,3 @@ enum CmuxConfigActionSaver {
         return slug.isEmpty ? "workspace" : slug
     }
 }
-
-struct NewWorkspaceDefaultLayoutMenuModel: Equatable {
-    struct Entry: Equatable {
-        let id: String
-        let title: String
-        let isCurrent: Bool
-    }
-
-    let entries: [Entry]
-    let hasDefault: Bool
-}

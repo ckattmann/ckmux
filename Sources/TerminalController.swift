@@ -38,14 +38,6 @@ struct CodeRouterHandoffSessionBinding: Sendable, Equatable {
     let resolvedTeamID: String?
 }
 
-private struct SocketLineProcessingResult: Sendable {
-    let response: String?
-    let passwordAuthorization: SocketPasswordAuthorization
-    /// AuthCoordinator session and selected-team state captured before a
-    /// CodeRouter handoff worker starts. A lease response is written only
-    /// while both values are still current on the main actor.
-    let codeRouterHandoffSessionBinding: CodeRouterHandoffSessionBinding?
-}
 // Agent notification gating types (AgentTurnCompleteMode / AgentNotificationMeta /
 // agentNotificationShouldDeliver) live in AgentNotificationGate.swift;
 // AgentNotifyCategory lives in the CmuxSettings package.
@@ -62,65 +54,11 @@ private final class SocketCommandMainHopAccumulator {
     var hopCount: Int = 0
 }
 #endif
-private struct RemotePTYSocketTarget {
-    let windowId: UUID?
-    let windowRef: Any
-    let workspaceId: UUID
-    let workspaceRef: Any
-    let workspaceTitle: String
-}
-nonisolated func remotePTYSessionListErrorIsUnsupportedDaemon(_ error: Error) -> Bool {
-    let nsError = error as NSError
-    guard nsError.domain == "cmux.remote.daemon.rpc", nsError.code == 14 else {
-        return false
-    }
-    return error.localizedDescription
-        .range(of: "pty.list failed (method_not_found)", options: [.caseInsensitive]) != nil
-}
-nonisolated private func v2RemotePTYUserFacingErrorMessage(_ error: Error) -> String {
-    v2RemotePTYUserFacingErrorMessage(error.localizedDescription)
-}
-nonisolated private func v2RemotePTYUserFacingErrorMessage(_ message: String) -> String {
-    let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return "remote PTY operation failed" }
-    let lowered = trimmed.lowercased()
-    if lowered.contains("missing required capability") ||
-        lowered.contains("pty.session") ||
-        lowered.contains("method_not_found") {
-        return "remote daemon does not support persistent SSH PTY sessions; reconnect the remote workspace to update cmux"
-    }
-    if lowered.contains("pty_session_not_found") ||
-        (lowered.contains("persistent ssh pty session") && lowered.contains("not running")) ||
-        (lowered.contains("persistent pty session") && lowered.contains("not running")) {
-        return "persistent SSH PTY session is no longer running"
-    }
-    if lowered.contains("pty_input_queue_full") || lowered.contains("pty input queue is full") {
-        return "remote PTY input is temporarily backed up"
-    }
-    if lowered.contains("remote connection is not active") {
-        return "remote connection is not active"
-    }
-    if lowered.contains("remote daemon is not ready") || lowered.contains("remote daemon tunnel is not ready") {
-        return "remote daemon is not ready"
-    }
-    if lowered.contains("missing workspace_id in ssh pty session list response") {
-        return "missing workspace_id in SSH PTY session list response"
-    }
-    if lowered.contains("missing session_id in ssh pty session list response") {
-        return "missing session_id in SSH PTY session list response"
-    }
-    if lowered.contains("timed out") || lowered.contains("timeout") {
-        return "remote daemon did not respond in time"
-    }
-    return "remote PTY operation failed"
-}
 /// Unix socket-based controller for programmatic terminal control
 /// Allows automated testing and external control of terminal tabs
 @MainActor
 class TerminalController {
     static let shared = TerminalController()
-    /// Bounded socket-worker deadline around the hosted CodeRouter mint.
-    nonisolated static let codeRouterHandoffWorkerTimeoutSeconds: TimeInterval = 22
     private enum ReloadConfigurationWaitResult: Sendable {
         case committed
         case failed
@@ -132,7 +70,6 @@ class TerminalController {
 #endif
     private nonisolated static let maximumConcurrentReloadConfigurationWaiters =
         4
-    private nonisolated let remotePTYControllerAvailabilityCondition = NSCondition()
     private nonisolated(unsafe) var remotePTYControllerAvailabilityGeneration: UInt64 = 0
     /// Actor-isolated ten-minute cache for mobile task model discovery.
     nonisolated let mobileTaskModelDiscovery: MobileTaskModelDiscovery
@@ -252,20 +189,8 @@ class TerminalController {
     /// coalesce the pre/post keyboard-inset double report, short enough that a
     /// legitimate keyboard resize is not felt as lag.
     private static let mobileViewportCapApplyStabilityWindow: Duration = .milliseconds(400)
-    /// Stability window for a governed uncap. Deliberately long: an uncap only
-    /// restores the Mac pane after the last phone leaves, so nobody is hurt by
-    /// waiting, and a remount's re-apply of the same grid must arrive inside
-    /// this window (relay round trips inflate that gap to seconds) to cancel
-    /// the clear+re-apply resize flap (issue 13474).
-    private static let mobileViewportUncapApplyStabilityWindow: Duration = .seconds(3)
     var mobileViewportReportsBySurfaceID: [UUID: [String: MobileViewportReport]] = [:]; private var mobileViewportGenerationsBySurfaceID: [UUID: [String: UInt64]] = [:]
     private var mobileTerminalPasteInFlightSurfaceIDs: Set<UUID> = []
-    /// The one size panel popover, anchored at a terminal's tab.
-    private var mobileViewportGovernorFlushTasksBySurfaceID: [UUID: Task<Void, Never>] = [:]
-#if DEBUG
-    private nonisolated static let socketCommandDebugLogEnvironmentKey = "CMUX_DEBUG_SOCKET_COMMAND_LOG"
-    private nonisolated static let socketCommandSlowThresholdMs: Double = 500
-#endif
     // The terminal-input message/error statics are nonisolated: pure,
     // thread-safe bundle lookups, used by the v1 send bodies' off-main reply
     // mapping (tranche E) as well as main-actor callers.
@@ -419,17 +344,9 @@ class TerminalController {
     let controlCommandCoordinator = ControlCommandCoordinator()
     nonisolated let codexRestoreHookEvidence = CodexRestoreHookEvidence(storeURL: RestorableAgentKind.codex.hookStoreFileURL())
 
-    private final class V2BrowserUndefinedSentinel: Sendable {}
-
-    private nonisolated static let v2BrowserEvalEnvelopeTypeKey = "__cmux_t"
-    private nonisolated static let v2BrowserEvalEnvelopeValueKey = "__cmux_v"
-    private nonisolated static let v2BrowserEvalEnvelopeTypeUndefined = "undefined"
-    private nonisolated static let v2BrowserEvalEnvelopeTypeValue = "value"
-
     private var v2BrowserDownloadEventsBySurface: [UUID: [[String: Any]]] = [:]
     private var v2ConsumedBrowserDownloadKeysBySurface: [UUID: [String]] = [:]
     private var v2BrowserUnsupportedNetworkRequestsBySurface: [UUID: [[String: Any]]] = [:]
-    private nonisolated let v2BrowserUndefinedSentinel = V2BrowserUndefinedSentinel()
     private var browserDownloadObserver: NSObjectProtocol?
     private var browserMainFrameCommitObserver: NSObjectProtocol?
 
@@ -462,32 +379,6 @@ class TerminalController {
     /// read-only afterward; the controller is an app-lifetime singleton.
     final class ServerEventTarget: @unchecked Sendable {
         weak var controller: TerminalController?
-    }
-
-    /// Queues a session hook the app observed for a remote agent (the cmux-tui agent
-    /// roster of a `cmux ssh` machine) through the same relay-backed delivery
-    /// lane as `agent.hook.enqueue`, routed to the local pane showing it.
-    /// - Returns: `false` when the socket is not listening, the event is
-    ///   invalid for queued delivery, or the queue is full.
-    nonisolated func enqueueMirroredAgentHook(
-        agent: String,
-        subcommand: String,
-        payload: String,
-        workspaceID: UUID,
-        surfaceID: UUID
-    ) -> Bool {
-        guard let socketPath = currentSocketPathForRemoteRestore(),
-              let event = AgentHookDeliveryEvent.mirrored(
-                  agent: agent,
-                  subcommand: subcommand,
-                  payload: payload,
-                  workspaceID: workspaceID,
-                  surfaceID: surfaceID,
-                  deliverySocketPath: socketPath
-              ) else {
-            return false
-        }
-        return agentHookDeliveryQueue.enqueue(event)
     }
 
     private init(
@@ -780,32 +671,6 @@ class TerminalController {
         currentSocketCommandKeyStack().last
     }
 
-#if DEBUG
-    static func debugSocketCommandPolicySnapshot(
-        commandKey: String,
-        isV2: Bool,
-        params: [String: Any] = [:]
-    ) -> (insideSuppressed: Bool, insideAllowsFocus: Bool, outsideSuppressed: Bool, outsideAllowsFocus: Bool) {
-        var insideSuppressed = false
-        var insideAllowsFocus = false
-        _ = Self.shared.withSocketCommandPolicy(commandKey: commandKey, isV2: isV2, params: params) {
-            insideSuppressed = Self.shouldSuppressSocketCommandActivation()
-            insideAllowsFocus = Self.socketCommandAllowsInAppFocusMutations()
-            return 0
-        }
-        return (
-            insideSuppressed: insideSuppressed,
-            insideAllowsFocus: insideAllowsFocus,
-            outsideSuppressed: Self.shouldSuppressSocketCommandActivation(),
-            outsideAllowsFocus: Self.socketCommandAllowsInAppFocusMutations()
-        )
-    }
-
-    static func debugNotifyTargetQueuedResponseForTesting(_ args: String) -> String {
-        Self.shared.notifyTargetQueued(args)
-    }
-#endif
-
     nonisolated static func shouldReplaceStatusEntry(
         current: SidebarStatusEntry?,
         key: String,
@@ -836,83 +701,6 @@ class TerminalController {
     ) -> Bool {
         guard let current else { return true }
         return current.key != key || current.markdown != markdown || current.priority != priority
-    }
-
-    nonisolated static func shouldReplaceProgress(
-        current: SidebarProgressState?,
-        value: Double,
-        label: String?
-    ) -> Bool {
-        guard let current else { return true }
-        return current.value != value || current.label != label
-    }
-
-    nonisolated static func shouldReplaceGitBranch(
-        current: SidebarGitBranchState?,
-        branch: String,
-        isDirty: Bool
-    ) -> Bool {
-        guard let current else { return true }
-        return current.branch != branch || current.isDirty != isDirty
-    }
-
-    nonisolated static func shouldReplacePullRequest(
-        current: SidebarPullRequestState?,
-        number: Int,
-        label: String,
-        url: URL,
-        status: SidebarPullRequestStatus,
-        branch: String?
-    ) -> Bool {
-        guard let current else { return true }
-        let normalizedBranch = branch?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let effectiveBranch: String? = {
-            if let normalizedBranch, !normalizedBranch.isEmpty {
-                return normalizedBranch
-            }
-            guard current.number == number,
-                  current.label == label,
-                  current.url == url,
-                  current.status == status else {
-                return nil
-            }
-            return current.branch
-        }()
-        return current.number != number
-            || current.label != label
-            || current.url != url
-            || current.status != status
-            || current.branch != effectiveBranch
-            || current.isStale
-    }
-
-    nonisolated static func shouldReplacePorts(current: [Int]?, next: [Int]) -> Bool {
-        let currentSorted = Array(Set(current ?? [])).sorted()
-        let nextSorted = Array(Set(next)).sorted()
-        return currentSorted != nextSorted
-    }
-
-    nonisolated static func explicitSocketScope(
-        options: [String: String]
-    ) -> (workspaceId: UUID, panelId: UUID)? {
-        guard let tabRaw = options["tab"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !tabRaw.isEmpty,
-              let panelRaw = (options["panel"] ?? options["surface"])?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !panelRaw.isEmpty,
-              let workspaceId = UUID(uuidString: tabRaw),
-              let panelId = UUID(uuidString: panelRaw) else {
-            return nil
-        }
-        return (workspaceId, panelId)
-    }
-
-    nonisolated static func normalizeReportedDirectory(_ directory: String) -> String {
-        let trimmed = directory.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return directory }
-        if trimmed.hasPrefix("file://"), let url = URL(string: trimmed), !url.path.isEmpty {
-            return url.path
-        }
-        return trimmed
     }
 
     nonisolated static func normalizedExportedScreenPath(_ raw: String?) -> String? {
@@ -981,13 +769,6 @@ class TerminalController {
     /// Check if `pid` is a descendant of this process by walking the process tree.
     nonisolated func isDescendant(_ pid: pid_t) -> Bool {
         transport.isProcessDescendant(pid, of: myPid)
-    }
-
-    /// Inject the auth graph. Call once at the composition root, before the
-    /// socket listener accepts auth commands.
-    @MainActor
-    func attachAuth(
-    ) {
     }
 
     /// Inject the app-lifetime power controller before socket or mobile calls
@@ -1068,26 +849,6 @@ class TerminalController {
             SocketControlServerConfiguration(accessMode: restartMode, preferredSocketPath: path),
             socketPath: path
         )
-    }
-
-    private nonisolated func writeSocketResponse(_ response: String, to socket: Int32) -> Bool {
-        let payload = response + "\n"
-        return transport.writeAll(Data(payload.utf8), to: socket)
-    }
-
-    nonisolated static func codeRouterHandoffSessionBindingIsCurrent(
-        expectedGeneration: UInt64?,
-        expectedTeamID: String?,
-        currentGeneration: UInt64,
-        currentTeamID: String?,
-        isAuthenticated: Bool
-    ) -> Bool {
-        guard isAuthenticated,
-              let expectedGeneration else {
-            return false
-        }
-        return expectedGeneration == currentGeneration
-            && expectedTeamID == currentTeamID
     }
 
     /// Interim bridged view of a decoded `ControlRequest` with Foundation
@@ -2001,305 +1762,9 @@ class TerminalController {
         }
     }
 
-    private nonisolated func processSocketLine(
-        _ command: String,
-        passwordAuthorization: SocketPasswordAuthorization,
-        trustedCodeRouterPeerAuditToken: SocketPeerAuditToken? = nil,
-        expectedCodeRouterHandoffSessionBinding:
-            CodeRouterHandoffSessionBinding? = nil
-    ) -> SocketLineProcessingResult {
-        let codeRouterHandoffSessionBinding: CodeRouterHandoffSessionBinding?
-        if Self.isCodeRouterHandoffCommand(command) {
-            // Capture the auth generation and selected team before the
-            // asynchronous mint begins. The final writer rechecks both on the
-            // main actor, so sign-out or a team switch cannot race a lease into
-            // an already-revoked socket response.
-            codeRouterHandoffSessionBinding =
-                expectedCodeRouterHandoffSessionBinding
-        } else {
-            codeRouterHandoffSessionBinding = nil
-        }
 #if DEBUG
-        let debugInfo = Self.socketCommandDebugInfo(command)
-        let debugStart = DispatchTime.now().uptimeNanoseconds
-        let debugLoggingEnabled = Self.socketCommandDebugLoggingEnabled()
-        Self.installSocketCommandMainHopAccumulator()
-        if debugLoggingEnabled {
-            Self.debugLogSocketCommand(
-                "socket.command.begin proto=\(debugInfo.protocolName) method=\(debugInfo.commandKey)"
-            )
-        }
-#endif
-        var nextPasswordAuthorization = passwordAuthorization
-        if trustedCodeRouterPeerAuditToken == nil,
-           let response = authResponseIfNeeded(
-            for: command,
-            passwordAuthorization: &nextPasswordAuthorization
-        ) {
-#if DEBUG
-            Self.debugLogSocketCommandEndIfNeeded(
-                debugInfo: debugInfo,
-                startedAt: debugStart,
-                response: response,
-                loggingEnabled: debugLoggingEnabled
-            )
-#endif
-            return SocketLineProcessingResult(
-                response: response,
-                passwordAuthorization: nextPasswordAuthorization,
-                codeRouterHandoffSessionBinding:
-                    codeRouterHandoffSessionBinding
-            )
-        }
-
-        let response = processCommandUsingSocketExecutionPolicy(
-            command,
-            codeRouterTeamID: codeRouterHandoffSessionBinding?.resolvedTeamID
-        )
-#if DEBUG
-        if let response {
-            Self.debugLogSocketCommandEndIfNeeded(
-                debugInfo: debugInfo,
-                startedAt: debugStart,
-                response: response,
-                loggingEnabled: debugLoggingEnabled
-            )
-        }
-#endif
-        return SocketLineProcessingResult(
-            response: response,
-            passwordAuthorization: nextPasswordAuthorization,
-            codeRouterHandoffSessionBinding:
-                codeRouterHandoffSessionBinding
-        )
-    }
-
-#if DEBUG
-    private struct SocketCommandDebugInfo {
-        let protocolName: String
-        let commandKey: String
-    }
-
-    private nonisolated static func socketCommandDebugLoggingEnabled(
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> Bool {
-        guard let rawValue = environment[socketCommandDebugLogEnvironmentKey] else {
-            return false
-        }
-        switch rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "1", "true", "yes", "on":
-            return true
-        default:
-            return false
-        }
-    }
-
-    private nonisolated static func socketCommandDebugInfo(_ command: String) -> SocketCommandDebugInfo {
-        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasPrefix("{"),
-              let data = trimmed.data(using: .utf8),
-              let dict = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any],
-              let method = dict["method"] as? String else {
-            let commandKey = trimmed.split(separator: " ", maxSplits: 1).first.map(String.init) ?? "<empty>"
-            return SocketCommandDebugInfo(protocolName: "v1", commandKey: sanitizedSocketDebugToken(commandKey))
-        }
-        return SocketCommandDebugInfo(protocolName: "v2", commandKey: sanitizedSocketDebugToken(method))
-    }
-
-    private nonisolated static func sanitizedSocketDebugToken(_ value: String) -> String {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-:")
-        let scalars = trimmed.unicodeScalars.map { scalar -> Character in
-            allowed.contains(scalar) ? Character(scalar) : "_"
-        }
-        let sanitized = String(scalars).prefix(96)
-        return sanitized.isEmpty ? "<empty>" : String(sanitized)
-    }
-
-    private nonisolated static func socketCommandDebugStatus(response: String) -> String {
-        let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("ERROR:") {
-            return "error"
-        }
-        if trimmed.hasPrefix("{") {
-            let prefix = trimmed.prefix(4096)
-            if topLevelJSONResponseStatus(in: prefix) == "error" {
-                return "error"
-            }
-        }
-        return "ok"
-    }
-
-    private nonisolated static func topLevelJSONResponseStatus(in text: Substring) -> String? {
-        var index = text.startIndex
-        skipJSONWhitespace(in: text, index: &index)
-        guard index < text.endIndex, text[index] == "{" else { return nil }
-        index = text.index(after: index)
-
-        while index < text.endIndex {
-            skipJSONWhitespace(in: text, index: &index)
-            if index >= text.endIndex { return nil }
-            if text[index] == "}" { return nil }
-            if text[index] == "," {
-                index = text.index(after: index)
-                continue
-            }
-            guard text[index] == "\"",
-                  let key = scanJSONString(in: text, index: &index) else {
-                return nil
-            }
-            skipJSONWhitespace(in: text, index: &index)
-            guard index < text.endIndex, text[index] == ":" else { return nil }
-            index = text.index(after: index)
-            skipJSONWhitespace(in: text, index: &index)
-
-            if key == "error" {
-                return "error"
-            }
-            if key == "ok" {
-                if text[index...].hasPrefix("false") {
-                    return "error"
-                }
-                if text[index...].hasPrefix("true") {
-                    return "ok"
-                }
-            }
-            guard skipJSONValue(in: text, index: &index) else {
-                return nil
-            }
-        }
-        return nil
-    }
-
-    private nonisolated static func scanJSONString(in text: Substring, index: inout String.Index) -> String? {
-        guard index < text.endIndex, text[index] == "\"" else { return nil }
-        index = text.index(after: index)
-        var result = ""
-        var isEscaped = false
-        while index < text.endIndex {
-            let char = text[index]
-            index = text.index(after: index)
-            if isEscaped {
-                result.append(char)
-                isEscaped = false
-                continue
-            }
-            if char == "\\" {
-                isEscaped = true
-                continue
-            }
-            if char == "\"" {
-                return result
-            }
-            result.append(char)
-        }
-        return nil
-    }
-
-    private nonisolated static func skipJSONValue(in text: Substring, index: inout String.Index) -> Bool {
-        guard index < text.endIndex else { return false }
-        switch text[index] {
-        case "\"":
-            return scanJSONString(in: text, index: &index) != nil
-        case "{", "[":
-            return skipJSONContainer(in: text, index: &index)
-        default:
-            while index < text.endIndex {
-                switch text[index] {
-                case ",", "}":
-                    return true
-                default:
-                    index = text.index(after: index)
-                }
-            }
-            return true
-        }
-    }
-
-    private nonisolated static func skipJSONContainer(in text: Substring, index: inout String.Index) -> Bool {
-        guard index < text.endIndex else { return false }
-        let opener = text[index]
-        let closer: Character = opener == "{" ? "}" : "]"
-        var depth = 1
-        index = text.index(after: index)
-        var isInString = false
-        var isEscaped = false
-        while index < text.endIndex {
-            let char = text[index]
-            index = text.index(after: index)
-            if isInString {
-                if isEscaped {
-                    isEscaped = false
-                } else if char == "\\" {
-                    isEscaped = true
-                } else if char == "\"" {
-                    isInString = false
-                }
-                continue
-            }
-            if char == "\"" {
-                isInString = true
-            } else if char == opener {
-                depth += 1
-            } else if char == closer {
-                depth -= 1
-                if depth == 0 {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    private nonisolated static func skipJSONWhitespace(in text: Substring, index: inout String.Index) {
-        while index < text.endIndex {
-            switch text[index] {
-            case " ", "\t", "\n", "\r":
-                index = text.index(after: index)
-            default:
-                return
-            }
-        }
-    }
-
-    private nonisolated static func debugLogSocketCommandEndIfNeeded(
-        debugInfo: SocketCommandDebugInfo,
-        startedAt: UInt64,
-        response: String,
-        loggingEnabled: Bool
-    ) {
-        let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
-        let status = socketCommandDebugStatus(response: response)
-        guard loggingEnabled || elapsedMs >= socketCommandSlowThresholdMs || status != "ok" else {
-            return
-        }
-        let elapsedText = String(format: "%.2f", elapsedMs)
-        // Total-vs-main-hop breakdown: how much of the command's wall time was
-        // spent waiting for and occupying the main thread across its
-        // `v2MainSync` hops. All formatting stays behind the guard above.
-        var mainHopText = ""
-        if let mainHops = currentSocketCommandMainHopAccumulator(), mainHops.hopCount > 0 {
-            let waitText = String(format: "%.2f", Double(mainHops.queueWaitNanos) / 1_000_000)
-            let bodyText = String(format: "%.2f", Double(mainHops.bodyNanos) / 1_000_000)
-            mainHopText = " main_hops=\(mainHops.hopCount) main_wait_ms=\(waitText) main_body_ms=\(bodyText)"
-        }
-        debugLogSocketCommand(
-            "socket.command.end proto=\(debugInfo.protocolName) method=\(debugInfo.commandKey) status=\(status) ms=\(elapsedText)\(mainHopText) bytes=\(response.utf8.count)"
-        )
-    }
-
-    private nonisolated static func debugLogSocketCommand(_ message: @autoclosure () -> String) {
-        cmuxDebugLog(message())
-    }
 
     private nonisolated static let socketCommandMainHopAccumulatorKey = "cmux.socketCommandMainHopAccumulator"
-
-    /// Installs a fresh per-command main-hop accumulator on the current
-    /// (socket worker) thread. Called once per socket line so the totals in
-    /// the end-of-command log cover exactly that command's hops.
-    private nonisolated static func installSocketCommandMainHopAccumulator() {
-        Thread.current.threadDictionary[socketCommandMainHopAccumulatorKey] = SocketCommandMainHopAccumulator()
-    }
 
     /// Adds one `v2MainSync` hop to the current thread's accumulator, if a
     /// socket command installed one (in-process `handleSocketLine` callers
@@ -2314,9 +1779,6 @@ class TerminalController {
         accumulator.hopCount += 1
     }
 
-    private nonisolated static func currentSocketCommandMainHopAccumulator() -> SocketCommandMainHopAccumulator? {
-        Thread.current.threadDictionary[socketCommandMainHopAccumulatorKey] as? SocketCommandMainHopAccumulator
-    }
 #endif
 
     private nonisolated func processCommandUsingSocketExecutionPolicy(
@@ -2611,14 +2073,6 @@ class TerminalController {
 
     // MARK: - V2 JSON Socket Protocol
 
-    /// Runs a v2 command line (`{"method","params","id"}`) through the
-    /// dispatcher in-process and returns the JSON response. Internal seam so
-    /// in-app callers (e.g. custom-sidebar button actions) can drive the same
-    /// command surface as the socket without reaching the private dispatcher.
-    func runV2CommandLine(_ jsonLine: String) -> String {
-        processV2Command(jsonLine)
-    }
-
     /// Parses and dispatches a v2 line on the calling thread. Socket traffic
     /// enters through `processCommandUsingSocketExecutionPolicy`, which parses
     /// before this point; this entry serves in-process callers
@@ -2863,7 +2317,6 @@ class TerminalController {
             return v2Ok(id: id, result: ["kind": kind])
         #endif
 
-
         // App focus (app.focus_override.set/app.simulate_active) handled by ControlCommandCoordinator.
 
         default:
@@ -3049,9 +2502,6 @@ class TerminalController {
             data: v2WindowSelectorDetails(params: params) ?? ["window_id": windowId.uuidString]
         )
     }
-
-#if DEBUG
-#endif
 
     func v2SystemTopBasePayload(params: [String: Any]) -> V2CallResult {
         let workspaceFilter = v2UUID(params, "workspace_id")
@@ -3546,19 +2996,8 @@ class TerminalController {
         )
     }
 
-    private nonisolated func v2Encode(_ object: Any) -> String {
-        guard let value = JSONValue(foundationObject: object) else {
-            return ControlResponseEncoder.encodeFailureResponse
-        }
-        return Self.v2Encoder.encode(value)
-    }
-
     func v2EnsureHandleRef(kind: ControlHandleKind, uuid: UUID) -> String {
         controlCommandCoordinator.ensureRef(kind: kind, uuid: uuid)
-    }
-
-    func v2ExistingHandleRef(kind: ControlHandleKind, uuid: UUID) -> String? {
-        controlCommandCoordinator.existingRef(kind: kind, uuid: uuid)
     }
 
     func v2ResolveHandleRef(_ handle: String) -> UUID? {
@@ -3741,58 +3180,6 @@ class TerminalController {
         return v2MainSync { AppDelegate.shared?.windowId(for: tabManager) }
     }
 
-    private func v2ResolveWorkspaceOwner(_ workspaceId: UUID) -> TabManager? {
-        v2MainSync { AppDelegate.shared?.tabManagerFor(tabId: workspaceId) }
-    }
-
-    private nonisolated func v2RequestedRemotePTYSurfaceID(params: [String: Any]) -> (
-        surfaceId: UUID?,
-        error: V2CallResult?
-    ) {
-        var surfaceId: UUID?
-        var invalidSurfaceID = false
-        v2MainSync {
-            v2RefreshKnownRefs()
-            surfaceId = v2UUID(params, "surface_id")
-            invalidSurfaceID = v2HasNonNullParam(params, "surface_id") && surfaceId == nil
-        }
-        if invalidSurfaceID {
-            return (
-                nil,
-                .err(code: "invalid_params", message: "Missing or invalid surface_id", data: nil)
-            )
-        }
-        return (surfaceId, nil)
-    }
-
-    nonisolated func notifyRemotePTYControllerAvailabilityChanged() {
-        remotePTYControllerAvailabilityCondition.lock()
-        remotePTYControllerAvailabilityGeneration &+= 1
-        remotePTYControllerAvailabilityCondition.broadcast()
-        remotePTYControllerAvailabilityCondition.unlock()
-    }
-
-    private nonisolated func v2RemotePTYWorkspaceData(workspaceId: UUID) -> [String: Any] {
-        var workspaceRef: Any = NSNull()
-        v2MainSync {
-            workspaceRef = v2Ref(kind: .workspace, uuid: workspaceId)
-        }
-        return [
-            "workspace_id": workspaceId.uuidString,
-            "workspace_ref": workspaceRef,
-        ]
-    }
-
-    private nonisolated func v2RemotePTYTargetPayload(_ target: RemotePTYSocketTarget) -> [String: Any] {
-        [
-            "window_id": v2OrNull(target.windowId?.uuidString),
-            "window_ref": target.windowRef,
-            "workspace_id": target.workspaceId.uuidString,
-            "workspace_ref": target.workspaceRef,
-            "workspace_title": target.workspaceTitle,
-        ]
-    }
-
     /// `workspace.env` — read a workspace's user-defined environment (issue #5995).
     /// Resolves the workspace by `workspace_id` / surface / pane, falling back to the
     /// selected workspace only when no explicit target is supplied, and returns the
@@ -3848,19 +3235,6 @@ class TerminalController {
                 "count": env.count,
             ])
         }
-    }
-
-    private nonisolated func v2RemotePTYSessionPayload(
-        _ session: [String: Any],
-        target: RemotePTYSocketTarget
-    ) -> [String: Any] {
-        var payload = session
-        payload["window_id"] = v2OrNull(target.windowId?.uuidString)
-        payload["window_ref"] = target.windowRef
-        payload["workspace_id"] = target.workspaceId.uuidString
-        payload["workspace_ref"] = target.workspaceRef
-        payload["workspace_title"] = target.workspaceTitle
-        return payload
     }
 
     @MainActor
@@ -4066,20 +3440,6 @@ class TerminalController {
 
     // MARK: - V2 Surface Methods
 
-    @MainActor
-    @discardableResult
-    func closeSurfaceRecordingHistory(in workspace: Workspace, surfaceId: UUID, force: Bool) -> Bool {
-        if let tabId = workspace.surfaceIdFromPanelId(surfaceId) {
-            if force {
-                return workspace.requestNonInteractiveCloseTabRecordingHistory(tabId)
-            }
-            return workspace.requestCloseTabRecordingHistory(tabId, force: force)
-        }
-
-        workspace.markCloseHistoryEligible(panelId: surfaceId)
-        return workspace.closePanel(surfaceId, force: force)
-    }
-
     func v2ResolveWorkspace(params: [String: Any], tabManager: TabManager) -> Workspace? {
         if let wsId = v2UUID(params, "workspace_id") {
             return tabManager.tabs.first(where: { $0.id == wsId })
@@ -4101,63 +3461,6 @@ class TerminalController {
     }
 
     @MainActor
-
-    private func v2AgentSessionOptions(params: [String: Any]) -> (
-        providerID: AgentSessionProviderID,
-        rendererKind: AgentSessionRendererKind,
-        error: V2CallResult?
-    ) {
-        let providerRaw = v2String(params, "provider_id") ?? v2String(params, "provider")
-        let rendererRaw = v2String(params, "renderer_kind") ?? v2String(params, "renderer")
-
-        let providerID: AgentSessionProviderID
-        if let providerRaw {
-            switch v2NormalizedToken(providerRaw) {
-            case "codex":
-                providerID = .codex
-            case "claude", "claudecode":
-                providerID = .claude
-            case "opencode":
-                providerID = .opencode
-            default:
-                return (
-                    .codex,
-                    .react,
-                    .err(
-                        code: "invalid_params",
-                        message: "Invalid provider (codex|claude|opencode)",
-                        data: ["provider": providerRaw]
-                    )
-                )
-            }
-        } else {
-            providerID = .codex
-        }
-
-        let rendererKind: AgentSessionRendererKind
-        if let rendererRaw {
-            switch v2NormalizedToken(rendererRaw) {
-            case "react":
-                rendererKind = .react
-            case "solid":
-                rendererKind = .solid
-            default:
-                return (
-                    providerID,
-                    .react,
-                    .err(
-                        code: "invalid_params",
-                        message: "Invalid renderer (react|solid)",
-                        data: ["renderer": rendererRaw]
-                    )
-                )
-            }
-        } else {
-            rendererKind = .react
-        }
-
-        return (providerID, rendererKind, nil)
-    }
 
     func v2DebugTerminals(params _: [String: Any]) -> V2CallResult {
         var payload: [String: Any]?
@@ -4974,18 +4277,6 @@ class TerminalController {
         )
     }
 
-    func readTerminalTextForSessionSnapshot(
-        terminalPanel: TerminalPanel,
-        includeScrollback: Bool = false,
-        lineLimit: Int? = nil
-    ) -> String? {
-        readTerminalTextForSnapshot(
-            terminalPanel: terminalPanel,
-            includeScrollback: includeScrollback,
-            lineLimit: lineLimit
-        )
-    }
-
     private nonisolated func v2FeedbackSubmit(params: [String: Any]) -> V2CallResult {
         _ = params
         return .err(code: "unsupported", message: "Feedback submission is not available in this build", data: nil)
@@ -5215,216 +4506,13 @@ class TerminalController {
 
     // MARK: - V2 Browser Methods
 
-    private func v2ResolveBrowserSurfaceId(
-        params: [String: Any],
-        workspace: Workspace
-    ) -> (surfaceId: UUID?, error: V2CallResult?) {
-        if let surfaceId = v2UUID(params, "surface_id") ?? v2UUID(params, "tab_id") {
-            return (surfaceId, nil)
-        }
-        if let paneId = v2UUID(params, "pane_id") {
-            guard let pane = workspace.bonsplitController.allPaneIds.first(where: { $0.id == paneId }) else {
-                return (
-                    nil,
-                    .err(code: "not_found", message: "Pane not found", data: ["pane_id": paneId.uuidString])
-                )
-            }
-            guard let selectedTab = workspace.bonsplitController.selectedTab(inPane: pane),
-                  let selectedSurface = workspace.panelIdFromSurfaceId(selectedTab.id) else {
-                return (
-                    nil,
-                    .err(code: "not_found", message: "Pane has no selected surface", data: ["pane_id": paneId.uuidString])
-                )
-            }
-            return (selectedSurface, nil)
-        }
-        return (workspace.focusedPanelId, nil)
-    }
-
-    enum V2JavaScriptResult {
-        case success(Any?)
-        case failure(String)
-    }
-
-    /// Sendable stand-in for `WKContentWorld` so nonisolated callers can pick a world without
-    /// touching the main-actor-isolated `WKContentWorld.page`/`.defaultClient` statics. The real
-    /// world is resolved on the main actor inside `v2RunJavaScript`.
-    private enum V2JSContentWorld: Sendable { case page, isolated }
-
-    private enum V2BrowserWaitOutcome {
-        case met
-        case timedOut
-        case evaluationFailed(String)
-    }
-
-    private nonisolated func v2BrowserSelector(_ params: [String: Any]) -> String? {
-        v2String(params, "selector")
-            ?? v2String(params, "sel")
-            ?? v2String(params, "element_ref")
-            ?? v2String(params, "ref")
-    }
-
-    private func v2BrowserNotSupported(_ method: String, details: String) -> V2CallResult {
-        .err(code: "not_supported", message: "\(method) is not supported on WKWebView", data: ["details": details])
-    }
-
-    private nonisolated func v2BrowserRecordUnsupportedRequest(surfaceId: UUID, request: [String: Any]) {
-        v2MainSync {
-            var logs = v2BrowserUnsupportedNetworkRequestsBySurface[surfaceId] ?? []
-            logs.append(request)
-            if logs.count > 256 {
-                logs.removeFirst(logs.count - 256)
-            }
-            v2BrowserUnsupportedNetworkRequestsBySurface[surfaceId] = logs
-        }
-    }
-
-    nonisolated func v2PNGData(from image: NSImage) -> Data? {
-        guard let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff) else { return nil }
-        return rep.representation(using: .png, properties: [:])
-    }
-
-    private nonisolated func bestEffortPruneTemporaryFiles(
-        in directoryURL: URL,
-        keepingMostRecent maxCount: Int = 50,
-        maxAge: TimeInterval = 24 * 60 * 60
-    ) {
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: directoryURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey, .creationDateKey],
-            options: [.skipsHiddenFiles]
-        ) else {
-            return
-        }
-
-        let now = Date()
-        let datedEntries = entries.compactMap { url -> (url: URL, date: Date)? in
-            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey, .creationDateKey]),
-                  values.isRegularFile == true else {
-                return nil
-            }
-            return (url, values.contentModificationDate ?? values.creationDate ?? .distantPast)
-        }.sorted { $0.date > $1.date }
-
-        for (index, entry) in datedEntries.enumerated() {
-            if index >= maxCount || now.timeIntervalSince(entry.date) > maxAge {
-                try? FileManager.default.removeItem(at: entry.url)
-            }
-        }
-    }
-
     // MARK: - Markdown
 
     // MARK: - Project
 
     // MARK: - Project state driving (debug RPC for autonomous iteration)
 
-    private func v2ResolveProjectPanel(params: [String: Any]) -> (Workspace, ProjectPanel)? {
-        guard let tabManager = v2ResolveTabManager(params: params) else { return nil }
-        var result: (Workspace, ProjectPanel)?
-        v2MainSync {
-            guard let ws = v2ResolveWorkspace(params: params, tabManager: tabManager) else { return }
-            let surfaceId = v2UUID(params, "surface_id") ?? ws.focusedPanelId
-            guard let surfaceId,
-                  let panel = ws.panels[surfaceId] as? ProjectPanel else { return }
-            result = (ws, panel)
-        }
-        return result
-    }
-
     // MARK: - Browser
-
-    private func v2BrowserDisabledExternalOpenResult(
-        rawURL: String? = nil,
-        url: URL?,
-        tabManager: TabManager?
-    ) -> V2CallResult {
-        if let rawURL, url == nil {
-            return .err(
-                code: "invalid_params",
-                message: "Invalid URL",
-                data: ["url": rawURL]
-            )
-        }
-        guard let url else {
-            return .err(code: "browser_disabled", message: "cmux browser is disabled", data: nil)
-        }
-
-        var result: V2CallResult = .err(
-            code: "external_open_failed",
-            message: "Failed to open URL externally",
-            data: ["url": url.absoluteString]
-        )
-        v2MainSync {
-            guard NSWorkspace.shared.open(url) else { return }
-            let windowId = v2ResolveWindowId(tabManager: tabManager)
-            result = .ok([
-                "window_id": v2OrNull(windowId?.uuidString),
-                "window_ref": v2Ref(kind: .window, uuid: windowId),
-                "workspace_id": v2OrNull(nil),
-                "workspace_ref": v2Ref(kind: .workspace, uuid: nil),
-                "pane_id": v2OrNull(nil),
-                "pane_ref": v2Ref(kind: .pane, uuid: nil),
-                "surface_id": v2OrNull(nil),
-                "surface_ref": v2Ref(kind: .surface, uuid: nil),
-                "created_split": false,
-                "opened_externally": true,
-                "browser_disabled": true,
-                "placement_strategy": "external_browser_disabled",
-                "url": url.absoluteString
-            ])
-        }
-        return result
-    }
-
-    private nonisolated func v2BrowserURLAllowlistFailure(for url: URL) -> V2CallResult? {
-        let policy = BrowserURLAllowlistPolicy(defaults: .standard)
-        // Only local file documents use the trusted seam here. Other
-        // user-supplied schemes (including data/blob/javascript) stay on the
-        // ordinary allowlist path; cmux-owned document schemes already pass it.
-        let allowsURL = url.isFileURL
-            ? policy.allowsTrustedInternalURL(url)
-            : policy.allows(url)
-        guard !allowsURL else { return nil }
-        return .err(
-            code: "browser_url_blocked",
-            message: String(
-                localized: policy.isManaged
-                    ? "cli.browser.error.urlBlockedByPolicy"
-                    : "cli.browser.error.urlBlockedByUserPolicy",
-                defaultValue: policy.isManaged
-                    ? "Blocked by your organization's browser policy"
-                    : "Blocked by the embedded-browser URL policy"
-            ),
-            data: nil
-        )
-    }
-
-    /// Returns the URL that should be rejected for one browser-automation
-    /// input. Once the browser URL resolver has produced a URL, the raw text
-    /// must not be parsed again: Foundation treats `localhost:3000` as a
-    /// pseudo-scheme even though the browser resolver correctly turns it into
-    /// `http://localhost:3000`.
-    nonisolated static func browserURLAllowlistBlockedURL(
-        rawInput: String,
-        resolvedURL: URL?,
-        policy: BrowserURLAllowlistPolicy
-    ) -> URL? {
-        if let resolvedURL {
-            let allowsURL = resolvedURL.isFileURL
-                ? policy.allowsTrustedInternalURL(resolvedURL)
-                : policy.allows(resolvedURL)
-            return allowsURL ? nil : resolvedURL
-        }
-        guard let parsedURL = URL(string: rawInput), parsedURL.scheme != nil else {
-            return nil
-        }
-        let allowsURL = parsedURL.isFileURL
-            ? policy.allowsTrustedInternalURL(parsedURL)
-            : policy.allows(parsedURL)
-        return allowsURL ? nil : parsedURL
-    }
 
     /// JavaScript snippet that sets an input element's value using the native
     /// prototype setter. Frameworks like React, Vue, and Angular override the
@@ -5496,42 +4584,6 @@ class TerminalController {
     }
     """
 
-    /// Builds the standard workspace/surface/window identity payload for a browser action.
-    @MainActor
-    private func v2BrowserActionPayload(
-        workspaceId: UUID,
-        surfaceId: UUID,
-        tabManager: TabManager,
-        extra: [String: Any] = [:]
-    ) -> [String: Any] {
-        let windowId = v2ResolveWindowId(tabManager: tabManager)
-        var payload: [String: Any] = [
-            "workspace_id": workspaceId.uuidString,
-            "workspace_ref": v2Ref(kind: .workspace, uuid: workspaceId),
-            "surface_id": surfaceId.uuidString,
-            "surface_ref": v2Ref(kind: .surface, uuid: surfaceId),
-            "window_id": v2OrNull(windowId?.uuidString),
-            "window_ref": v2Ref(kind: .window, uuid: windowId)
-        ]
-        for (key, value) in extra { payload[key] = value }
-        return payload
-    }
-
-    @MainActor
-    private func v2BrowserActionPayload(
-        workspace: Workspace,
-        surfaceId: UUID,
-        tabManager: TabManager,
-        extra: [String: Any] = [:]
-    ) -> [String: Any] {
-        v2BrowserActionPayload(
-            workspaceId: workspace.id,
-            surfaceId: surfaceId,
-            tabManager: tabManager,
-            extra: extra
-        )
-    }
-
     /// Returns an error if any of the given handle params is SUPPLIED but does not resolve.
     /// v2UUID returns nil for both an absent param and a present-but-unresolvable handle (e.g. a
     /// stale `surface:2`/`workspace:99` ref), so a supplied target must not be treated as omitted
@@ -5539,55 +4591,6 @@ class TerminalController {
     // Internal (not private): the Dock browser resolvers in
     // TerminalController+WindowDockBrowserRouting.swift apply the same
     // supplied-but-unresolvable rejection before their Dock fallbacks.
-    func v2RejectUnresolvedHandles(_ params: [String: Any], _ keys: [String]) -> V2CallResult? {
-        // Use v2HasNonNullParam (not v2String) for presence: v2String trims empties to nil, so an
-        // empty/whitespace explicit handle would otherwise look absent and silently fall back.
-        for key in keys where v2HasNonNullParam(params, key) && v2UUID(params, key) == nil {
-            return .err(code: "invalid_params", message: "Unresolved \(key)", data: nil)
-        }
-        return nil
-    }
-
-    private enum V2BrowserFrameProbe {
-        case sameOriginFrame
-        case crossOrigin
-        case notFound
-        case scriptFailed(String)
-    }
-
-    private struct V2BrowserDownloadWaitSnapshot {
-        let workspaceId: UUID
-        let workspaceRef: Any
-        let surfaceId: UUID
-        let surfaceRef: Any
-        let queuedEvent: [String: Any]?
-        let error: V2CallResult?
-    }
-
-    private enum V2DownloadFileWaitResult: Sendable {
-        case ready
-        case timeout
-        case watcherSetupFailed(errnoCode: Int32)
-    }
-
-    private nonisolated static func v2WorkerString(_ params: [String: Any], _ key: String) -> String? {
-        guard let raw = params[key] as? String else { return nil }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
-    private nonisolated static func v2WorkerInt(_ params: [String: Any], _ key: String) -> Int? {
-        if let intValue = params[key] as? Int {
-            return intValue
-        }
-        if let number = params[key] as? NSNumber {
-            return number.intValue
-        }
-        if let raw = v2WorkerString(params, key) {
-            return Int(raw)
-        }
-        return nil
-    }
 
     func v2RecordBrowserDownloadEvent(surfaceId: UUID, event: [String: Any]) {
         guard v2ShouldStoreBrowserDownloadEvent(event, surfaceId: surfaceId), (event["type"] as? String) != "started" else { return }
@@ -5599,18 +4602,6 @@ class TerminalController {
         queue.append(event)
         if queue.count > Self.v2ConsumedBrowserDownloadIDLimit { queue.removeFirst(queue.count - Self.v2ConsumedBrowserDownloadIDLimit) }
         v2BrowserDownloadEventsBySurface[surfaceId] = queue
-    }
-
-    func v2PopBrowserDownloadEvent(surfaceId: UUID) -> [String: Any]? {
-        var remaining = v2BrowserDownloadEventsBySurface[surfaceId] ?? []
-        while !remaining.isEmpty {
-            let first = remaining.removeFirst()
-            v2BrowserDownloadEventsBySurface[surfaceId] = remaining
-            guard v2ShouldStoreBrowserDownloadEvent(first, surfaceId: surfaceId), (first["type"] as? String) != "started" else { continue }
-            v2MarkBrowserDownloadEventConsumed(first, surfaceId: surfaceId)
-            return first
-        }
-        return nil
     }
 
     private func v2DownloadID(from event: [String: Any]) -> String? {
@@ -5630,212 +4621,8 @@ class TerminalController {
         return !consumed.contains("\(type)\u{0}\(downloadID)")
     }
 
-    func v2MarkBrowserDownloadEventConsumed(_ event: [String: Any], surfaceId: UUID) {
-        guard let downloadID = v2DownloadID(from: event), let type = (event["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else { return }
-        let isTerminal = v2IsTerminalBrowserDownloadEvent(event)
-        let eventKey = "\(type)\u{0}\(downloadID)"
-        let consumedKey = isTerminal ? downloadID : eventKey
-        var consumed = v2ConsumedBrowserDownloadKeysBySurface[surfaceId] ?? []
-        consumed.removeAll { $0 == consumedKey }
-        consumed.append(consumedKey)
-        if consumed.count > Self.v2ConsumedBrowserDownloadIDLimit { consumed.removeFirst(consumed.count - Self.v2ConsumedBrowserDownloadIDLimit) }
-        v2ConsumedBrowserDownloadKeysBySurface[surfaceId] = consumed
-        v2BrowserDownloadEventsBySurface[surfaceId]?.removeAll {
-            if isTerminal { return v2DownloadID(from: $0) == downloadID }
-            return v2DownloadID(from: $0) == downloadID && (($0["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty == type)
-        }
-    }
-
-    private nonisolated func v2WaitForDownloadFile(path: String, timeout: TimeInterval) -> V2DownloadFileWaitResult {
-        let fm = FileManager.default
-        let pathIsReady = {
-            guard fm.fileExists(atPath: path),
-                  let attrs = try? fm.attributesOfItem(atPath: path),
-                  let size = attrs[.size] as? NSNumber else {
-                return false
-            }
-            return size.intValue > 0
-        }
-        if pathIsReady() {
-            return .ready
-        }
-
-        let watchedPath = URL(fileURLWithPath: path).deletingLastPathComponent().path
-        let fd = open(watchedPath, O_EVTONLY)
-        guard fd >= 0 else {
-            return .watcherSetupFailed(errnoCode: errno)
-        }
-
-        let lock = NSLock()
-        let semaphore = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var finished = false
-        nonisolated(unsafe) var ready = false
-        let finishOnce: (Bool) -> Void = { value in
-            lock.lock()
-            guard !finished else {
-                lock.unlock()
-                return
-            }
-            finished = true
-            ready = value
-            lock.unlock()
-            semaphore.signal()
-        }
-
-        let watcherQueue = DispatchQueue(label: "com.cmux.browser.download.wait.file")
-        let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd,
-            eventMask: [.write, .extend, .attrib, .link, .rename],
-            queue: watcherQueue
-        )
-        source.setEventHandler {
-            if pathIsReady() {
-                finishOnce(true)
-            }
-        }
-        source.setCancelHandler {
-            close(fd)
-        }
-        source.resume()
-        if pathIsReady() {
-            finishOnce(true)
-        }
-        if semaphore.wait(timeout: .now() + timeout) == .timedOut {
-            finishOnce(pathIsReady())
-        }
-        source.cancel()
-        return ready ? .ready : .timeout
-    }
-
-    private nonisolated func v2WaitForDownloadEvent(surfaceId: UUID, timeout: TimeInterval) -> [String: Any]? {
-        let lock = NSLock()
-        let semaphore = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var finished = false
-        nonisolated(unsafe) var event: [String: Any]?
-        var observer: NSObjectProtocol?
-
-        let finishOnce: ([String: Any]?) -> Void = { value in
-            lock.lock()
-            guard !finished else {
-                lock.unlock()
-                return
-            }
-            finished = true
-            event = value
-            lock.unlock()
-            semaphore.signal()
-        }
-
-        observer = NotificationCenter.default.addObserver(
-            forName: .browserDownloadEventDidArrive,
-            object: nil,
-            queue: nil
-        ) { note in
-            guard let candidateSurfaceId = note.userInfo?["surfaceId"] as? UUID, candidateSurfaceId == surfaceId,
-                  let event = note.userInfo?["event"] as? [String: Any],
-                  (event["type"] as? String) != "started" else {
-                return
-            }
-            guard self.v2MainSync({ self.v2ShouldStoreBrowserDownloadEvent(event, surfaceId: surfaceId) }) else { return }
-            finishOnce(event)
-        }
-
-        if let queued = v2MainSync({ v2PopBrowserDownloadEvent(surfaceId: surfaceId) }) {
-            finishOnce(queued)
-        }
-        if semaphore.wait(timeout: .now() + timeout) == .timedOut {
-            finishOnce(nil)
-        }
-        if let observer {
-            NotificationCenter.default.removeObserver(observer)
-        }
-        if let event {
-            v2MainSync {
-                v2MarkBrowserDownloadEventConsumed(event, surfaceId: surfaceId)
-            }
-        }
-        return event
-    }
-
-    private nonisolated func v2BrowserCookieDict(_ cookie: HTTPCookie) -> [String: Any] {
-        var out: [String: Any] = [
-            "name": cookie.name,
-            "value": cookie.value,
-            "domain": cookie.domain,
-            // Foundation represents host-only cookies without a leading dot;
-            // retain that distinction so state/load does not widen their scope.
-            "hostOnly": !cookie.domain.hasPrefix("."),
-            "path": cookie.path,
-            "secure": cookie.isSecure,
-            "httpOnly": cookie.isHTTPOnly,
-            "session_only": cookie.isSessionOnly
-        ]
-        if let expiresDate = cookie.expiresDate {
-            out["expires"] = Int(expiresDate.timeIntervalSince1970)
-        } else {
-            out["expires"] = NSNull()
-        }
-        return out
-    }
-
-    private func v2BrowserTraceStart(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.trace.start", details: "Playwright trace artifacts are not available on WKWebView")
-    }
-
-    private func v2BrowserTraceStop(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.trace.stop", details: "Playwright trace artifacts are not available on WKWebView")
-    }
-
-    private func v2BrowserNetworkRoute(params: [String: Any]) -> V2CallResult {
-        if let surfaceId = v2UUID(params, "surface_id") {
-            v2BrowserRecordUnsupportedRequest(surfaceId: surfaceId, request: ["action": "route", "params": params])
-        }
-        return v2BrowserNotSupported("browser.network.route", details: "WKWebView does not provide CDP-style request interception/mocking")
-    }
-
-    private func v2BrowserNetworkUnroute(params: [String: Any]) -> V2CallResult {
-        if let surfaceId = v2UUID(params, "surface_id") {
-            v2BrowserRecordUnsupportedRequest(surfaceId: surfaceId, request: ["action": "unroute", "params": params])
-        }
-        return v2BrowserNotSupported("browser.network.unroute", details: "WKWebView does not provide CDP-style request interception/mocking")
-    }
-
-    private func v2BrowserNetworkRequests(params: [String: Any]) -> V2CallResult {
-        if let surfaceId = v2UUID(params, "surface_id") {
-            let items = v2BrowserUnsupportedNetworkRequestsBySurface[surfaceId] ?? []
-            return .err(code: "not_supported", message: "browser.network.requests is not supported on WKWebView", data: [
-                "details": "Request interception logs are unavailable without CDP network hooks",
-                "recorded_requests": items
-            ])
-        }
-        return v2BrowserNotSupported("browser.network.requests", details: "Request interception logs are unavailable without CDP network hooks")
-    }
-
-    private func v2BrowserScreencastStart(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.screencast.start", details: "WKWebView does not expose CDP screencast streaming")
-    }
-
-    private func v2BrowserScreencastStop(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.screencast.stop", details: "WKWebView does not expose CDP screencast streaming")
-    }
-
-    private func v2BrowserInputMouse(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.input_mouse", details: "Raw CDP mouse injection is unavailable; use browser.click/hover/scroll")
-    }
-
-    private func v2BrowserInputKeyboard(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.input_keyboard", details: "Raw CDP keyboard injection is unavailable; use browser.press/keydown/keyup")
-    }
-
-    private func v2BrowserInputTouch(params _: [String: Any]) -> V2CallResult {
-        v2BrowserNotSupported("browser.input_touch", details: "Raw CDP touch injection is unavailable on WKWebView")
-    }
-
 #if DEBUG
     // MARK: - V2 Debug / Test-only Methods
-
-#if DEBUG
-#endif
 
 #if DEBUG
 
@@ -6889,17 +5676,6 @@ class TerminalController {
             out.append("\\")
         }
         return out
-    }
-
-    static func responderChainContains(_ start: NSResponder?, target: NSResponder) -> Bool {
-        var r = start
-        var hops = 0
-        while let cur = r, hops < 64 {
-            if cur === target { return true }
-            r = cur.nextResponder
-            hops += 1
-        }
-        return false
     }
 
     func isTerminalFocused(_ args: String) -> String {
@@ -8215,7 +6991,6 @@ class TerminalController {
 	                    )
 	                }
 
-
 	                return LayoutDebugSelectedPanel(
 	                    paneId: paneIdStr,
 	                    paneFrame: paneFrame,
@@ -8837,31 +7612,6 @@ class TerminalController {
         sidebarMetadataArgumentParser.parseOptions(args)
     }
 
-    private func parseOptionsNoStop(_ args: String) -> (positional: [String], options: [String: String]) {
-        sidebarMetadataArgumentParser.parseOptionsNoStop(args)
-    }
-
-    private func resolveTabForReport(_ args: String) -> Tab? {
-        let parsed = parseOptions(args)
-        if let tabArg = parsed.options["tab"], !tabArg.isEmpty {
-            // First try the local tabManager if available
-            if let tabManager = self.tabManager,
-               let tab = resolveTab(from: tabArg, tabManager: tabManager) {
-                return tab
-            }
-            // The tab may belong to a different window — search all contexts.
-            if let uuid = UUID(uuidString: tabArg.trimmingCharacters(in: .whitespacesAndNewlines)),
-               let otherManager = AppDelegate.shared?.tabManagerFor(tabId: uuid) {
-                return otherManager.tabs.first(where: { $0.id == uuid })
-            }
-            return nil
-        }
-        // Only require self.tabManager when using the selected tab (no --tab arg)
-        guard let tabManager = self.tabManager else { return nil }
-        guard let selectedId = tabManager.selectedTabId else { return nil }
-        return tabManager.tabs.first(where: { $0.id == selectedId })
-    }
-
     private nonisolated func parseSidebarMutationTabTarget(
         options: [String: String]
     ) -> (target: SidebarMutationTabTarget?, error: String?) {
@@ -8902,14 +7652,6 @@ class TerminalController {
         return nil
     }
 
-    private func parseSidebarMetadataFormat(_ raw: String) -> SidebarMetadataFormat? {
-        sidebarMetadataArgumentParser.parseMetadataFormat(raw)
-    }
-
-    private func normalizedOptionValue(_ value: String?) -> String? {
-        sidebarMetadataArgumentParser.normalizedOptionValue(value)
-    }
-
     private nonisolated func parseOptionalPanelIdOption(
         options: [String: String],
         usage: String
@@ -8918,377 +7660,7 @@ class TerminalController {
         return (result.panelId, result.error)
     }
 
-    private func scheduleSidebarMutation(
-        target: SidebarMutationTabTarget,
-        mutation: @escaping (TerminalController, Tab) -> Void
-    ) {
-        TerminalMutationBus.shared.enqueueMainActorMutation { [weak self] in
-            guard let self, let tab = self.resolveSidebarMutationTab(target) else { return }
-            mutation(self, tab)
-        }
-    }
-
-    private func schedulePanelMetadataMutation(
-        args: String,
-        options: [String: String],
-        missingPanelUsage: String,
-        mutation: @escaping (Tab, UUID) -> Void
-    ) -> String {
-        let rawPanelArg = options["panel"] ?? options["surface"]
-        let surfaceIdFromOptions: UUID?
-        if let rawPanelArg {
-            if rawPanelArg.isEmpty {
-                return "ERROR: Missing panel id — usage: \(missingPanelUsage)"
-            }
-            guard let surfaceId = UUID(uuidString: rawPanelArg) else {
-                return "ERROR: Invalid panel id '\(rawPanelArg)'"
-            }
-            surfaceIdFromOptions = surfaceId
-        } else {
-            surfaceIdFromOptions = nil
-        }
-
-        if let tabArg = options["tab"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !tabArg.isEmpty,
-           UUID(uuidString: tabArg) == nil,
-           Int(tabArg) == nil {
-            return "ERROR: Tab not found"
-        }
-
-        if let scope = Self.explicitSocketScope(options: options) {
-            TerminalMutationBus.shared.enqueueMainActorMutation { [weak self] in
-                guard let self,
-                      let tab = self.tabForSidebarMutation(id: scope.workspaceId) else {
-                    return
-                }
-                let validSurfaceIds = Set(tab.panels.keys)
-                tab.pruneSurfaceMetadata(validSurfaceIds: validSurfaceIds)
-                guard validSurfaceIds.contains(scope.panelId) else { return }
-                mutation(tab, scope.panelId)
-            }
-            return "OK"
-        }
-
-        TerminalMutationBus.shared.enqueueMainActorMutation { [weak self] in
-            guard let self,
-                  let tab = self.resolveTabForReport(args) else {
-                return
-            }
-            let validSurfaceIds = Set(tab.panels.keys)
-            tab.pruneSurfaceMetadata(validSurfaceIds: validSurfaceIds)
-            guard let surfaceId = surfaceIdFromOptions ?? tab.focusedPanelId else { return }
-            guard validSurfaceIds.contains(surfaceId) else { return }
-            mutation(tab, surfaceId)
-        }
-        return "OK"
-    }
-
-    private func upsertSidebarMetadata(_ args: String, missingError: String) -> String {
-        let parsed = parseOptionsNoStop(args)
-        guard parsed.positional.count >= 2 else { return missingError }
-
-        let key = parsed.positional[0]
-        let value = parsed.positional[1...].joined(separator: " ")
-        let icon = normalizedOptionValue(parsed.options["icon"])
-        let color = normalizedOptionValue(parsed.options["color"])
-
-        let formatRaw = normalizedOptionValue(parsed.options["format"]) ?? SidebarMetadataFormat.plain.rawValue
-        guard let format = parseSidebarMetadataFormat(formatRaw) else {
-            return "ERROR: Invalid metadata format '\(formatRaw)' — use: plain, markdown"
-        }
-
-        let workState: SidebarAgentWorkState?
-        if let rawWorkState = normalizedOptionValue(parsed.options["work"]) {
-            guard let parsedWorkState = SidebarAgentWorkState.parse(rawWorkState) else {
-                return "ERROR: Invalid work state '\(rawWorkState)' — use: running, subagents, waiting"
-            }
-            workState = parsedWorkState
-        } else {
-            workState = nil
-        }
-
-        let priority: Int
-        if let rawPriority = normalizedOptionValue(parsed.options["priority"]) {
-            guard let parsedPriority = Int(rawPriority) else {
-                return "ERROR: Invalid metadata priority '\(rawPriority)' — must be an integer"
-            }
-            priority = max(-9999, min(9999, parsedPriority))
-        } else {
-            priority = 0
-        }
-
-        let parsedURL: URL?
-        if let rawURL = normalizedOptionValue(parsed.options["url"] ?? parsed.options["link"]) {
-            guard let candidate = URL(string: rawURL),
-                  let scheme = candidate.scheme?.lowercased(),
-                  scheme == "http" || scheme == "https" else {
-                return "ERROR: Invalid metadata URL '\(rawURL)' — expected http(s) URL"
-            }
-            parsedURL = candidate
-        } else {
-            parsedURL = nil
-        }
-
-        let targetResolution = parseSidebarMutationTabTarget(options: parsed.options)
-        guard let target = targetResolution.target else {
-            return targetResolution.error ?? "ERROR: No tab selected"
-        }
-        let panelResolution = parseOptionalPanelIdOption(
-            options: parsed.options,
-            usage: "set_status <key> <value> [--icon=X] [--color=#hex] [--url=X] [--priority=N] [--format=plain|markdown] [--work=running|subagents|waiting] [--tab=X] [--panel=ID]"
-        )
-        if let error = panelResolution.error {
-            return error
-        }
-
-        let pidValue: pid_t? = {
-            if let rawPid = normalizedOptionValue(parsed.options["pid"]),
-               let p = Int32(rawPid), p > 0 {
-                return p
-            }
-            return nil
-        }()
-
-        scheduleSidebarMutation(target: target) { _, tab in
-            if let panelId = panelResolution.panelId, !tab.panels.keys.contains(panelId) {
-                return
-            }
-            guard Self.shouldReplaceStatusEntry(
-                current: tab.statusEntries[key],
-                key: key,
-                value: value,
-                icon: icon,
-                color: color,
-                url: parsedURL,
-                priority: priority,
-                format: format,
-                workState: workState
-            ) else {
-                // Still update PID tracking even if the status display hasn't changed.
-                if let pidValue {
-                    tab.recordAgentPID(key: key, pid: pidValue, panelId: panelResolution.panelId)
-                }
-                return
-            }
-            tab.statusEntries[key] = SidebarStatusEntry(
-                key: key,
-                value: value,
-                icon: icon,
-                color: color,
-                url: parsedURL,
-                priority: priority,
-                format: format,
-                timestamp: Date(),
-                workState: workState
-            )
-            if let pidValue {
-                tab.recordAgentPID(key: key, pid: pidValue, panelId: panelResolution.panelId)
-            }
-        }
-        return "OK"
-    }
-
-    private func clearSidebarMetadata(_ args: String, usage: String) -> String {
-        let parsed = parseOptions(args)
-        guard let key = parsed.positional.first, parsed.positional.count == 1 else {
-            return "ERROR: Missing metadata key — usage: \(usage)"
-        }
-
-        let targetResolution = parseSidebarMutationTabTarget(options: parsed.options)
-        guard let target = targetResolution.target else {
-            return targetResolution.error ?? "ERROR: No tab selected"
-        }
-
-        scheduleSidebarMutation(target: target) { _, tab in
-            _ = tab.statusEntries.removeValue(forKey: key)
-            tab.clearAgentPID(key: key)
-        }
-        return "OK"
-    }
-
-    private func isAllowedAgentLifecycleKey(
-        _ key: String,
-        target: SidebarMutationTabTarget,
-        panelId: UUID?
-    ) -> Bool {
-        if AgentHibernationLifecycleStatusKeys.isAllowed(key) {
-            return true
-        }
-        guard !AgentHibernationLifecycleStatusKeys.isManualKey(key), let tab = resolveSidebarMutationTab(target),
-              CmuxVaultAgentRegistration.isValidID(key) else {
-            return false
-        }
-        let registry = CmuxVaultAgentRegistry.load(
-            workingDirectory: agentLifecycleRegistryWorkingDirectory(tab: tab, panelId: panelId)
-        )
-        return registry.registration(id: key) != nil
-    }
-
-    private func agentLifecycleRegistryWorkingDirectory(tab: Tab, panelId: UUID?) -> String? {
-        let candidates = [
-            panelId.flatMap { tab.effectivePanelDirectory(panelId: $0) },
-            tab.focusedPanelId.flatMap { tab.effectivePanelDirectory(panelId: $0) },
-        ]
-        return candidates.compactMap(normalizedOptionValue).first
-    }
-
-    private func sidebarMetadataLine(_ entry: SidebarStatusEntry) -> String {
-        var line = "\(entry.key)=\(entry.value)"
-        if let icon = entry.icon { line += " icon=\(icon)" }
-        if let color = entry.color { line += " color=\(color)" }
-        if let url = entry.url { line += " url=\(url.absoluteString)" }
-        if entry.priority != 0 { line += " priority=\(entry.priority)" }
-        if entry.format != .plain { line += " format=\(entry.format.rawValue)" }
-        if let workState = entry.workState { line += " work=\(workState.rawValue)" }
-        return line
-    }
-
-    private func listSidebarMetadata(_ args: String, emptyMessage: String) -> String {
-        var result = ""
-        v2MainSync {
-            guard let tab = resolveTabForReport(args) else {
-                result = "ERROR: Tab not found"
-                return
-            }
-            let entries = tab.sidebarStatusEntriesInDisplayOrder()
-            if entries.isEmpty {
-                result = emptyMessage
-                return
-            }
-            result = entries.map(sidebarMetadataLine).joined(separator: "\n")
-        }
-        return result
-    }
-
-    private func splitMetadataBlockArgs(_ args: String) -> (optionsPart: String, markdownPart: String?) {
-        sidebarMetadataArgumentParser.splitMetadataBlockArgs(args)
-    }
-
-    private func sidebarMetadataBlockLine(_ block: SidebarMetadataBlock) -> String {
-        var line = "\(block.key)=\(block.markdown.replacingOccurrences(of: "\n", with: "\\n"))"
-        if block.priority != 0 { line += " priority=\(block.priority)" }
-        return line
-    }
-
-#if DEBUG
-    func rightSidebarCommandAllowsInAppFocusMutationsForTesting(_ commandLine: String) -> Bool {
-        let trimmed = commandLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
-        guard parts.first?.lowercased() == "right_sidebar" else { return false }
-        return Self.rightSidebarCommandAllowsInAppFocusMutations(args: parts.count > 1 ? parts[1] : "")
-    }
-
-#endif
-
-    private func viewDepth(of view: NSView, maxDepth: Int = 128) -> Int {
-        var depth = 0
-        var current: NSView? = view
-        while let v = current, depth < maxDepth {
-            current = v.superview
-            depth += 1
-        }
-        return depth
-    }
-
-    private func isPortalHosted(_ view: NSView) -> Bool {
-        var current: NSView? = view
-        while let v = current {
-            if v is WindowTerminalHostView { return true }
-            current = v.superview
-        }
-        return false
-    }
-
     // MARK: - Mobile Host V2 Methods
-
-    #if DEBUG
-    #endif
-
-    enum MobileTerminalAliasUUID {
-        case missing
-        case value(UUID)
-        case invalid
-        case conflict
-    }
-
-    func mobileTerminalAliasUUID(params: [String: Any]) -> MobileTerminalAliasUUID {
-        var selected: UUID?
-        var sawAlias = false
-        for key in ["surface_id", "terminal_id", "tab_id"] {
-            guard v2HasNonNullParam(params, key) else {
-                continue
-            }
-            sawAlias = true
-            guard let candidate = v2UUID(params, key) else {
-                return .invalid
-            }
-            if let selected, selected != candidate {
-                return .conflict
-            }
-            selected = selected ?? candidate
-        }
-        if let selected {
-            return .value(selected)
-        }
-        return sawAlias ? .invalid : .missing
-    }
-
-    func mobileTerminalAliasValidationError(params: [String: Any]) -> V2CallResult? {
-        switch mobileTerminalAliasUUID(params: params) {
-        case .missing, .value:
-            return nil
-        case .invalid:
-            return .err(code: "invalid_params", message: "Missing or invalid terminal_id", data: nil)
-        case .conflict:
-            return .err(code: "invalid_params", message: "Conflicting terminal identifiers", data: nil)
-        }
-    }
-
-    func mobileWorkspaceIDValidationError(params: [String: Any]) -> V2CallResult? {
-        guard v2HasNonNullParam(params, "workspace_id"),
-              v2UUID(params, "workspace_id") == nil else {
-            return nil
-        }
-        return .err(code: "invalid_params", message: "Missing or invalid workspace_id", data: nil)
-    }
-
-    #if DEBUG
-    func debugSetMobileViewportReportForTesting(
-        surfaceID: UUID,
-        clientID: String,
-        columns: Int,
-        rows: Int,
-        updatedAt: Date = Date()
-    ) {
-        var reports = mobileViewportReportsBySurfaceID[surfaceID] ?? [:]
-        reports[clientID] = MobileViewportReport(
-            columns: columns,
-            rows: rows,
-            updatedAt: updatedAt
-        )
-        mobileViewportReportsBySurfaceID[surfaceID] = reports
-    }
-
-    func debugMobileViewportReportClientIDsForTesting(surfaceID: UUID) -> Set<String>? {
-        guard let reports = mobileViewportReportsBySurfaceID[surfaceID] else {
-            return nil
-        }
-        return Set(reports.keys)
-    }
-    #endif
-
-    func terminalSocketTarget(surfaceID: UUID) -> ControlTerminalSocketTarget? {
-        guard let tabManager = controlTabManager(surfaceID: surfaceID),
-              let workspace = tabManager.tabs.first(where: {
-                  $0.terminalInputTarget(forPanelID: surfaceID) != nil
-              }) else {
-            return nil
-        }
-        guard let owned = workspace.terminalInputTarget(forPanelID: surfaceID) else {
-            return nil
-        }
-        return workspace.controlSocketTerminalTarget(for: owned)
-    }
 
     // Restored: still used by the v1 close-workspace path (its v2
     // counterpart moved to ControlCommandCoordinator).
@@ -9297,15 +7669,6 @@ class TerminalController {
             localized: "workspace.closeProtected.message",
             defaultValue: "Pinned workspaces can't be closed while pinned. Unpin the workspace first."
         )
-    }
-
-    func currentMobileViewportGrid(surfaceID: UUID) -> (columns: Int, rows: Int)? {
-        guard let surface = terminalSocketTarget(surfaceID: surfaceID)?
-            .surface.liveSurfaceForGhosttyAccess(reason: "mobileViewportGovernor.currentGrid") else {
-            return nil
-        }
-        let size = ghostty_surface_size(surface)
-        return (columns: max(Int(size.columns), 1), rows: max(Int(size.rows), 1))
     }
 
     deinit {
