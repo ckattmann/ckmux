@@ -158,14 +158,7 @@ extension TerminalController {
         remoteRelayOwnerWorkspaceID: UUID? = nil,
         remoteRelayConnectionID: UUID? = nil
     ) -> Bool {
-        if let owner = remoteRelayOwnerWorkspaceID {
-            guard let connectionID = remoteRelayConnectionID,
-                  let workspace = AppDelegate.shared?.workspaceFor(tabId: owner),
-                  workspace.activeRemoteSessionControllerID == connectionID,
-                  workspace.isRemoteTerminalContext(surfaceID) else {
-                return false
-            }
-        }
+        if remoteRelayOwnerWorkspaceID != nil { return false }
         let registry = GhosttyApp.terminalSurfaceRegistry
         let registeredSurface: TerminalSurface?
         if let terminalLifecycleID {

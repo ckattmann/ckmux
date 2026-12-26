@@ -457,8 +457,7 @@ extension DockSplitStore {
         panel: any Panel,
         transfer: Workspace.DetachedSurfaceTransfer?
     ) -> String? {
-        if transfer?.isRemoteTerminal != true,
-           let terminal = panel as? TerminalPanel,
+        if let terminal = panel as? TerminalPanel,
            let pid = terminal.surface.foregroundProcessID(),
            let liveDirectory = Workspace.processCurrentWorkingDirectory(pid: Int32(clamping: pid)) {
             return liveDirectory

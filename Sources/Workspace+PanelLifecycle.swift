@@ -392,8 +392,6 @@ extension Workspace {
     func recomputeListeningPorts() {
         let unique = Set(surfaceListeningPorts.values.flatMap { $0 })
             .union(agentListeningPorts)
-            .union(remoteDetectedPorts)
-            .union(remoteForwardedPorts)
         let next = unique.sorted()
         if listeningPorts != next {
             listeningPorts = next
@@ -457,7 +455,6 @@ extension Workspace {
 
     /// Discard every Workspace-owned contribution for a surface whose tab,
     /// pane, or workspace has already been accepted for closure.
-    @discardableResult
     func discardClosedPanelLifecycleState(
         panelId: UUID,
         tabId: TabID? = nil,
@@ -467,18 +464,13 @@ extension Workspace {
         closePanel: Bool,
         publishSurfaceClosedEvent: Bool,
         clearSurfaceNotifications: Bool,
-        requestTransferredRemoteCleanup: Bool,
         discardAgentHibernationTracking: Bool = true,
         cleanupControllerSurfaceState: Bool = false,
-        preservesTerminalForTransfer: Bool = false,
-        preservesRemoteTerminalTracking: Bool = false
-    ) -> WorkspaceRemoteConfiguration? {
+        preservesTerminalForTransfer: Bool = false
+    ) {
         if closePanel, !preservesTerminalForTransfer {
             journalClosedAgentSessions(panelId: panelId)
         }
-        clearCloudMaterializationFailure(surfaceID: panelId)
-        cloudBrowserCreationTasks.removeValue(forKey: panelId)?.cancel()
-        pendingCloudBrowserPanelIDs.remove(panelId)
         if publishSurfaceClosedEvent {
             publishCmuxSurfaceClosed(panelId, paneId: paneId, panel: panel, origin: origin)
         }
@@ -493,28 +485,6 @@ extension Workspace {
         }
         if closePanel {
             panel?.close()
-        }
-
-        let shouldPreserveRemoteDisconnectOnClose =
-            origin == "tab_close" ||
-            origin == "pane_close"
-        // Retire work belonging to the old surface before the last-session
-        // close records a fresh disconnected replacement intent.
-        cancelPendingRemoteDisconnectReplacement(surfaceId: panelId)
-        if shouldPreserveRemoteDisconnectOnClose,
-           panel is TerminalPanel {
-            markRemoteTerminalSessionClosingIfLast(surfaceId: panelId)
-        }
-        let shouldRefreshRemoteDisconnectPlaceholder =
-            shouldPreserveRemoteDisconnectOnClose &&
-            remoteDisconnectPlaceholderPanelIds.remove(panelId) != nil &&
-            panels.count == 1
-        if shouldRefreshRemoteDisconnectPlaceholder,
-           let remoteConfiguration {
-            rememberPendingRemoteDisconnectReplacement(
-                surfaceId: panelId,
-                configuration: remoteConfiguration
-            )
         }
 
         let removedPanel = panels.removeValue(forKey: panelId)
@@ -559,7 +529,6 @@ extension Workspace {
             panel: (removedPanel ?? panel) as? TerminalPanel
         )
         surfaceTTYNames.removeValue(forKey: panelId)
-        discardRemotePTYSessionID(panelId: panelId)
         surfaceResumeBindingsByPanelId.removeValue(forKey: panelId)
         surfaceResumeRestoreClaimsByPanelId.removeValue(forKey: panelId)
         pendingPlainSSHRestorePanelIds.remove(panelId)
@@ -579,7 +548,5 @@ extension Workspace {
         if clearSurfaceNotifications {
             AppDelegate.shared?.notificationStore?.clearNotifications(forTabId: id, surfaceId: panelId)
         }
-
-        return nil
     }
 }

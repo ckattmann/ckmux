@@ -149,24 +149,12 @@ extension Workspace {
             return false
         }
 
-        guard let forkWorkspace = owningTabManager.addWorkspaceIfActive(
-            workingDirectory: launch.terminalWorkingDirectory,
-            initialTerminalCommand: launch.initialTerminalCommand,
+        return owningTabManager.addWorkspaceIfActive(
+            workingDirectory: launch.workingDirectory,
             initialTerminalInput: launch.initialTerminalInput,
             initialTerminalStartupRestoreAgent: launch.startupRestoreAgent,
-            initialTerminalEnvironment: launch.initialTerminalEnvironment,
-            inheritWorkingDirectory: launch.terminalWorkingDirectory != nil,
+            inheritWorkingDirectory: launch.workingDirectory != nil,
             autoWelcomeIfNeeded: false
-        ) else {
-            return false
-        }
-        if let remoteConfiguration = launch.remoteConfiguration {
-        }
-        if let workingDirectory = launch.workingDirectory,
-           launch.terminalWorkingDirectory == nil,
-           let forkPanelId = forkWorkspace.focusedPanelId {
-            forkWorkspace.updatePanelDirectory(panelId: forkPanelId, directory: workingDirectory)
-        }
-        return true
+        ) != nil
     }
 }

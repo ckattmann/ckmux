@@ -14,7 +14,7 @@ extension Workspace {
     /// one local surface; a cloud-only projection is not a safe staging target
     /// until it has a local host pane.
     var canHostLocalTerminal: Bool {
-        guard !isRemoteWorkspace, !isRemoteTmuxMirror, cloudVMBinding == nil else { return false }
+        guard cloudVMBinding == nil else { return false }
         let hasCloudProjection = panels.keys.contains { cloudDirectoryProvenanceRequired(panelId: $0) }
         return !hasCloudProjection || panels.keys.contains { machineOwningSurface($0)?.isLocal == true }
     }
@@ -45,9 +45,7 @@ extension Workspace {
     }
 
     func allowsLocalDirectoryFallback(panelId: UUID) -> Bool {
-        guard !remoteDirectoryTrustRequiredPanelIds.contains(panelId),
-              !isRemoteTerminalSurface(panelId),
-              !isRemoteTmuxMirror else { return false }
+        guard !remoteDirectoryTrustRequiredPanelIds.contains(panelId) else { return false }
         if let agentPanel = panels[panelId] as? AgentSessionPanel {
             return normalizedSidebarDirectory(agentPanel.workingDirectory) != nil
         }
@@ -71,22 +69,14 @@ extension Workspace {
     private func sidebarHomeDirectoryForCanonicalization(
         resolvedPanelDirectories: [UUID: String]
     ) -> String? {
-        guard usesRemoteDirectoryProvenance else { return FileManager.default.homeDirectoryForCurrentUser.path }
-        let trustedRemoteDirectories = resolvedPanelDirectories.keys.compactMap {
-            trustedReportedPanelDirectory(panelId: $0)
-        }
-        return SidebarBranchOrdering().inferredRemoteHomeDirectory(
-            from: trustedRemoteDirectories,
-            fallbackDirectory: nil
-        )
+        FileManager.default.homeDirectoryForCurrentUser.path
     }
 
     private func sidebarResolvedDirectory(for panelId: UUID) -> String? {
         if let directory = effectivePanelDirectory(panelId: panelId) {
             return directory
         }
-        guard !usesRemoteDirectoryProvenance,
-              allowsLocalDirectoryFallback(panelId: panelId),
+        guard allowsLocalDirectoryFallback(panelId: panelId),
               panelId == focusedPanelId else { return nil }
         return normalizedSidebarDirectory(currentDirectory)
     }

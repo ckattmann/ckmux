@@ -173,10 +173,6 @@ private struct SidebarObservationState: Equatable {
     let pullRequest: SidebarPullRequestState?
     let manualPullRequest: SidebarPullRequestState?
     let panelPullRequests: [UUID: SidebarPullRequestState]
-    let remoteConfiguration: WorkspaceRemoteConfiguration?
-    let remoteConnectionState: WorkspaceRemoteConnectionState
-    let remoteConnectionDetail: String?
-    let activeRemoteTerminalSessionCount: Int
     let listeningPorts: [Int]
 }
 
@@ -284,18 +280,11 @@ extension Workspace {
             sidebarMetadata.pullRequestPublisher,
             sidebarMetadata.panelPullRequestsPublisher
         )
-        let remoteFields = Publishers.CombineLatest4(
-            $remoteConfiguration,
-            $remoteConnectionState,
-            $remoteConnectionDetail,
-            $activeRemoteTerminalSessionCount
-        )
         let directoryChangeRevision = currentDirectoryChangeRevisionPublisher()
-        return Publishers.CombineLatest4(
+        return Publishers.CombineLatest3(
             workspaceFields,
             metadataFields,
-            gitFields,
-            remoteFields
+            gitFields
         )
             .combineLatest(
                 $listeningPorts,
@@ -309,7 +298,6 @@ extension Workspace {
                 let workspaceFields = groupedFields.0
                 let metadataFields = groupedFields.1
                 let gitFields = groupedFields.2
-                let remoteFields = groupedFields.3
                 return SidebarObservationState(
                     currentDirectory: workspaceFields.0,
                     extensionSidebarProjectRootPath: workspaceFields.1,
@@ -327,10 +315,6 @@ extension Workspace {
                     pullRequest: gitFields.2,
                     manualPullRequest: sidebarMetadata.manualPullRequest,
                     panelPullRequests: gitFields.3,
-                    remoteConfiguration: remoteFields.0,
-                    remoteConnectionState: remoteFields.1,
-                    remoteConnectionDetail: remoteFields.2,
-                    activeRemoteTerminalSessionCount: remoteFields.3,
                     listeningPorts: listeningPorts
                 )
             }

@@ -35,14 +35,13 @@ extension AppDelegate {
             }
         }
         for manager in managers where seenManagers.insert(ObjectIdentifier(manager)).inserted {
-            for workspace in manager.tabs where !workspace.isRemoteWorkspace && !workspace.isRemoteTmuxMirror {
+            for workspace in manager.tabs {
                 for (panelID, panel) in workspace.panels {
                     guard let terminal = panel as? TerminalPanel else { continue }
                     let key = AgentHibernationPanelKey(workspaceId: workspace.id, panelId: panelID)
                     owners[key] = { [weak workspace, weak terminal] in
                         guard let workspace, let terminal else { return false }
                         return workspace.panels[panelID] === terminal
-                            && !workspace.isRemoteWorkspace && !workspace.isRemoteTmuxMirror
                     }
                 }
                 if let dock = workspace._dockSplit { append(dock) }

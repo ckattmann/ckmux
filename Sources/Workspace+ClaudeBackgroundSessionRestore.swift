@@ -68,8 +68,7 @@ extension Workspace {
             CmuxTopProcessSnapshot.processArgumentsAndEnvironment(for: $0)
         }
     ) -> ClaudeBackgroundSessionViewer? {
-        guard !isRemoteTerminalSurface(panelId),
-              panelShellActivityStates[panelId] != .promptIdle,
+        guard panelShellActivityStates[panelId] != .promptIdle,
               let processID = terminal.surface.foregroundProcessID() else {
             claudeBackgroundViewerObservationsByPanelId.removeValue(forKey: panelId)
             return nil

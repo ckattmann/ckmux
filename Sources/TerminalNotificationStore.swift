@@ -1385,7 +1385,7 @@ final class TerminalNotificationStore: ObservableObject {
             ),
             scrollPosition: scrollPosition,
             hooks: resolvedHooks ?? (origin.isRemote ? [] : cmuxConfigStore?.notificationHooks(
-                startingFrom: workspace?.isRemoteWorkspace == true ? nil : cwd
+                startingFrom: cwd
             )) ?? [],
             globalConfigPath: cmuxConfigStore?.globalConfigPath
         )

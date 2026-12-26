@@ -185,16 +185,10 @@ extension TerminalController {
         if isBrowser {
             // Terminal splits check the minimum pane size in
             // `newTerminalSplitOutcome` (#15371).
-            if !tab.isRemoteTmuxMirror,
-               tab.splitSpaceVerdict(splittingPanel: focusedPanelId, orientation: orientation) == .noSpace {
+            if tab.splitSpaceVerdict(splittingPanel: focusedPanelId, orientation: orientation) == .noSpace {
                 return .noSpace
             }
             return .failed
-        }
-        if tab.isRemoteTmuxMirror, insertFirst {
-            // Routed tmux `split-window` cannot insert before the target
-            // pane; reject before mutating the remote session.
-            return .mirrorInsertFirstRejected
         }
         switch tab.newTerminalSplitOutcome(
             from: focusedPanelId,

@@ -7,8 +7,6 @@ import Foundation
 protocol TerminalLinkOpenContainer: AnyObject {
     func terminalLinkWorkingDirectory(for sourcePanelId: UUID) -> String?
 
-    func deferRemoteTerminalFileLinkOpen(sourcePanelId: UUID, rawValue: String) -> Bool
-
     @discardableResult
     func deferTerminalFileLinkOpen(
         sourcePanelId: UUID,
@@ -22,7 +20,5 @@ struct CloudTerminalLinkTarget: Sendable, Equatable {
 }
 
 extension TerminalLinkOpenContainer {
-    func terminalLinkIsRemoteTerminal(_ sourcePanelId: UUID) -> Bool { false }
     func cloudTerminalLinkTarget(url: URL, sourcePanelId: UUID) -> CloudTerminalLinkTarget? { nil }
-    func deferRemoteTerminalFileLinkOpen(sourcePanelId: UUID, rawValue: String) -> Bool { false }
 }

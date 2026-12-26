@@ -3,7 +3,6 @@ import Foundation
 extension DockSplitStore {
     /// Returns a source directory only when it is valid for a new local terminal.
     func inheritedLocalTerminalWorkingDirectory(for sourcePanelId: UUID) -> String? {
-        guard detachedSurfaceTransfersByPanelId[sourcePanelId]?.isRemoteTerminal != true else { return nil }
         return terminalWorkingDirectory(for: sourcePanelId)
     }
 
@@ -18,13 +17,6 @@ extension DockSplitStore {
     func terminalWorkingDirectory(for sourcePanelId: UUID) -> String? {
         guard let terminal = panels[sourcePanelId] as? TerminalPanel else { return nil }
         let transfer = detachedSurfaceTransfersByPanelId[sourcePanelId]
-        if transfer?.isRemoteTerminal == true {
-            return TerminalWorkingDirectoryResolver.firstAvailable([
-                transfer?.directory,
-                terminal.directory,
-                terminal.requestedWorkingDirectory,
-            ])
-        }
         let existingCandidates = [
             terminalWorkingDirectoryResolver.liveForegroundProcessWorkingDirectory(for: terminal),
             terminal.directory,
@@ -45,10 +37,6 @@ extension DockSplitStore {
     func agentLifecycleRegistryScope(
         for sourcePanelId: UUID
     ) -> ControlSidebarAgentLifecycleRegistryScope {
-        let transfer = detachedSurfaceTransfersByPanelId[sourcePanelId]
-        if transfer?.isRemoteTerminal == true {
-            return .globalOnly
-        }
         guard let directory = TerminalWorkingDirectoryResolver.normalized(
             terminalWorkingDirectory(for: sourcePanelId)
         ) else {

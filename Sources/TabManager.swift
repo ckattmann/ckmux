@@ -741,13 +741,10 @@ class TabManager: ObservableObject {
     /// value at creation, so this only needs to react to a change for
     /// already-connected sessions.
     private func refreshRemotePortScanningEnablement() {
-        let enabled = Workspace.remotePortScanningEnabledFromSettings()
+        let enabled = SidebarWorkspaceDetailDefaults.portScanningEnabled(defaults: .standard)
         guard enabled != lastRemotePortScanningEnabled else { return }
         lastRemotePortScanningEnabled = enabled
         PortScanner.shared.setScanningEnabled(enabled)
-        for tab in tabs where tab.isRemoteWorkspace {
-            tab.applyRemotePortScanningEnabled(enabled)
-        }
     }
 
     private func sweepStaleAgentPIDs() {
@@ -2232,17 +2229,6 @@ class TabManager: ObservableObject {
         // never tear down terminals or publish a second close.
         guard tabs.contains(where: { $0.id == workspace.id }) else { return }
         panelTitleUpdateCoalescer.flushNow()
-        // Closing a mirrored remote tmux workspace DETACHES from the remote session,
-        // leaving it alive on the server for resume. Killing the session is never a
-        // side effect of closing a tab (PR #7264 review); it is only ever an explicit
-        // disconnect action.
-        if workspace.isRemoteTmuxMirror {
-        }
-        // Closing the login cmux opened for a reconnect is the user declining it, and that is the
-        // only signal for it — a closed tab is not a filesystem or protocol event, so the waiter
-        // watching for the shared master would never hear about it.
-        if workspace.isRemoteTmuxAuthLogin {
-        }
         if recordHistory,
            workspace.isRestorableInSessionSnapshot,
            let index = tabs.firstIndex(where: { $0.id == workspace.id }) {
@@ -3234,37 +3220,15 @@ class TabManager: ObservableObject {
             return
         }
         if let runtimeSurface, tab.terminalPanel(for: surfaceId)?.surface !== runtimeSurface { return }
-        let ownsRemoteChildExit = tab.isRemoteTerminalSurface(surfaceId) ||
-            tab.pendingRemoteTerminalChildExitSurfaceIds.contains(surfaceId) || tab.remoteDisconnectPlaceholderPanelIds.contains(surfaceId)
-        let keepsPersistentRemoteSurfaceOpen =
-            tab.shouldKeepPersistentRemoteSurfaceOpenAfterChildExit(surfaceId)
-        if !keepsPersistentRemoteSurfaceOpen,
-           tab.shouldDemoteWorkspaceAfterChildExit(surfaceId: surfaceId) {
-            let relayPort: Int? = tab.remoteConfiguration?.transport == .ssh
-                ? tab.remoteConfiguration?.relayPort
-                : nil
-        }
-        let handlesRemoteExitThroughWorkspace =
-            ownsRemoteChildExit && tab.pendingRemoteTerminalChildExitSurfaceIds.contains(surfaceId)
 
 #if DEBUG
         cmuxDebugLog(
             "surface.close.childExited tab=\(tabId.uuidString.prefix(5)) " +
-            "surface=\(surfaceId.uuidString.prefix(5)) panels=\(tab.panels.count) workspaces=\(tabs.count) " +
-            "remoteWorkspace=\(tab.isRemoteWorkspace ? 1 : 0) keepRemote=\(handlesRemoteExitThroughWorkspace ? 1 : 0) " +
-            "keepPersistentRemote=\(keepsPersistentRemoteSurfaceOpen ? 1 : 0)"
+            "surface=\(surfaceId.uuidString.prefix(5)) panels=\(tab.panels.count) workspaces=\(tabs.count)"
         )
 #endif
 
-        // A persistent SSH workspace must keep the exited surface visible so the user can
-        // inspect the failure and retry instead of silently falling back to a local shell.
-        if keepsPersistentRemoteSurfaceOpen {
-            return
-        }
-
         if keepSurfaceVisible { return }
-
-        // Workspace owns remote active -> disconnected transitions and preserves pane history.
 
         // Child-exit on the last panel should collapse the workspace, matching explicit close
         // semantics (and close the window when it was the last workspace).
@@ -3706,7 +3670,6 @@ class TabManager: ObservableObject {
         }
         let previousDisplayTitle = resolvedWorkspaceDisplayTitle(for: tab).trimmingCharacters(in: .whitespacesAndNewlines)
         let applied = tab.updatePanelTitle(panelId: panelId, title: title, stableTitle: stableTitle)
-        guard !tab.isRemoteTmuxMirror else { return applied }
         // A spinner-only frame has already refreshed the AppKit tab label inside
         // `tab.updatePanelTitle`. Nothing below it can produce a different result,
         // so stop before the window title and the display-title comparison.
@@ -3741,7 +3704,6 @@ class TabManager: ObservableObject {
     func shouldScheduleRawTitleRefresh(forWorkspaceId workspaceId: UUID?) -> Bool { workspaceId == selectedTabId && !PanelTitleUpdateCoalescingSettings.isEnabled(settings: settings) }
     func focusedSurfaceTitleDidChange(tabId: UUID) {
         guard let tab = workspacesById[tabId],
-              !tab.isRemoteTmuxMirror,
               let focusedPanelId = tab.focusedPanelId else { return }
         tab.applyFocusedPanelTitle(panelId: focusedPanelId)
         if selectedTabId == tabId { updateWindowTitle(for: tab) }

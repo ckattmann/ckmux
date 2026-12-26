@@ -55,12 +55,7 @@ final class RecoverableMainWindowRoute {
         if frozenWindowSnapshot != nil {
             return true
         }
-        guard let manager = tabManager else { return false }
-        let workspaces = manager.tabs
-        let omitsRemoteMirrorOnlyWindow = windowDock == nil
-            && !workspaces.isEmpty
-            && workspaces.allSatisfy(\.isRemoteTmuxMirror)
-        return !omitsRemoteMirrorOnlyWindow
+        return tabManager != nil
     }
 
     var frozenWindowSnapshot: SessionWindowSnapshot? {

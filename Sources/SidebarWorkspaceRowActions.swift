@@ -30,8 +30,6 @@ struct SidebarWorkspaceRowActions {
     let createGroup: ([UUID]) -> Void
     let addTargetsToGroup: ([UUID], UUID) -> Void
     let removeTargetsFromGroup: ([UUID]) -> Void
-    let reconnectTargets: ([UUID]) -> Void
-    let disconnectTargets: ([UUID]) -> Void
     let applyColor: (String?, [UUID]) -> Void
     let applyTodoStatus: (WorkspaceTaskStatus?, [UUID]) -> Void
     let hideTodoStatus: ([UUID]) -> Void

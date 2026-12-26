@@ -260,24 +260,13 @@ extension ContentView {
                     NSSound.beep()
                     return
                 }
-                guard let forkWorkspace = tabManager.addWorkspaceIfActive(
-                    workingDirectory: launch.terminalWorkingDirectory,
-                    initialTerminalCommand: launch.initialTerminalCommand,
+                didFork = tabManager.addWorkspaceIfActive(
+                    workingDirectory: launch.workingDirectory,
                     initialTerminalInput: launch.initialTerminalInput,
                     initialTerminalStartupRestoreAgent: launch.startupRestoreAgent,
-                    initialTerminalEnvironment: launch.initialTerminalEnvironment,
-                    inheritWorkingDirectory: launch.terminalWorkingDirectory != nil,
+                    inheritWorkingDirectory: launch.workingDirectory != nil,
                     autoWelcomeIfNeeded: false
-                ) else {
-                    didFork = false
-                    break
-                }
-                if let workingDirectory = launch.workingDirectory,
-                   launch.terminalWorkingDirectory == nil,
-                   let forkPanelId = forkWorkspace.focusedPanelId {
-                    forkWorkspace.updatePanelDirectory(panelId: forkPanelId, directory: workingDirectory)
-                }
-                didFork = true
+                ) != nil
             case .right, .left, .top, .bottom:
                 didFork = false
             }

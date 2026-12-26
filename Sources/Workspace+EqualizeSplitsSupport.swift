@@ -11,7 +11,6 @@ extension Workspace {
     func splitTabBar(_ controller: BonsplitController, didDoubleClickDivider splitId: UUID) -> Bool {
         guard controller === bonsplitController,
               layoutMode != .canvas,
-              !isRemoteTmuxMirror,
               UserDefaultsSettingsClient(defaults: .standard).value(
                 for: SettingCatalog().app.equalizeSplitsOnDividerDoubleClick
               ) else { return false }
@@ -62,8 +61,7 @@ extension Workspace {
     /// (`SplitSpaceVerdict.fitsAfterEqualizingRun`).
     @discardableResult
     func equalizeSplitRun(containingNewPane newPaneId: PaneID) -> Bool {
-        guard layoutMode != .canvas,
-              !isRemoteTmuxMirror else { return false }
+        guard layoutMode != .canvas else { return false }
         let result = PaneLayoutService().equalizeSplitRun(
             containingPaneId: newPaneId.id.uuidString,
             in: bonsplitController.treeSnapshot(),

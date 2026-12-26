@@ -156,12 +156,6 @@ struct SidebarWorkspaceSnapshotFactory {
             customColorHex: workspace.customColor ?? originColorHex,
             hasManualCustomColor: workspace.customColor != nil,
             cloudWorkspaceLabel: nil,
-            remoteWorkspaceSidebarText: remoteWorkspaceSidebarText,
-            remoteConnectionStatusText: remoteConnectionStatusText,
-            remoteStateHelpText: remoteStateHelpText,
-            showsRemoteReconnectAffordance: !workspace.isManagedCloudVMWorkspace
-                && (workspace.remoteConnectionState == .suspended
-                    || workspace.remoteConnectionState == .disconnected),
             copyableSidebarSSHError: copyableSidebarSSHError,
             latestConversationMessage: workspace.latestConversationMessage,
             // `SidebarAgentUsageFormatter()` reads `Locale.current`, so it is
@@ -266,28 +260,11 @@ struct SidebarWorkspaceSnapshotFactory {
         return description
     }
 
-    private var remoteWorkspaceSidebarText: String? {
-        guard workspace.isRemoteWorkspace else { return nil }
-        let target = workspace.remoteDisplayTarget?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let target, !target.isEmpty { return target }
-        return String(localized: "sidebar.remote.subtitleFallback", defaultValue: "Remote workspace")
-    }
-
     private var copyableSidebarSSHError: String? {
-        let target = workspace.remoteDisplayTarget ?? String(
+        let target = String(
             localized: "sidebar.remote.help.targetFallback",
             defaultValue: "remote host"
         )
-        let detail = workspace.remoteConnectionDetail?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if workspace.remoteConnectionState == .error || workspace.remoteConnectionState == .suspended,
-           let detail,
-           !detail.isEmpty {
-            return SidebarRemoteErrorCopySupport.clipboardText(for: [SidebarRemoteErrorCopyEntry(
-                workspaceTitle: workspace.title,
-                target: target,
-                detail: detail
-            )])
-        }
         if let statusValue = workspace.statusEntries["remote.error"]?.value
             .trimmingCharacters(in: .whitespacesAndNewlines),
            !statusValue.isEmpty {
@@ -298,72 +275,6 @@ struct SidebarWorkspaceSnapshotFactory {
             )])
         }
         return nil
-    }
-
-    private var remoteConnectionStatusText: String {
-        switch workspace.remoteConnectionState {
-        case .connected:
-            return String(localized: "remote.status.connected", defaultValue: "Connected")
-        case .connecting:
-            return String(localized: "remote.status.connecting", defaultValue: "Connecting")
-        case .reconnecting:
-            return String(localized: "remote.status.reconnecting", defaultValue: "Reconnecting")
-        case .error:
-            return String(localized: "remote.status.error", defaultValue: "Error")
-        case .disconnected:
-            return String(localized: "remote.status.disconnected", defaultValue: "Disconnected")
-        case .suspended:
-            return String(localized: "remote.status.suspended", defaultValue: "Unreachable")
-        }
-    }
-
-    private var remoteStateHelpText: String {
-        let target = workspace.remoteDisplayTarget ?? String(
-            localized: "sidebar.remote.help.targetFallback",
-            defaultValue: "remote host"
-        )
-        let detail = workspace.remoteConnectionDetail?.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch workspace.remoteConnectionState {
-        case .connected:
-            return remoteHelp("sidebar.remote.help.connected", "Remote connected to %@", target)
-        case .connecting:
-            return remoteHelp("sidebar.remote.help.connecting", "Remote connecting to %@", target)
-        case .reconnecting:
-            return remoteHelp("sidebar.remote.help.reconnecting", "Remote reconnecting to %@", target)
-        case .error:
-            if let detail, !detail.isEmpty {
-                return String(
-                    format: String(
-                        localized: "sidebar.remote.help.errorWithDetail",
-                        defaultValue: "Remote error for %@: %@"
-                    ),
-                    locale: .current,
-                    target,
-                    detail
-                )
-            }
-            return remoteHelp("sidebar.remote.help.error", "Remote error for %@", target)
-        case .disconnected:
-            return remoteHelp("sidebar.remote.help.disconnected", "Remote disconnected from %@", target)
-        case .suspended:
-            return remoteHelp(
-                "sidebar.remote.help.suspended",
-                "SSH host %@ is unreachable. Automatic reconnect is paused — use Reconnect to retry.",
-                target
-            )
-        }
-    }
-
-    private func remoteHelp(
-        _ key: StaticString,
-        _ fallback: String.LocalizationValue,
-        _ target: String
-    ) -> String {
-        String(
-            format: String(localized: key, defaultValue: fallback),
-            locale: .current,
-            target
-        )
     }
 
     /// No directory subtitle when its only text is the title itself (a workspace titled by its

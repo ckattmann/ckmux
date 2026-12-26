@@ -207,7 +207,7 @@ extension TerminalController: ControlNotificationContext {
         let replyShape: TerminalNotificationReplyShape
         if let owner = routing.remoteRelayOwnerWorkspaceID {
             origin = .sshRelay(ownerWorkspaceID: owner)
-            deliveredTitle = Self.remoteRelayNotificationTitle(title, workspace: ws)
+            deliveredTitle = Self.remoteRelayNotificationTitle(title)
             replyShape = .none
         } else {
             origin = .local
@@ -233,9 +233,8 @@ extension TerminalController: ControlNotificationContext {
         )
     }
 
-    private static func remoteRelayNotificationTitle(_ title: String, workspace: Workspace) -> String {
-        let target = workspace.remoteDisplayTarget?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let host = target.flatMap { $0.isEmpty ? nil : $0 } ?? String(
+    private static func remoteRelayNotificationTitle(_ title: String) -> String {
+        let host = String(
             localized: "notification.remoteRelay.hostFallback",
             defaultValue: "Remote host"
         )

@@ -84,10 +84,8 @@ extension Workspace {
             closePanel: false,
             publishSurfaceClosedEvent: false,
             clearSurfaceNotifications: false,
-            requestTransferredRemoteCleanup: true,
             discardAgentHibernationTracking: false,
-            cleanupControllerSurfaceState: false,
-            preservesRemoteTerminalTracking: true
+            cleanupControllerSurfaceState: false
         )
         oldPanel.removeOwnedSessionScrollbackReplayArtifact()
         oldPanel.surface.teardownSurface()

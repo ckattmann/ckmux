@@ -12,7 +12,6 @@ extension Workspace {
         panelId: UUID,
         title: String?,
         source: CustomTitleSource = .user,
-        propagateToRemoteTmux: Bool = true,
         propagateToCloud: Bool = true
     ) -> Bool {
         guard panels[panelId] != nil else { return false }
@@ -62,9 +61,6 @@ extension Workspace {
             title: resolvedPanelTitle(panelId: panelId, fallback: baseTitle),
             hasCustomTitle: panelCustomTitles[panelId] != nil
         )
-        // A remote tmux mirror tab rename propagates to `rename-window`.
-        if propagateToRemoteTmux, isRemoteTmuxMirror {
-        }
         return true
     }
 

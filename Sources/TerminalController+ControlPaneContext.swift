@@ -198,7 +198,7 @@ extension TerminalController: ControlPaneContext {
 
         // Terminal splits check the minimum pane size in
         // `newTerminalSplitOutcome`; other panel types check it here (#15371).
-        if panelType != .terminal, !ws.isRemoteTmuxMirror,
+        if panelType != .terminal,
            ws.splitSpaceVerdict(
                splittingPanel: sourcePanelId,
                orientation: orientation,

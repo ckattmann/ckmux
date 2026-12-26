@@ -173,12 +173,7 @@ extension TerminalController {
             tab.pruneSurfaceMetadata(validSurfaceIds: validSurfaceIds)
             guard validSurfaceIds.contains(scope.panelID) else { return }
             tab.registerReportedSurfaceTTYName(ttyName, panelId: scope.panelID)
-            if tab.isRemoteWorkspace {
-                tab.syncRemotePortScanTTYs()
-                _ = tab.applyPendingRemoteSurfacePortKickIfNeeded(to: scope.panelID)
-            } else {
-                PortScanner.shared.registerTTY(workspaceId: scope.workspaceID, panelId: scope.panelID, ttyName: ttyName)
-            }
+            PortScanner.shared.registerTTY(workspaceId: scope.workspaceID, panelId: scope.panelID, ttyName: ttyName)
         }
     }
 
@@ -190,12 +185,7 @@ extension TerminalController {
             requireLiveSurface: true
         ) { tab, surfaceId in
             tab.registerReportedSurfaceTTYName(ttyName, panelId: surfaceId)
-            if tab.isRemoteWorkspace {
-                tab.syncRemotePortScanTTYs()
-                _ = tab.applyPendingRemoteSurfacePortKickIfNeeded(to: surfaceId)
-            } else {
-                PortScanner.shared.registerTTY(workspaceId: tab.id, panelId: surfaceId, ttyName: ttyName)
-            }
+            PortScanner.shared.registerTTY(workspaceId: tab.id, panelId: surfaceId, ttyName: ttyName)
         }
     }
 
@@ -215,10 +205,6 @@ extension TerminalController {
             }
             let validSurfaceIds = Set(tab.panels.keys)
             tab.pruneSurfaceMetadata(validSurfaceIds: validSurfaceIds)
-            guard validSurfaceIds.contains(scope.panelID) else { return }
-            if tab.isRemoteWorkspace {
-                PortScanner.shared.kick(workspaceId: scope.workspaceID, panelId: scope.panelID)
-            }
         }
     }
 
@@ -228,11 +214,7 @@ extension TerminalController {
             panelArg: panelArg,
             prune: false,
             requireLiveSurface: false
-        ) { tab, surfaceId in
-            if tab.isRemoteWorkspace {
-                PortScanner.shared.kick(workspaceId: tab.id, panelId: surfaceId)
-            }
-        }
+        ) { _, _ in }
     }
 
     // MARK: - State / reset / right sidebar

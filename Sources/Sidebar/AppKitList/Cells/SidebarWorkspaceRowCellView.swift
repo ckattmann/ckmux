@@ -40,9 +40,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
     // Detail slots
     private let descriptionView = SidebarRowTextView(lines: 12)
     private let subtitleView = SidebarRowTextView(lines: 2)
-    private let remoteTargetView = SidebarRowTextView(lines: 1)
-    private let remoteStatusView = SidebarRowTextView(lines: 1)
-    private let remoteReconnectButton = NSButton()
     private var metadataRows: [SidebarRowIconTextLine] = []
     private let metadataToggleButton = SidebarRowLinkButton()
     private var markdownBlocks: [SidebarRowTextView] = []
@@ -344,13 +341,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
             self.actions?.onOpenWorkspaceDescriptionURL(url)
         }
         contentContainer.addSubview(subtitleView)
-        contentContainer.addSubview(remoteTargetView)
-        contentContainer.addSubview(remoteStatusView)
-        remoteReconnectButton.isBordered = false
-        remoteReconnectButton.imagePosition = .imageLeading
-        remoteReconnectButton.target = self
-        remoteReconnectButton.action = #selector(didClickReconnect)
-        contentContainer.addSubview(remoteReconnectButton)
         contentContainer.addSubview(metadataToggleButton)
         contentContainer.addSubview(markdownToggleButton)
         contentContainer.addSubview(logLine)
@@ -661,32 +651,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
                 : SidebarMarkdownRenderer(markdown: display).plainText
             subtitleView.font = .systemFont(ofSize: model.scaled(10))
             subtitleView.textColor = palette.secondary(0.8)
-        }
-
-        // Remote
-        let showsRemote = !settings.hidesAllDetails && settings.showsSSH && snapshot.remoteWorkspaceSidebarText != nil
-        remoteTargetView.isHidden = !showsRemote
-        remoteStatusView.isHidden = !showsRemote
-        remoteReconnectButton.isHidden = !(showsRemote && snapshot.showsRemoteReconnectAffordance)
-        if showsRemote {
-            remoteTargetView.stringValue = snapshot.remoteWorkspaceSidebarText ?? ""
-            remoteTargetView.font = .monospacedSystemFont(ofSize: model.scaled(10), weight: .regular)
-            remoteTargetView.textColor = palette.secondary(0.8)
-            remoteTargetView.lineBreakMode = .byTruncatingMiddle
-            remoteTargetView.toolTip = snapshot.remoteStateHelpText
-            remoteStatusView.stringValue = snapshot.remoteConnectionStatusText
-            remoteStatusView.font = .systemFont(ofSize: model.scaled(9), weight: .medium)
-            remoteStatusView.textColor = palette.secondary(0.58)
-            if !remoteReconnectButton.isHidden {
-                remoteReconnectButton.attributedTitle = NSAttributedString(
-                    string: String(localized: "sidebar.remote.reconnect.button", defaultValue: "Reconnect"),
-                    attributes: [
-                        .font: NSFont.systemFont(ofSize: model.scaled(9), weight: .semibold),
-                        .foregroundColor: palette.secondary(0.9),
-                    ]
-                )
-                remoteReconnectButton.toolTip = String(localized: "sidebar.remote.reconnect.help", defaultValue: "Reconnect to the remote host")
-            }
         }
 
         configureMetadata(model: model, palette: palette)
@@ -1068,9 +1032,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
 
     // MARK: Interaction
 
-    @objc private func didClickReconnect() {
-    }
-
     // MARK: Status popover + compact status menu
 
     private func statusPopoverModel() -> SidebarWorkspaceStatusPopoverModel? {
@@ -1334,27 +1295,6 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
 
         placeBlock(descriptionView)
         placeBlock(subtitleView)
-
-        if !remoteTargetView.isHidden {
-            y += model.latestNotificationText == nil ? 1 : 2
-            y += spacing
-            let statusSize = remoteStatusView.isHidden ? .zero : remoteStatusView.sidebarNaturalCellSize
-            let reconnectSize = remoteReconnectButton.isHidden ? .zero : remoteReconnectButton.intrinsicContentSize
-            let rightWidth = statusSize.width + (reconnectSize.width > 0 ? reconnectSize.width + 6 : 0)
-            let targetWidth = max(10, contentWidth - rightWidth - 6)
-            let lineHeight = max(remoteTargetView.sidebarNaturalCellSize.height, statusSize.height, reconnectSize.height)
-            if apply {
-                remoteTargetView.frame = NSRect(x: leading, y: y, width: targetWidth, height: lineHeight)
-                var rightX = trailing - statusSize.width
-                if !remoteReconnectButton.isHidden {
-                    rightX = trailing - reconnectSize.width
-                    remoteReconnectButton.frame = NSRect(x: rightX, y: y, width: reconnectSize.width, height: lineHeight)
-                    rightX -= statusSize.width + 6
-                }
-                remoteStatusView.frame = NSRect(x: rightX, y: y, width: statusSize.width, height: lineHeight)
-            }
-            y += lineHeight
-        }
 
         for row in metadataRows where !row.isHidden {
             y += 2

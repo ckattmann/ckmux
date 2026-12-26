@@ -8852,16 +8852,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
             )
         }
 
-        if runtimeOutcome != .openURL,
-           let resolvedPoint, let terminalSurface,
-           let workspace = terminalSurface.owningWorkspace(),
-           workspace.remoteConfiguration?.transport == .ssh,
-           let panel = workspace.terminalPanel(for: terminalSurface.id),
-           let snapshot = visibleWordPathSnapshot(at: resolvedPoint, panel: panel) {
-            let tokens = RemoteTerminalPathResolver().tokens(in: snapshot.line, column: snapshot.column)
-            return nil
-        }
-
         var resolvedPath: WordPathResolution?
         let route = commandClickReleaseRouter.route(
             commandHeld: cmdHeld,

@@ -12,13 +12,6 @@ extension Workspace: TerminalLinkOpenContainer {
         )
     }
 
-    func deferRemoteTerminalFileLinkOpen(sourcePanelId: UUID, rawValue: String) -> Bool {
-        guard remoteConfiguration?.transport == .ssh,
-              let target = surfaceOwnershipTarget(for: sourcePanelId),
-              let panel = terminalPanel(for: target.surfaceID) else { return false }
-        return true
-    }
-
     func deferTerminalFileLinkOpen(
         sourcePanelId: UUID,
         filePath: String,

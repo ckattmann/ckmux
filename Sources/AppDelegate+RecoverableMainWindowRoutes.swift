@@ -361,14 +361,6 @@ extension AppDelegate {
             windowId: route.windowId,
             manager: liveRoute.tabManager
         )
-        if frozenWindowSnapshot.omitsRemoteMirrorOnlyWindow(
-            liveWorkspaces: liveRoute.tabManager.tabs
-        ) {
-            mainWindowLifecycleCoordinator.removeRecoverableRoute(
-                windowId: route.windowId
-            )
-            return nil
-        }
         return replacement
     }
 
@@ -511,7 +503,6 @@ extension AppDelegate {
             workspace.withClosedPanelHistorySuppressed {
                 workspace.teardownAllPanels()
             }
-            workspace.teardownRemoteConnection()
             workspace.owningTabManager = nil
         }
         manager.window = nil

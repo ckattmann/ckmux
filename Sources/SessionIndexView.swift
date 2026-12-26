@@ -167,8 +167,6 @@ enum SessionEntryResumeCoordinator {
         guard let launch = entry.resumeLaunch else { return }
 
         guard let workspace = tabManager.selectedWorkspace,
-              !workspace.isRemoteWorkspace,
-              !workspace.isRemoteTmuxMirror,
               let paneId = workspace.bonsplitController.focusedPaneId
                   ?? workspace.bonsplitController.allPaneIds.first else {
             // A remote workspace cannot safely execute a local Vault restore

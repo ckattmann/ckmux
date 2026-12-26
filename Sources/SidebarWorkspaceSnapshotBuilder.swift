@@ -59,10 +59,6 @@ struct SidebarWorkspaceSnapshotBuilder {
         let hasManualCustomColor: Bool
         /// Stable Cloud identity, independent of connection status and detail visibility.
         let cloudWorkspaceLabel: String?
-        let remoteWorkspaceSidebarText: String?
-        let remoteConnectionStatusText: String
-        let remoteStateHelpText: String
-        let showsRemoteReconnectAffordance: Bool
         let copyableSidebarSSHError: String?
         let latestConversationMessage: String?
         let metadataEntries: [SidebarStatusEntry]
