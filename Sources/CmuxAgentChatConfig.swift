@@ -184,14 +184,6 @@ struct AgentChatSidecarStateFile: Decodable, Sendable, Hashable {
         guard (1...65_535).contains(port), pid > 0 else { return nil }
         return AgentChatOwnedServerSession(port: port, pid: pid, token: token)
     }
-
-    static func parse(
-        _ data: Data,
-        token: String,
-        launchId: String
-    ) throws -> AgentChatOwnedServerSession? {
-        try JSONDecoder().decode(Self.self, from: data).session(token: token, launchId: launchId)
-    }
 }
 
 // FileManager is thread-safe for independent file operations; the wrapper is

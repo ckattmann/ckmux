@@ -32,8 +32,6 @@ struct AgentSessionSearchSource: Sendable {
 /// What the capture manager reads agent sessions through; tests stand in
 /// for the transcript files.
 protocol AgentSessionTranscriptStore: Sendable {
-    func refreshedRevision(for source: AgentSessionSearchSource) async -> Int?
-    func text(forSessionID sessionID: String) async -> String?
     func retainOnly(sessionIDs: Set<String>) async
 }
 
@@ -50,7 +48,6 @@ actor AgentSessionSearchTranscripts: AgentSessionTranscriptStore {
     /// A prune increments the generation so an in-flight read cannot restore
     /// a reader that is no longer represented by an indexed panel.
     private var readerGenerations: [String: UInt64] = [:]
-    private var nextRevision = 1
     private let codexRolloutPaths = CodexRolloutPathIndex()
     /// Blocking JSONL reads use a utility queue because detached tasks share
     /// Swift's cooperative pool with unrelated app work.
@@ -58,133 +55,6 @@ actor AgentSessionSearchTranscripts: AgentSessionTranscriptStore {
         label: "com.cmux.global-search.agent-transcript-reads",
         qos: .utility
     )
-
-    /// Finds the session's transcript and reads its new bytes off-actor.
-    ///
-    /// A refresh that finds the same session already being read awaits that
-    /// read instead of returning an empty result and indexing scrollback.
-    ///
-    /// - Returns: A revision that changes whenever the session's text changes
-    ///   (unique across sessions), or nil while the transcript has no text or
-    ///   can't be found.
-    func refreshedRevision(for source: AgentSessionSearchSource) async -> Int? {
-        let sessionID = source.sessionID
-        if let task = readsInFlight[sessionID] {
-            return await task.value
-        }
-
-        let existing = readers[sessionID]
-        let generation = readerGenerations[sessionID, default: 0]
-        let task = Task { [weak self] () -> Int? in
-            guard let self else { return nil }
-            let read = await self.readTranscript(source, existing: existing)
-            return await self.finishRead(
-                read,
-                sessionID: sessionID,
-                generation: generation
-            )
-        }
-        readsInFlight[sessionID] = task
-        return await task.value
-    }
-
-    private func finishRead(
-        _ read: Read?,
-        sessionID: String,
-        generation: UInt64
-    ) -> Int? {
-        defer { readsInFlight[sessionID] = nil }
-        guard readerGenerations[sessionID, default: 0] == generation else {
-            return nil
-        }
-        guard let read else {
-            readers[sessionID] = nil
-            revisions[sessionID] = nil
-            return nil
-        }
-        if read.changed || revisions[sessionID] == nil {
-            revisions[sessionID] = nextRevision
-            nextRevision += 1
-        }
-        readers[sessionID] = read.reader
-        return currentRevision(forSessionID: sessionID)
-    }
-
-    private struct Read: Sendable {
-        let reader: AgentSessionSearchTranscript
-        /// Whether the text changed, including a reader that started over.
-        let changed: Bool
-    }
-
-    /// Resolves the transcript on the actor, then performs blocking file I/O
-    /// on the dedicated utility queue.
-    private func readTranscript(
-        _ source: AgentSessionSearchSource,
-        existing: AgentSessionSearchTranscript?
-    ) async -> Read? {
-        guard let path = await Self.transcriptPath(
-            for: source,
-            cachedPath: existing?.path,
-            codexRolloutPaths: codexRolloutPaths
-        ) else { return nil }
-        let readQueue = self.readQueue
-        return await withCheckedContinuation { continuation in
-            readQueue.async {
-                continuation.resume(returning: Self.readTranscript(
-                    path: path,
-                    agentKind: source.agentKind,
-                    existing: existing
-                ))
-            }
-        }
-    }
-
-    private static func readTranscript(
-        path: String,
-        agentKind: ChatAgentKind,
-        existing: AgentSessionSearchTranscript?
-    ) -> Read? {
-        var reusable = existing
-        if reusable?.path != path || reusable?.agentKind != agentKind {
-            reusable = nil
-        }
-        var reader = reusable ?? AgentSessionSearchTranscript(path: path, agentKind: agentKind)
-        let changed = reader.refresh()
-        return Read(reader: reader, changed: changed || reusable == nil)
-    }
-
-    private static func transcriptPath(
-        for source: AgentSessionSearchSource,
-        cachedPath: String?,
-        codexRolloutPaths: CodexRolloutPathIndex
-    ) async -> String? {
-        switch source.transcript {
-        case .path(let path):
-            return path
-        case .codexRollout(let lookup):
-            if let cachedPath, FileManager.default.fileExists(atPath: cachedPath) {
-                return cachedPath
-            }
-            return await codexRolloutPaths.path(for: lookup)
-        case .lookup(let lookup):
-            // Re-resolve the record first so a hook or resume that points at a
-            // new transcript switches readers immediately. A cached path is
-            // only the fallback for Codex's path-less rollout lookup.
-            if let path = await codexRolloutPaths.path(for: lookup) {
-                return path
-            }
-            if let cachedPath, FileManager.default.fileExists(atPath: cachedPath) {
-                return cachedPath
-            }
-            return nil
-        }
-    }
-
-    /// The session's current document text, as of the last refresh.
-    func text(forSessionID sessionID: String) -> String? {
-        guard let text = readers[sessionID]?.text, !text.isEmpty else { return nil }
-        return text.documentText
-    }
 
     /// Drops readers for sessions no longer indexed.
     func retainOnly(sessionIDs: Set<String>) {
@@ -196,11 +66,6 @@ actor AgentSessionSearchTranscripts: AgentSessionTranscriptStore {
         }
         readers = readers.filter { sessionIDs.contains($0.key) }
         revisions = revisions.filter { sessionIDs.contains($0.key) }
-    }
-
-    private func currentRevision(forSessionID sessionID: String) -> Int? {
-        guard let reader = readers[sessionID], !reader.text.isEmpty else { return nil }
-        return revisions[sessionID]
     }
 }
 

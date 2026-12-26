@@ -24,7 +24,6 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
     var setDropIndicator: (SidebarDropIndicator?) -> Void = { _ in }
     var performExistingWorkspaceMove: (UUID, BonsplitTabDragPayload.Transfer) -> Bool = { _, _ in false }
     var performNewWorkspaceMove: (Int, SidebarDropIndicator, BonsplitTabDragPayload.Transfer) -> Bool = { _, _, _ in false }
-    let ownershipFeedback = SurfaceDropFeedback()
     private var isRequestingWorkspaceDropTargets = false
     private var workspaceDropTargetRequestId: UInt64 = 0
     private var pendingDrop: PendingDrop?
@@ -59,21 +58,8 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
         CATransaction.commit()
     }
 
-    override func draggingEnded(_ sender: any NSDraggingInfo) {
-        // The reorder view does not implement `draggingEnded:`; forwarding it
-        // would raise an unrecognized selector.
-        if reorderDestination(for: sender) != nil { return }
-        ownershipFeedback.clear()
-    }
-
-    override func viewWillMove(toSuperview newSuperview: NSView?) {
-        if newSuperview == nil { ownershipFeedback.clear() }
-        super.viewWillMove(toSuperview: newSuperview)
-    }
-
     /// Retires drag state before a retained presentation is hidden or disconnected.
     func suspendPresentation() {
-        ownershipFeedback.clear()
         pendingDrop = nil
         isRequestingWorkspaceDropTargets = false
         setWorkspaceDropTargetCollectionActive(false)
@@ -108,7 +94,6 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
 
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
         if let reorder = reorderDestination(for: sender) { return reorder.draggingExited(sender) }
-        ownershipFeedback.clear()
         guard pendingDrop == nil else {
             completeOrClearPendingDropAfterDragTeardown()
             clearDropFeedback()
@@ -136,7 +121,6 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         if let reorder = reorderDestination(for: sender) { return reorder.performDragOperation(sender) }
-        defer { ownershipFeedback.clear() }
         let action = action(for: sender)
         if let action, let transfer = acceptedTransfer(sender, action: action) {
             let moved = perform(action: action, transfer: transfer)
@@ -214,7 +198,6 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
     }
 
     func clearPendingDrop() {
-        ownershipFeedback.clear()
         pendingDrop = nil
         isRequestingWorkspaceDropTargets = false
         workspaceDropTargetRequestId &+= 1
@@ -239,7 +222,6 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
 
     override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
         if let reorder = reorderDestination(for: sender) { return reorder.concludeDragOperation(sender) }
-        ownershipFeedback.clear()
         guard pendingDrop == nil else {
             completeOrClearPendingDropAfterDragTeardown()
             clearDropFeedback()
@@ -254,7 +236,6 @@ final class SidebarBonsplitTabWorkspaceDropView: NSView {
 
     private func updateDrag(_ sender: any NSDraggingInfo, phase: String) -> NSDragOperation {
         let action = action(for: sender)
-        updateOwnershipFeedback(action: action, pasteboard: sender.draggingPasteboard)
         if isRequestingWorkspaceDropTargets,
            targets.isEmpty,
            BonsplitTabDragPayload.transfer(

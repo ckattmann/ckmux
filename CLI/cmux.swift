@@ -5059,11 +5059,6 @@ struct CMUXCLI {
         return false
     }
 
-    private struct VMCreateIdempotencyRecord: Codable {
-        let key: String
-        let createdAt: TimeInterval
-    }
-
     private static func normalizedEnvValue(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {
@@ -11586,14 +11581,6 @@ struct CMUXCLI {
             idFormat: idFormat,
             windowOverride: windowOverride
         )
-    }
-
-    struct VMDaemonWebSocketEndpoint {
-        let url: String
-        let headers: [String: String]
-        let token: String
-        let sessionId: String
-        let expiresAtUnix: Int64
     }
 
     private static let clearTerminalLinePrefix = "\r\u{001B}[2K"

@@ -934,9 +934,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         method_exchangeImplementations(originalMethod, swizzledMethod)
     }()
 
-    /// Live `cmux diff` viewer subprocesses, keyed by pid, retained until they exit.
-    /// Declared outside `#if DEBUG` because process retention is production behavior.
-    private var diffViewerProcesses: [Int32: Process] = [:]
 #if DEBUG
     private var didSetupJumpUnreadUITest = false
     private var jumpUnreadFocusExpectation: (tabId: UUID, surfaceId: UUID)?
@@ -1078,7 +1075,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         set { mainWindowLifecycleCoordinator.replaceRegisteredContextLookups(newValue) }
     }
     var saveWorkspaceActionTasks: [UUID: Task<Void, Never>] = [:]
-    var cloudDiagnosticsWindowController: NSWindowController?
     private var mainWindowControllers: [MainWindowController] = []
 
     /// Tracks the cascade point for new windows, matching Ghostty's upstream algorithm.

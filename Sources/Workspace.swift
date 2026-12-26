@@ -3079,15 +3079,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     private(set) var remoteDirectoryReportPanelIds: Set<UUID> = []
     var endedPersistentRemotePTYAttachSurfaceIds: Set<UUID> = []
     var remotePTYSessionIDsByPanelId: [UUID: String] = [:]
-    /// Daemon-side PTY sessions replaced by a respawn whose close is still
-    /// owed, keyed by session ID and bound to the persistent-PTY identity
-    /// that owned the session when it was replaced. A respawn issued while
-    /// the workspace is disconnected parks the replaced session here instead
-    /// of dropping it; the queue drains idempotently whenever a controller
-    /// matching the owning identity is available again, so a workspace that
-    /// has since been reconfigured onto a different host can neither close
-    /// nor discard another host's session.
-    var pendingRemotePTYSessionCleanups: [String: WorkspaceRemoteConfiguration] = [:]
     private var remoteRelayWorkspaceIDAliases: [UUID: UUID] = [:]
     private var remoteRelaySurfaceIDAliases: [UUID: UUID] = [:]
     private var suppressRemoteTerminalStartupForSessionRestoreScaffold = false
@@ -4375,8 +4366,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         splitLayout.activeDetachCloseTransactions
     }
     private var isDetachingCloseTransaction: Bool { splitLayout.isDetachingCloseTransaction }
-    private var pendingRemoteSurfaceTTYName: String?
-    private var pendingRemoteSurfaceTTYSurfaceId: UUID?
     private var pendingRemoteSurfacePWD: String?
     private var pendingRemoteSurfacePWDSurfaceId: UUID?
     // When the last live remote terminal is detached out, the source workspace may be
