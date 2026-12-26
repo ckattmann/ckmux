@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct SessionLayoutRestoreTests {
     @Test func restoresNestedLayoutAndSelectedTabsWithoutCreatingLivePanels() throws {
-        let controller = BonsplitController()
+        let controller = BonsplitController(configuration: BonsplitConfiguration(allowSplits: true))
         let welcomeTabs = controller.allPaneIds.flatMap { controller.tabs(inPane: $0).map(\.id) }
         let codec = SessionSplitContainerLayoutCodec(controller: controller)
         let ids = (0..<4).map { _ in UUID() }
@@ -33,7 +33,7 @@ struct SessionLayoutRestoreTests {
     }
 
     @Test func newerTabsRejectSavedLayoutBeforeAnyMutation() throws {
-        let controller = BonsplitController()
+        let controller = BonsplitController(configuration: BonsplitConfiguration(allowSplits: true))
         let welcomeTabs = controller.allPaneIds.flatMap { controller.tabs(inPane: $0).map(\.id) }
         let codec = SessionSplitContainerLayoutCodec(controller: controller)
         let original = try #require(controller.createTab(title: "original"))
