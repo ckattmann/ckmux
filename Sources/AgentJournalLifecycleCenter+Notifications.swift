@@ -139,6 +139,63 @@ extension AgentJournalLifecycleCenter {
     static func notificationDiagnostic(_ draft: AgentJournalEventDraft, reason: String, identity: String? = nil) {
         CmuxEventBus.shared.publish(name: "agent.notification.decision", category: "agent", source: "journal",
             surfaceId: draft.surfaceId, payload: ["reason": reason, "kind": draft.kind.rawValue,
-                "agent": draft.source, "identity": identity ?? "", "event_id": draft.eventId])
+                "agent": draft.source, "identity": identity ?? "", "event_id": draft.eventId,
+                "session_id": draft.sessionId ?? "",
+                "correlation_key": draft.attention?.notification?.correlationKey ?? identity ?? ""])
+    }
+}
+
+/// What finally happened to an admitted agent notification.
+enum AgentNotificationDeliveryOutcome: String, Sendable {
+    case banner
+    case soundOnly = "sound-only"
+    case commandOnly = "command-only"
+    case recordedOnly = "recorded-only"
+    case suppressedFocus = "suppressed-focus"
+    case muted
+    case cooldown
+    case noTarget = "no-target"
+    case withdrawn
+    case failed
+
+    /// Joins `agent.notification.decision` on `correlation_key` and `session_id`. Never carries text.
+    func publish(
+        lane: String = "store", workspaceId: String?, surfaceId: String?,
+        agentKind: String?, category: String?, sessionId: String?,
+        correlationKey: String?, notificationId: UUID? = nil, detail: String? = nil, sound: Bool? = nil
+    ) {
+        var payload: [String: Any] = [
+            "outcome": rawValue,
+            "lane": lane,
+            "agent": agentKind ?? "",
+            "category": category ?? "",
+            "session_id": sessionId ?? "",
+            "correlation_key": correlationKey ?? "",
+            "notification_id": notificationId?.uuidString ?? "",
+        ]
+        if let detail { payload["detail"] = detail }
+        if let sound { payload["sound"] = sound }
+        CmuxEventBus.shared.publish(name: "agent.notification.delivery", category: "agent", source: "notifications",
+            workspaceId: workspaceId, surfaceId: surfaceId, payload: payload)
+    }
+
+    func publish(
+        workspaceId: UUID, surfaceId: UUID?, agent: TerminalNotificationPolicyAgentContext?,
+        correlationKey: String?, notificationId: UUID? = nil, detail: String? = nil
+    ) {
+        guard let agent else { return }
+        publish(
+            workspaceId: workspaceId.uuidString, surfaceId: surfaceId?.uuidString,
+            agentKind: agent.kind, category: agent.category, sessionId: agent.sessionId,
+            correlationKey: correlationKey, notificationId: notificationId, detail: detail)
+    }
+
+    func publish(for notification: TerminalNotification, detail: String? = nil, sound: Bool? = nil) {
+        guard notification.isAgentEvent else { return }
+        publish(
+            workspaceId: notification.tabId.uuidString, surfaceId: notification.surfaceId?.uuidString,
+            agentKind: notification.agentKind, category: notification.agentCategory,
+            sessionId: notification.agentSessionId, correlationKey: notification.correlationKey,
+            notificationId: notification.id, detail: detail, sound: sound)
     }
 }
