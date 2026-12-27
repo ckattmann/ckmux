@@ -167,8 +167,13 @@ final class TerminalOverviewModel: ObservableObject {
         if groups != nextGroups { groups = nextGroups }
     }
 
-    private static func withoutBlankLines(_ message: String) -> String {
+    private static func inboxPreviewText(_ message: String) -> String {
         message.split(whereSeparator: \.isNewline)
+            .map { line in
+                String(line.drop { $0 == "#" }.drop { $0 == " " })
+                    .replacingOccurrences(of: "**", with: "")
+                    .replacingOccurrences(of: "`", with: "")
+            }
             .filter { !$0.allSatisfy(\.isWhitespace) }
             .joined(separator: "\n")
     }
@@ -210,7 +215,7 @@ final class TerminalOverviewModel: ObservableObject {
             agentName: workspace.terminalAgentDisplayName(forPanelId: panelId),
             needsInput: workspace.agentLifecycleStatesByPanelId[panelId]?.values.contains(.needsInput) == true,
             isUnread: workspace.panelIsUnread(panelId),
-            lastMessage: agentMessage.map { Self.withoutBlankLines($0.message) },
+            lastMessage: agentMessage.map { Self.inboxPreviewText($0.message) },
             lastMessageAt: agentMessage?.receivedAt
         )
     }
