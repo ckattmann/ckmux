@@ -132,15 +132,6 @@ public protocol ControlDebugContext: AnyObject {
     /// - Returns: The raw v1 response (`"OK <n>"` or an `ERROR:` line).
     func controlDebugFlashCount(surfaceArgument: String) -> String
 
-    /// Runs the v1 `browser_discard` test command: unloads a browser tab's
-    /// page the way cmux hibernates hidden tabs to save memory.
-    ///
-    /// - Parameter arguments: `"<surface-uuid>[ force]"`. Without `force` the
-    ///   discard respects every blocker (visible, loading, driven by a REPL
-    ///   session, ...); with it the page is unloaded anyway.
-    /// - Returns: `"OK discarded"` or an `ERROR:` line naming the blockers.
-    func controlDebugBrowserDiscard(arguments: String) -> String
-
     /// Runs the shared v1 `reset_flash_counts` body for `debug.flash.reset`.
     ///
     /// - Returns: The raw v1 response.
@@ -259,23 +250,6 @@ public protocol ControlDebugContext: AnyObject {
     ///   read.
     /// - Returns: The setting's effective value after any write.
     func controlDebugCommandPaletteRenameSelectAll(updating enabled: Bool?) -> Bool
-
-    /// The surface id whose browser address bar currently has focus, for
-    /// `debug.browser.address_bar_focused`.
-    ///
-    /// - Returns: The focused surface id, or `nil` when none.
-    func controlDebugFocusedBrowserAddressBarSurfaceID() -> UUID?
-
-    /// Runs the legacy `debug.browser.favicon` body for the given params.
-    ///
-    /// This is a documented single-method passthrough: the body resolves its
-    /// browser panel through the still-shared `v2BrowserWithPanel` helper
-    /// (used by the entire `browser.*` domain), so the param resolution and
-    /// every error shape stay app-side and byte-identical.
-    ///
-    /// - Parameter params: The decoded request params.
-    /// - Returns: The full call result.
-    func controlDebugBrowserFavicon(params: [String: JSONValue]) -> ControlCallResult
 
     /// Reveals and focuses the right sidebar for `debug.right_sidebar.focus`.
     ///

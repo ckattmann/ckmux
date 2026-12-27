@@ -9,8 +9,6 @@ extension ContentView {
         switch commandId {
         case "palette.newTerminalTab":
             return CmuxSurfaceTabBarBuiltInAction.newTerminal.configID
-        case "palette.newBrowserTab":
-            return CmuxSurfaceTabBarBuiltInAction.newBrowser.configID
         case "palette.newSimulatorPane":
             return CmuxSurfaceTabBarBuiltInAction.newSimulator.configID
         case "palette.newAgentChat":
@@ -43,17 +41,13 @@ extension ContentView {
             commandId: "palette.newAgentChat",
             title: { _ in String(localized: "command.newAgentChat.title", defaultValue: "New agent chat") },
             subtitle: { _ in String(localized: "command.newAgentChat.subtitle", defaultValue: "Agent Chat") },
-            keywords: ["create", "new", "agent", "chat", "browser", "codex", "claude"],
-            when: { !$0.bool(CommandPaletteContextKeys.browserDisabled) }
+            keywords: ["create", "new", "agent", "chat", "codex", "claude"]
         ), CommandPaletteCommandContribution(
             commandId: "palette.openTerminalChatView",
             title: { _ in String(localized: "command.openTerminalChatView.title", defaultValue: "Open terminal as chat") },
             subtitle: { _ in String(localized: "command.newAgentChat.subtitle", defaultValue: "Agent Chat") },
             keywords: ["terminal", "chat", "view", "transcript", "gui", "agent", "claude", "codex"],
-            when: {
-                $0.bool(CommandPaletteContextKeys.panelIsTerminal)
-                    && !$0.bool(CommandPaletteContextKeys.browserDisabled)
-            }
+            when: { $0.bool(CommandPaletteContextKeys.panelIsTerminal) }
         )]
     }
 

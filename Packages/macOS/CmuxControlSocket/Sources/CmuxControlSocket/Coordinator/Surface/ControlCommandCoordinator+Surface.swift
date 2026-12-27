@@ -161,9 +161,6 @@ extension ControlCommandCoordinator {
                     "index_in_pane": surface.indexInPane.map { .int(Int64($0)) } ?? .null,
                     "selected_in_pane": surface.selectedInPane.map { .bool($0) } ?? .null,
                 ]
-                if let dev = surface.developerToolsVisible {
-                    item["developer_tools_visible"] = .bool(dev)
-                }
                 let relayScoped = params["_cmux_remote_workspace_id"] != nil
                 if surface.isTerminal, !relayScoped {
                     item["requested_working_directory"] = orNull(surface.requestedWorkingDirectory)
@@ -337,7 +334,6 @@ extension ControlCommandCoordinator {
         let inputs = ControlSurfaceSplitInputs(
             directionRaw: directionRaw,
             typeRaw: string(params, "type"),
-            urlRaw: string(params, "url"),
             requestedSourceSurfaceID: uuid(params, "surface_id"),
             workingDirectory: optionalTrimmedRawString(params, "working_directory"),
             initialCommand: optionalTrimmedRawString(params, "initial_command"),
@@ -371,8 +367,6 @@ extension ControlCommandCoordinator {
                 message: "agent-session is only supported by surface.create",
                 data: .object(["type": .string(typeRawValue)])
             )
-        case .browserDisabled(let outcome):
-            return browserDisabledResult(outcome)
         case .workspaceNotFound:
             return .err(code: "not_found", message: "Workspace not found", data: nil)
         case .requestedSurfaceNotFound(let id):
@@ -502,20 +496,10 @@ extension ControlCommandCoordinator {
             return .err(code: "unavailable", message: "TabManager not available", data: nil)
         }
 
-        let profileKeys = ["profile", "profile_id", "profile_name"]
-
         let inputs = ControlSurfaceCreateInputs(
             typeRaw: string(params, "type"),
             providerRaw: string(params, "provider_id") ?? string(params, "provider"),
             rendererRaw: string(params, "renderer_kind") ?? string(params, "renderer"),
-            urlRaw: string(params, "url"),
-            profileRaw: string(params, "profile")
-                ?? string(params, "profile_id")
-                ?? string(params, "profile_name"),
-            hasInvalidProfileParam: profileKeys.contains {
-                hasNonNull(params, $0) && string(params, $0) == nil
-            },
-            hasMultipleProfileParams: profileKeys.filter { hasNonNull(params, $0) }.count > 1,
             workingDirectory: optionalTrimmedRawString(params, "working_directory"),
             initialCommand: optionalTrimmedRawString(params, "initial_command"),
             initialInput: nonBlankRawString(params, "initial_input"),
@@ -551,23 +535,6 @@ extension ControlCommandCoordinator {
             return .err(code: "invalid_params", message: message, data: .object(["type": .string(typeRawValue)]))
         case .dockUnavailable(let message): return .err(code: "invalid_params", message: message, data: .object(["placement": .string("dock")]))
         case .dockConflictingRoutingSelectors(let message): return .err(code: "invalid_params", message: message, data: nil)
-        case .browserDisabled(let outcome):
-            return browserDisabledResult(outcome)
-        case .invalidBrowserProfile(let selector, let message, let candidates):
-            var data: [String: JSONValue] = ["profile": .string(selector)]
-            if !candidates.isEmpty {
-                data["candidates"] = .array(candidates.map { candidate in
-                    .object([
-                        "id": .string(candidate.id.uuidString),
-                        "name": .string(candidate.displayName),
-                    ])
-                })
-            }
-            return .err(
-                code: "invalid_params",
-                message: message,
-                data: .object(data)
-            )
         case .workspaceNotFound:
             return .err(code: "not_found", message: "Workspace not found", data: nil)
         case .paneNotFound:
@@ -668,12 +635,6 @@ extension ControlCommandCoordinator {
                 code: "confirmation_required",
                 message: context.controlSurfaceCloseStrings().confirmationRequired,
                 data: .object(["surface_id": .string(id.uuidString)])
-            )
-        case .denied(let id, let message):
-            return .err(
-                code: "denied",
-                message: message,
-                data: .object(["surface_id": .string(id.uuidString), "reason": .string("browser_repl_tab")])
             )
         case .closeFailed(let id):
             return .err(

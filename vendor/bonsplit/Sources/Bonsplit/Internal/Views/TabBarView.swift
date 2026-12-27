@@ -1757,8 +1757,6 @@ struct TabBarView: View {
         switch button.action {
         case .newTerminal:
             return "paneTabBarControl.newTerminal"
-        case .newBrowser:
-            return "paneTabBarControl.newBrowser"
         case .splitRight:
             return "paneTabBarControl.splitRight"
         case .splitDown:
@@ -1832,8 +1830,6 @@ struct TabBarView: View {
         switch button.action {
         case .newTerminal:
             return tooltips.newTerminal
-        case .newBrowser:
-            return tooltips.newBrowser
         case .splitRight:
             return tooltips.splitRight
         case .splitDown:
@@ -1849,8 +1845,6 @@ struct TabBarView: View {
         switch button.action {
         case .newTerminal:
             controller.requestNewTab(kind: "terminal", inPane: pane.id)
-        case .newBrowser:
-            controller.requestNewTab(kind: "browser", inPane: pane.id)
         case .splitRight:
             // 120fps animation handled by SplitAnimator
             controller.splitPane(pane.id, orientation: .horizontal)

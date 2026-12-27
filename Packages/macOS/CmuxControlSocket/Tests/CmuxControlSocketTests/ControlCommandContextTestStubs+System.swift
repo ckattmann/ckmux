@@ -43,7 +43,6 @@ extension ControlSystemContext {
         routing: ControlRoutingSelectors,
         actionKey: String?,
         title: String?,
-        rawURL: String?,
         surfaceID: UUID?,
         requestedFocus: Bool,
         force: Bool,

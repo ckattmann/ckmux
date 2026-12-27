@@ -62,13 +62,6 @@ struct DockSplitContentView: View {
                     window: NSApp.keyWindow ?? NSApp.mainWindow
                 )
             },
-            onNewBrowser: {
-                _ = store.newSurfaceFromDockAffordance(
-                    kind: .browser,
-                    inPane: paneId,
-                    window: NSApp.keyWindow ?? NSApp.mainWindow
-                )
-            },
             onNewChief: {
                 _ = store.newSurfaceFromDockAffordance(
                     kind: .chief,

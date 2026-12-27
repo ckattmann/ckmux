@@ -39,8 +39,6 @@ struct ControlCommandCoordinatorSystemTreeFilePathTests {
             paneID: paneID,
             indexInPane: index,
             tty: nil,
-            isBrowser: false,
-            url: nil,
             filePath: filePath
         )
     }

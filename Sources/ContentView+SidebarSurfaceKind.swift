@@ -5,8 +5,6 @@ extension VerticalTabsSidebar {
         switch panelType {
         case .terminal:
             return .terminal
-        case .browser:
-            return .browser
         case .markdown:
             return .markdown
         case .filePreview:

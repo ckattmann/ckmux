@@ -11,7 +11,6 @@ enum SettingsTaxonomyGroup: String, CaseIterable, Identifiable, Sendable {
     case workspace
     case sidebarAndDock
     case agentsAndAutomation
-    case browserAndFiles
     case keyboardAndAdvanced
 
     /// Stable identity for SwiftUI section iteration.
@@ -47,12 +46,6 @@ enum SettingsTaxonomyGroup: String, CaseIterable, Identifiable, Sendable {
                 defaultValue: "Agents & Automation",
                 bundle: .module
             )
-        case .browserAndFiles:
-            return String(
-                localized: "settings.taxonomy.browserAndFiles",
-                defaultValue: "Browser & Files",
-                bundle: .module
-            )
         case .keyboardAndAdvanced:
             return String(
                 localized: "settings.taxonomy.keyboardAndAdvanced",
@@ -75,8 +68,6 @@ enum SettingsTaxonomyGroup: String, CaseIterable, Identifiable, Sendable {
             return [.sidebarAppearance, .customSidebars]
         case .agentsAndAutomation:
             return [.automation, .computerUse]
-        case .browserAndFiles:
-            return [.browser, .browserImport]
         case .keyboardAndAdvanced:
             return [.globalHotkey, .keyboardShortcuts, .betaFeatures, .settingsJSON, .reset]
         }

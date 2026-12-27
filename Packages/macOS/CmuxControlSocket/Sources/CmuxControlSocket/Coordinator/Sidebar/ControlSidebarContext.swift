@@ -326,15 +326,13 @@ public protocol ControlSidebarContext: AnyObject {
     /// the remote instead of created locally — the resolution distinguishes
     /// that from failure.
     func controlSidebarCreatePaneSplit(
-        isBrowser: Bool,
         orientationIsHorizontal: Bool,
-        insertFirst: Bool,
-        url: URL?
+        insertFirst: Bool
     ) -> ControlSidebarPaneSplitResolution
 
     /// Creates a `new_surface` in a pane (UUID-or-index argument, focused
     /// pane otherwise).
-    func controlSidebarNewSurface(isBrowser: Bool, paneArg: String?, url: URL?) -> ControlSidebarNewSurfaceResolution
+    func controlSidebarNewSurface(paneArg: String?) -> ControlSidebarNewSurfaceResolution
 
     /// Closes a surface (`close_surface`; empty argument = focused surface).
     func controlSidebarCloseSurface(surfaceArg: String?, force: Bool) -> ControlSidebarCloseSurfaceResolution

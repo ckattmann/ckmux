@@ -563,8 +563,6 @@ extension DockSplitStore {
         switch panel.panelType {
         case .terminal:
             return SurfaceKind.terminal.rawValue
-        case .browser:
-            return SurfaceKind.browser.rawValue
         case .filePreview:
             return SurfaceKind.filePreview.rawValue
         default:

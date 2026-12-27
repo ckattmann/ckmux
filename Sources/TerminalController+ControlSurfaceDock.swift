@@ -42,7 +42,7 @@ extension TerminalController {
         workspaceNotFound: Resolution,
         conflictingSelectors: (String) -> Resolution
     ) -> Resolution? {
-        guard panelType == .terminal || panelType == .browser || panelType == .chief else {
+        guard panelType == .terminal || panelType == .chief else {
             return unsupportedType(panelType.rawValue, dockUnsupportedSurfaceTypeMessage())
         }
         guard let dockOwnerId = windowDockOwnerIdForCreateRouting(routing, tabManager: tabManager) else {
@@ -67,13 +67,11 @@ extension TerminalController {
     }
 
     /// Creates a surface (tab) in the routed window's right-sidebar Dock. The
-    /// Dock hosts terminal and browser surfaces only; agent-session is unsupported.
+    /// Dock hosts terminal surfaces only; agent-session is unsupported.
     func dockSurfaceCreate(
         routing: ControlRoutingSelectors,
         tabManager: TabManager,
         panelType: PanelType,
-        url: URL?,
-        preferredProfileID: UUID? = nil,
         inputs: ControlSurfaceCreateInputs
     ) -> ControlSurfaceCreateResolution {
         if let invalid = validateDockSurfaceCreateRouting(routing: routing, tabManager: tabManager, panelType: panelType) {
@@ -89,7 +87,7 @@ extension TerminalController {
             return .paneNotFound
         }
         let focus = v2FocusAllowed(requested: inputs.requestedFocus)
-        let kind: DockSurfaceKind = panelType == .browser ? .browser : (panelType == .chief ? .chief : .terminal)
+        let kind: DockSurfaceKind = panelType == .chief ? .chief : .terminal
         if focus {
             // Creation is authoritative; revealing its secondary focus request
             // is best-effort when the Dock host is still mounting.
@@ -98,15 +96,12 @@ extension TerminalController {
         let newPanelId = dock.newSurface(
             kind: kind,
             inPane: paneId,
-            url: kind == .browser ? url : nil,
             command: kind == .terminal ? inputs.initialCommand : nil,
             workingDirectory: kind == .terminal ? inputs.workingDirectory : nil,
             environment: inputs.startupEnvironment,
             tmuxStartCommand: kind == .terminal ? inputs.tmuxStartCommand : nil,
             initialInput: kind == .terminal ? inputs.initialInput : nil,
-            focus: false,
-            preferredProfileID: kind == .browser ? preferredProfileID : nil,
-            preloadInitialNavigationInBackground: kind == .browser
+            focus: false
         )
         guard let newPanelId else {
             return .createFailed

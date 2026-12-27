@@ -18,14 +18,6 @@ import Testing
         }
     }
 
-    @Test func subsectionPinsItsHeaderToTheTop() {
-        let placement = SettingsDetailScrollPlacement.resolve(
-            target: .browserImport,
-            anchorID: "section:browserImport"
-        )
-        #expect(placement == SettingsDetailScrollPlacement(anchorID: "section:browserImport", anchor: .top))
-    }
-
     @Test func settingRowIsCentered() {
         let placement = SettingsDetailScrollPlacement.resolve(
             target: .keyboardShortcuts,
@@ -35,20 +27,20 @@ import Testing
             anchorID: "setting:keyboardShortcuts:shortcuts",
             anchor: .center
         ))
-        let browserRow = SettingsDetailScrollPlacement.resolve(
-            target: .browser,
-            anchorID: "setting:browser:history"
+        let automationRow = SettingsDetailScrollPlacement.resolve(
+            target: .automation,
+            anchorID: "setting:automation:workspace-auto-naming"
         )
-        #expect(browserRow.anchor == .center)
+        #expect(automationRow.anchor == .center)
     }
 
     @Test func restoreUsesTheSectionNeverAPersistedRow() {
         let restored = SettingsDetailScrollPlacement.restoreTarget(initialSection: nil, lastViewedSection: .app)
         #expect(restored.section == .app)
         #expect(restored.anchorID == "section:app")
-        let targeted = SettingsDetailScrollPlacement.restoreTarget(initialSection: .browserImport, lastViewedSection: .app)
-        #expect(targeted.section == .browserImport)
-        #expect(targeted.anchorID == "section:browserImport")
+        let targeted = SettingsDetailScrollPlacement.restoreTarget(initialSection: .automation, lastViewedSection: .app)
+        #expect(targeted.section == .automation)
+        #expect(targeted.anchorID == "section:automation")
     }
 }
 

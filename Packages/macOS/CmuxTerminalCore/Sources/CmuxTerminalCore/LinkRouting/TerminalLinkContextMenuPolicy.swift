@@ -2,16 +2,10 @@ public import Foundation
 
 /// Decides what a right-click over a terminal link may offer.
 ///
-/// Cmd-click already opens a link, but it commits the user to one destination:
-/// whichever the `openTerminalLinksInCmuxBrowser` setting names. A link is often
-/// worth opening the other way round, or worth copying rather than opening at
-/// all, and today the only route to either is to select the text by hand. This
-/// is the policy behind the context-menu items that close that gap.
-///
 /// It is separate from ``TerminalLinkRouter`` because the two answer different
 /// questions. The router answers "where does this go by default", which is a
 /// property of the URL. This answers "what may the user ask for", which also
-/// depends on what those requests would mean: offering cmux's browser for a
+/// depends on what those requests would mean: offering a browser for a
 /// `mailto:` link would be offering something that cannot happen.
 ///
 /// The hardest part is not the schemes, it is that what ghostty highlights is
@@ -25,9 +19,7 @@ public import Foundation
 public struct TerminalLinkContextMenuPolicy: Sendable {
     /// One menu item, in the order it should appear.
     public enum Item: Sendable, Equatable {
-        /// Open in cmux's embedded browser, whatever the setting says.
-        case openInCmuxBrowser
-        /// Hand to the system default browser, whatever the setting says.
+        /// Hand to the system default browser.
         case openInDefaultBrowser
         /// Put the URL on the pasteboard.
         case copyLink
@@ -65,24 +57,17 @@ public struct TerminalLinkContextMenuPolicy: Sendable {
 
     private let router: TerminalLinkRouter
     private let pathResolver: TerminalPathResolver
-    private let embeddedBrowserIsAvailable: Bool
 
     /// Creates a policy.
     ///
     /// - Parameters:
     ///   - router: The same routing decision a click uses.
-    ///   - embeddedBrowserIsAvailable: Whether cmux's browser can open
-    ///     anything at all. False when the user disabled it or an MDM profile
-    ///     did; the item is then dropped rather than shown and quietly
-    ///     redirected to the system browser.
     ///   - pathResolver: The file-existence seam, injectable for tests.
     public init(
         router: TerminalLinkRouter,
-        embeddedBrowserIsAvailable: Bool = false,
         pathResolver: TerminalPathResolver = TerminalPathResolver()
     ) {
         self.router = router
-        self.embeddedBrowserIsAvailable = embeddedBrowserIsAvailable
         self.pathResolver = pathResolver
     }
 
@@ -125,17 +110,6 @@ public struct TerminalLinkContextMenuPolicy: Sendable {
 
         switch url.scheme?.lowercased() {
         case "http", "https":
-            // cmux's browser is offered where it is both reachable for this
-            // URL and switched on. It can still decline the page later (a host
-            // whitelist, an external-open pattern) and fall back the way a
-            // click does, but those are per-navigation and not knowable here.
-            if case .embeddedBrowser = target, embeddedBrowserIsAvailable {
-                return Offer(
-                    rawValue: trimmed,
-                    url: url,
-                    items: [.openInCmuxBrowser, .openInDefaultBrowser, .copyLink]
-                )
-            }
             return Offer(rawValue: trimmed, url: url, items: [.openInDefaultBrowser, .copyLink])
         case .some:
             // `mailto:`, `ssh:` and the rest go to a handler that is not a

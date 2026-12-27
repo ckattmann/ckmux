@@ -326,18 +326,6 @@ extension CMUXCLI {
             ]
         ),
         DocsReference(
-            topic: "managed-policies",
-            aliases: ["mdm", "managed", "policy", "policies", "enterprise", "managed-device-policies"],
-            summary: "MDM-enforceable managed policies: disable the embedded browser on managed Macs.",
-            webURL: "https://cmux.com/docs/managed-policies",
-            rawResources: [
-                DocsResource(label: "managed device policies", url: "https://raw.githubusercontent.com/manaflow-ai/cmux/main/docs/managed-device-policies.md"),
-            ],
-            commands: [
-                "cmux browser status --json",
-            ]
-        ),
-        DocsReference(
             topic: "shortcuts",
             aliases: ["keyboard", "keybindings", "keys"],
             summary: "cmux-owned keyboard shortcuts and two-step chord syntax.",
@@ -364,20 +352,6 @@ extension CMUXCLI {
             commands: [
                 "cmux identify --json",
                 "cmux tree --all",
-            ]
-        ),
-        DocsReference(
-            topic: "browser",
-            aliases: ["browser-automation", "webview"],
-            summary: "Browser panel automation commands and snapshot-driven web interaction.",
-            webURL: "https://cmux.com/docs/browser-automation",
-            rawResources: [
-                DocsResource(label: "browser skill", url: "https://raw.githubusercontent.com/manaflow-ai/cmux/main/skills/cmux-browser/SKILL.md"),
-                DocsResource(label: "browser commands", url: "https://raw.githubusercontent.com/manaflow-ai/cmux/main/skills/cmux-browser/references/commands.md"),
-            ],
-            commands: [
-                "cmux browser --help",
-                "cmux browser snapshot",
             ]
         ),
         DocsReference(
@@ -484,14 +458,14 @@ extension CMUXCLI {
     /// Completion candidates for `cmux docs`, derived from the same table the
     /// runner resolves against so the two cannot drift. Only canonical topics
     /// are offered; the aliases still resolve, but suggesting all of them would
-    /// bury the eleven real topics.
+    /// bury the real topics.
     static let docsTopicNames: [String] = docsReferences.map(\.topic) + ["list", "all"]
 
     /// Completion candidates for `cmux settings <target>` and `cmux settings open
     /// <target>`. Canonical spellings only, matching `settingsTargetRawValue`.
     static let settingsTargetNames: [String] = [
         "account", "app", "themes", "terminal", "networking", "computers", "sidebar-appearance",
-        "custom-sidebars", "automation", "browser", "browser-import",
+        "custom-sidebars", "automation",
         "global-hotkey", "keyboard-shortcuts", "workspace-colors",
         "cmux-json", "reset",
     ]
@@ -518,7 +492,7 @@ extension CMUXCLI {
         guard args.count == 1 else {
             throw CLIError(message: String(
                 localized: "cli.docs.usage.topics",
-                defaultValue: "Usage: cmux docs [settings|shortcuts|api|browser|capture|agents|workflows|dock|managed-policies|completion]"
+                defaultValue: "Usage: cmux docs [settings|shortcuts|api|capture|agents|workflows|dock|completion]"
             ))
         }
 
@@ -545,7 +519,7 @@ extension CMUXCLI {
     func docsUsage() -> String {
         let usageLine = String(
             localized: "cli.docs.usage.topics",
-            defaultValue: "Usage: cmux docs [settings|shortcuts|api|browser|capture|agents|workflows|dock|managed-policies|completion]"
+            defaultValue: "Usage: cmux docs [settings|shortcuts|api|capture|agents|workflows|dock|completion]"
         )
         return """
         \(usageLine)
@@ -812,7 +786,7 @@ extension CMUXCLI {
 
         Targets:
           account, app, themes, terminal, networking, computers, devices, sidebar-appearance,
-          custom-sidebars, automation, browser, browser-import,
+          custom-sidebars, automation,
           global-hotkey, keyboard-shortcuts, shortcuts, workspace-colors,
           cmux-json, json, reset
 
@@ -853,14 +827,10 @@ extension CMUXCLI {
             return "customSidebars"
         case "automation":
             return "automation"
-        case "browser":
-            return "browser"
         case "networking", "network", "iroh":
             return "networking"
         case "computers", "devices":
             return "computers"
-        case "browser-import", "browserimport", "import-browser-data":
-            return "browserImport"
         case "global-hotkey", "globalhotkey", "hotkey":
             return "globalHotkey"
         case "keyboard-shortcuts", "keyboardshortcuts", "shortcuts", "keys", "keybindings":

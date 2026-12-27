@@ -234,20 +234,6 @@ extension CmuxSettingsFileStore {
                 ],
             ],
             [
-                "browser": [
-                    "defaultSearchEngine": BrowserSearchSettingsStore.defaultSearchEngine.rawValue,
-                    "defaultZoomLevel": BrowserZoomSettings.defaultLevel,
-                    "customSearchEngineName": BrowserSearchSettingsStore.defaultCustomSearchEngineName,
-                    "customSearchEngineURLTemplate": BrowserSearchSettingsStore.defaultCustomSearchEngineURLTemplate,
-                    "showSearchSuggestions": BrowserSearchSettingsStore.defaultSearchSuggestionsEnabled,
-                    "askWhereToSaveDownloads": SettingCatalog().browser.askWhereToSaveDownloads.defaultValue,
-                    "showLinkHoverURL": SettingCatalog().browser.showLinkHoverURL.defaultValue,
-                    "hostsToOpenInEmbeddedBrowser": [String](),
-                    "urlsToAlwaysOpenExternally": [String](),
-                    "urlAllowlist": BrowserURLAllowlistPolicy.defaultPatterns,
-                ],
-            ],
-            [
                 "markdown": [
                     "fontSize": Int(MarkdownFontSizeSettings.defaultPointSize),
                     "fontFamily": "",

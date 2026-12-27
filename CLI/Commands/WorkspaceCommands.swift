@@ -368,7 +368,7 @@ struct WorkspaceGroupFocusCommand: SharedLegacyFacadeCommand {
 }
 
 struct MoveTabToNewWorkspaceCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("tab"), completion: .custom(CompletionCandidates.tabs)) var tab: String?
+    @Option(name: .customLong("tab"), completion: .custom(CompletionCandidates.surfaces)) var tab: String?
     @Option(name: .customLong("surface"), completion: .custom(CompletionCandidates.surfaces)) var surface: String?
     @Option(name: .customLong("workspace"), completion: .custom(CompletionCandidates.workspaces)) var workspace: String?
     @Option(name: .customLong("window"), completion: .custom(CompletionCandidates.windows)) var window: String?

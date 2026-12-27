@@ -120,9 +120,7 @@ struct DockSplitPanelContentView: View, Equatable {
             onAutoResumeAgentHibernation: {
                 _ = store.resumeAgentHibernation(panelId: panel.id, focus: false)
             },
-            onTriggerFlash: {},
-            onRequestDeferredBrowserMaterialization: {
-            }
+            onTriggerFlash: {}
         )
     }
 }

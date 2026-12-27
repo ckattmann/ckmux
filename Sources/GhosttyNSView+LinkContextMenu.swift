@@ -19,11 +19,6 @@ private final class TerminalLinkMenuPayload: NSObject {
 extension GhosttyNSView {
     /// Adds the link items when the pointer is over a link.
     ///
-    /// Cmd-click opens a link one way, decided by
-    /// `openTerminalLinksInCmuxBrowser`. These items are how the user asks for
-    /// the other way without changing the setting, or asks for the URL itself
-    /// rather than a page.
-    ///
     /// The target comes from the hover indicator, which is the link ghostty
     /// says the pointer is on. For an OSC 8 hyperlink that is the destination
     /// and not the visible text, so what opens is what a click would have
@@ -91,14 +86,9 @@ extension GhosttyNSView {
         menu.addItem(.separator())
     }
 
-    /// Opens the menu item's link in cmux's embedded browser.
-    @objc func openContextMenuLinkInCmuxBrowser(_ sender: NSMenuItem) {
-        openContextMenuLink(sender, destination: .cmuxBrowser)
-    }
-
     /// Opens the menu item's link in the system default browser.
     @objc func openContextMenuLinkInDefaultBrowser(_ sender: NSMenuItem) {
-        openContextMenuLink(sender, destination: .systemBrowser)
+        openContextMenuLink(sender)
     }
 
     /// Puts the menu item's link on the pasteboard.
@@ -115,34 +105,24 @@ extension GhosttyNSView {
         )
     }
 
-    private func openContextMenuLink(
-        _ sender: NSMenuItem,
-        destination: TerminalLinkOpenRequest.Destination
-    ) {
+    private func openContextMenuLink(_ sender: NSMenuItem) {
         guard let payload = sender.representedObject as? TerminalLinkMenuPayload,
               let terminalSurface else { return }
         // The raw hovered text through the shared coordinator, not the resolved
-        // URL and not `NSWorkspace.open`, so the remote-file guard, the
-        // cloud-terminal URL rewrite and the embedded browser's own fallbacks
-        // all apply here exactly as they do to a click.
+        // URL and not `NSWorkspace.open`, so the remote-file guard applies
+        // here exactly as it does to a click.
         _ = TerminalLinkOpenCoordinator().open(
             TerminalLinkOpenRequest(
                 rawValue: payload.rawValue,
                 sourceWorkspaceId: tabId,
                 sourcePanelId: terminalSurface.id,
-                workingDirectory: payload.workingDirectory,
-                destination: destination
+                workingDirectory: payload.workingDirectory
             )
         )
     }
 
     private func title(for item: TerminalLinkContextMenuPolicy.Item) -> String {
         switch item {
-        case .openInCmuxBrowser:
-            return String(
-                localized: "terminalContextMenu.openLinkInCmuxBrowser",
-                defaultValue: "Open Link in cmux Browser"
-            )
         case .openInDefaultBrowser:
             return String(
                 localized: "terminalContextMenu.openLinkInDefaultBrowser",
@@ -158,8 +138,6 @@ extension GhosttyNSView {
 
     private func selector(for item: TerminalLinkContextMenuPolicy.Item) -> Selector {
         switch item {
-        case .openInCmuxBrowser:
-            return #selector(openContextMenuLinkInCmuxBrowser(_:))
         case .openInDefaultBrowser:
             return #selector(openContextMenuLinkInDefaultBrowser(_:))
         case .copyLink:
@@ -169,8 +147,6 @@ extension GhosttyNSView {
 
     private func symbolName(for item: TerminalLinkContextMenuPolicy.Item) -> String {
         switch item {
-        case .openInCmuxBrowser:
-            return "macwindow"
         case .openInDefaultBrowser:
             return "safari"
         case .copyLink:

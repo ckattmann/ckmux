@@ -2,7 +2,6 @@ import Foundation
 
 enum GlobalSearchKind: String, Codable, Sendable {
     case agentSession
-    case browser
     case markdown
     case terminal
     case title
@@ -11,8 +10,6 @@ enum GlobalSearchKind: String, Codable, Sendable {
         switch self {
         case .agentSession:
             return String(localized: "globalSearch.kind.agentSession", defaultValue: "Agent Session")
-        case .browser:
-            return String(localized: "globalSearch.kind.browser", defaultValue: "Browser")
         case .markdown:
             return String(localized: "globalSearch.kind.markdown", defaultValue: "Markdown")
         case .terminal:

@@ -44,8 +44,7 @@ extension AppDelegate.MainWindowContext {
     func restoreWindowDockSessionSnapshot(
         _ snapshot: SessionWindowSnapshot?,
         notificationStore: TerminalNotificationStore?,
-        excludingStableIdentities: Set<UUID> = [],
-        deferBrowserPanels: Bool = false
+        excludingStableIdentities: Set<UUID> = []
     ) {
         let promptBatch = SurfaceResumeRunPromptBatch.shared
         promptBatch.beginRestorePass()
@@ -55,7 +54,6 @@ extension AppDelegate.MainWindowContext {
         windowDockStore(notificationStore: notificationStore).restoreSessionSnapshot(
             dockSnapshot,
             excludingStableIdentities: excludingStableIdentities,
-            deferBrowserPanels: deferBrowserPanels,
             sourceWorkspaceResolver: { [tabManager] originalId in
                 tabManager.restoredSessionWorkspace(
                     originalId: originalId,
@@ -93,15 +91,13 @@ extension AppDelegate {
     func restoreWindowDockSessionSnapshot(
         forWindowId windowId: UUID,
         from snapshot: SessionWindowSnapshot?,
-        excludingStableIdentities: Set<UUID>,
-        deferBrowserPanels: Bool = false
+        excludingStableIdentities: Set<UUID>
     ) {
         mainWindowContexts.values.first(where: { $0.windowId == windowId })?
             .restoreWindowDockSessionSnapshot(
                 snapshot,
                 notificationStore: notificationStore,
-                excludingStableIdentities: excludingStableIdentities,
-                deferBrowserPanels: deferBrowserPanels
+                excludingStableIdentities: excludingStableIdentities
             )
     }
 

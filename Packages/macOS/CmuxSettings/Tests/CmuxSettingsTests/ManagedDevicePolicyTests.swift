@@ -26,16 +26,16 @@ struct ManagedDevicePolicyTests {
         defer { cleanup() }
 
         // A plain (user-level) write is not a managed policy.
-        defaults.set(true, forKey: ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue)
+        defaults.set(true, forKey: ManagedDevicePolicyKey.disableCustomSidebars.rawValue)
         let policy = ManagedDevicePolicy(
             defaults: defaults,
             releaseDomainDefaults: nil,
             forcedObject: Self.probe
         )
 
-        #expect(!policy.isEnforced(.disableEmbeddedBrowser))
-        #expect(policy.forcedBool(for: .disableEmbeddedBrowser) == nil)
-        #expect(!policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue))
+        #expect(!policy.isEnforced(.disableCustomSidebars))
+        #expect(policy.forcedBool(for: .disableCustomSidebars) == nil)
+        #expect(!policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableCustomSidebars.rawValue))
     }
 
     @Test func forcedTrueEnforcesThePolicyRegardlessOfUserValue() throws {
@@ -59,32 +59,13 @@ struct ManagedDevicePolicyTests {
         #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableRemoteConnections.rawValue))
     }
 
-    @Test func allowStyleKeysAreOnlyOffWhenForcedFalse() throws {
-        let (defaults, cleanup) = try makeSuite("allowStyle")
-        defer { cleanup() }
-        let policy = ManagedDevicePolicy(
-            defaults: defaults,
-            releaseDomainDefaults: nil,
-            forcedObject: Self.probe
-        )
-
-        #expect(policy.isAllowed(.browserAllowLocalhost))
-        defaults.set(true, forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.browserAllowLocalhost.rawValue)
-        #expect(policy.isAllowed(.browserAllowLocalhost))
-        defaults.set("off", forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.browserAllowLocalhost.rawValue)
-        #expect(policy.isAllowed(.browserAllowLocalhost))
-        defaults.set(false, forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.browserAllowLocalhost.rawValue)
-        #expect(!policy.isAllowed(.browserAllowLocalhost))
-        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.browserAllowLocalhost.rawValue))
-    }
-
     @Test func forcedFalseLocksTheKeyWithoutEnforcingThePolicy() throws {
         let (defaults, cleanup) = try makeSuite("forcedFalse")
         defer { cleanup() }
 
         defaults.set(
             false,
-            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue
+            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableCustomSidebars.rawValue
         )
         let policy = ManagedDevicePolicy(
             defaults: defaults,
@@ -92,10 +73,10 @@ struct ManagedDevicePolicyTests {
             forcedObject: Self.probe
         )
 
-        #expect(!policy.isEnforced(.disableEmbeddedBrowser))
-        #expect(policy.forcedBool(for: .disableEmbeddedBrowser) == false)
+        #expect(!policy.isEnforced(.disableCustomSidebars))
+        #expect(policy.forcedBool(for: .disableCustomSidebars) == false)
         // Still forced: writers must not fight it even though the policy is off.
-        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue))
+        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableCustomSidebars.rawValue))
     }
 
     @Test func nonBooleanForcedValueDoesNotEnforceThePolicy() throws {
@@ -104,7 +85,7 @@ struct ManagedDevicePolicyTests {
 
         defaults.set(
             "yes",
-            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue
+            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableCustomSidebars.rawValue
         )
         let policy = ManagedDevicePolicy(
             defaults: defaults,
@@ -112,10 +93,10 @@ struct ManagedDevicePolicyTests {
             forcedObject: Self.probe
         )
 
-        #expect(!policy.isEnforced(.disableEmbeddedBrowser))
-        #expect(policy.forcedBool(for: .disableEmbeddedBrowser) == nil)
+        #expect(!policy.isEnforced(.disableCustomSidebars))
+        #expect(policy.forcedBool(for: .disableCustomSidebars) == nil)
         // The key is still forced from a write-suppression standpoint.
-        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue))
+        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableCustomSidebars.rawValue))
     }
 
     @Test func channelBuildsFallBackToTheReleaseDomain() throws {
@@ -126,7 +107,7 @@ struct ManagedDevicePolicyTests {
 
         releaseDefaults.set(
             true,
-            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue
+            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableCustomSidebars.rawValue
         )
         let policy = ManagedDevicePolicy(
             defaults: appDefaults,
@@ -134,9 +115,9 @@ struct ManagedDevicePolicyTests {
             forcedObject: Self.probe
         )
 
-        #expect(policy.isEnforced(.disableEmbeddedBrowser))
+        #expect(policy.isEnforced(.disableCustomSidebars))
         // Write suppression is scoped to the app's own domain.
-        #expect(!policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue))
+        #expect(!policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableCustomSidebars.rawValue))
     }
 
     @Test func appDomainForcedValueWinsOverTheReleaseDomain() throws {
@@ -171,7 +152,6 @@ struct ManagedDevicePolicyTests {
         // These strings are the administrator-facing contract documented in
         // docs/managed-device-policies.md; renaming them breaks deployed
         // configuration profiles.
-        #expect(ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue == "DisableEmbeddedBrowser")
         #expect(ManagedDevicePolicyKey.disableDeviceDiscovery.rawValue == "DisableDeviceDiscovery")
         #expect(ManagedDevicePolicyKey.disableIncomingDeviceAccess.rawValue == "DisableIncomingDeviceAccess")
         #expect(ManagedDevicePolicyKey.disableRemoteConnections.rawValue == "DisableRemoteConnections")
@@ -180,15 +160,10 @@ struct ManagedDevicePolicyTests {
         #expect(ManagedDevicePolicyKey.disableTelemetry.rawValue == "DisableTelemetry")
         #expect(ManagedDevicePolicyKey.disableAutoUpdate.rawValue == "DisableAutoUpdate")
         #expect(ManagedDevicePolicyKey.disableAutomationWebhooks.rawValue == "DisableAutomationWebhooks")
-        #expect(ManagedDevicePolicyKey.disableTLSTrustBypass.rawValue == "DisableTLSTrustBypass")
         #expect(ManagedDevicePolicyKey.disableComputerUse.rawValue == "DisableComputerUse")
         #expect(ManagedDevicePolicyKey.disableCustomSidebars.rawValue == "DisableCustomSidebars")
         #expect(ManagedDevicePolicyKey.disableAICredentialUpload.rawValue == "DisableAICredentialUpload")
-        #expect(ManagedDevicePolicyKey.browserURLAllowlist.rawValue == "BrowserURLAllowlist")
-        #expect(ManagedDevicePolicyKey.browserAllowLocalhost.rawValue == "BrowserAllowLocalhost")
-        #expect(ManagedDevicePolicyKey.browserAllowLocalFiles.rawValue == "BrowserAllowLocalFiles")
         #expect(ManagedDevicePolicyKey.socketControlMode.rawValue == "SocketControlMode")
-        #expect(ManagedDevicePolicyKey.allowStyleKeys == [.browserAllowLocalhost, .browserAllowLocalFiles])
         #expect(ManagedDevicePolicy.releasePayloadDomain == "com.cmuxterm.app")
     }
 

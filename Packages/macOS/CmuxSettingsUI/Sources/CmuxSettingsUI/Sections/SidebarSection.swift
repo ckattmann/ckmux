@@ -24,8 +24,6 @@ public struct SidebarSection: View {
     @State private var showPR: DefaultsValueModel<Bool>
     @State private var watchGit: DefaultsValueModel<Bool>
     @State private var prClickable: DefaultsValueModel<Bool>
-    @State private var prLinks: DefaultsValueModel<Bool>
-    @State private var portLinks: DefaultsValueModel<Bool>
     @State private var showSSH: DefaultsValueModel<Bool>
     @State private var showPorts: DefaultsValueModel<Bool>
     @State private var showLog: DefaultsValueModel<Bool>
@@ -57,8 +55,6 @@ public struct SidebarSection: View {
         _showPR = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.showPullRequests))
         _watchGit = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.watchGitStatus))
         _prClickable = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.makePullRequestsClickable))
-        _prLinks = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.openPullRequestLinksInCmuxBrowser))
-        _portLinks = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.openPortLinksInCmuxBrowser))
         _showSSH = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.showSSH))
         _showPorts = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.showPorts))
         _showLog = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.sidebar.showLog))
@@ -100,8 +96,6 @@ public struct SidebarSection: View {
             showPR,
             watchGit,
             prClickable,
-            prLinks,
-            portLinks,
             showSSH, showPorts, showLog,
             showProgress, showAgentActivity, showAgentUsage,
             loadingSpinnerPosition,
@@ -428,28 +422,6 @@ public struct SidebarSection: View {
             .disabled(hideAll.current || !showPR.current)
             SettingsCardDivider()
 
-            SettingsCardRow(
-                configurationReview: .json("sidebar.openPullRequestLinksInCmuxBrowser"),
-                String(localized: "settings.app.openSidebarPRLinks", defaultValue: "Open Sidebar PR Links in cmux Browser"),
-                subtitle: prLinksSubtitle(prVisible: showPR.current, prClickable: prClickable.current, openInCmux: prLinks.current)
-            ) {
-                Toggle("", isOn: Binding(get: { prLinks.current }, set: { prLinks.set($0) }))
-                    .labelsHidden()
-                    .controlSize(.small)
-            }
-            .disabled(hideAll.current || !showPR.current || !prClickable.current)
-            SettingsCardDivider()
-
-            SettingsCardRow(
-                configurationReview: .json("sidebar.openPortLinksInCmuxBrowser"),
-                String(localized: "settings.app.openSidebarPortLinks", defaultValue: "Open Sidebar Port Links in cmux Browser"),
-                subtitle: String(localized: "settings.app.openSidebarPortLinks.subtitle", defaultValue: "Clicking a port link in the sidebar opens it in the cmux browser.")
-            ) {
-                Toggle("", isOn: Binding(get: { portLinks.current }, set: { portLinks.set($0) }))
-                    .labelsHidden()
-                    .controlSize(.small)
-            }
-            .disabled(hideAll.current)
             SettingsCardDivider()
 
             SettingsCardRow(
@@ -524,15 +496,5 @@ public struct SidebarSection: View {
                     .controlSize(.small)
             }
         }
-    }
-
-    private func prLinksSubtitle(prVisible: Bool, prClickable: Bool, openInCmux: Bool) -> String {
-        if !prVisible {
-            return String(localized: "settings.app.openSidebarPRLinks.subtitleHidden", defaultValue: "Enable sidebar PR visibility to choose where PR links open.")
-        }
-        if !prClickable {
-            return String(localized: "settings.app.openSidebarPRLinks.subtitleDisabled", defaultValue: "Enable sidebar PR clickability to choose where PR links open.")
-        }
-        return String(localized: "settings.app.openSidebarPRLinks.subtitle", defaultValue: "Clicking a pull request link in the sidebar opens it in the cmux browser.")
     }
 }

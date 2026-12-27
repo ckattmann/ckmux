@@ -17,8 +17,6 @@ public enum ControlSurfaceSplitResolution: Sendable, Equatable {
     /// The type token resolved to `agent-session` (legacy `invalid_params` /
     /// "agent-session is only supported by surface.create", `data: {"type": …}`).
     case agentSessionRejected(typeRawValue: String)
-    /// The browser was disabled; carries the shared external-open outcome.
-    case browserDisabled(ControlSurfaceBrowserDisabledOutcome)
     /// No workspace resolved (legacy `not_found` / "Workspace not found").
     case workspaceNotFound
     /// The requested `surface_id` did not exist (legacy `not_found` / "Surface not

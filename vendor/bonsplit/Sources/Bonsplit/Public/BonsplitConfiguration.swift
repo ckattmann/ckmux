@@ -221,7 +221,6 @@ extension BonsplitConfiguration {
 
         public enum Action: Sendable, Codable, Hashable {
             case newTerminal
-            case newBrowser
             case splitRight
             case splitDown
             case custom(String)
@@ -235,8 +234,6 @@ extension BonsplitConfiguration {
                 switch self {
                 case .newTerminal:
                     return "newTerminal"
-                case .newBrowser:
-                    return "newBrowser"
                 case .splitRight:
                     return "splitRight"
                 case .splitDown:
@@ -278,8 +275,6 @@ extension BonsplitConfiguration {
                 switch value {
                 case "newTerminal":
                     return .newTerminal
-                case "newBrowser":
-                    return .newBrowser
                 case "splitRight":
                     return .splitRight
                 case "splitDown":
@@ -366,11 +361,6 @@ extension BonsplitConfiguration {
             systemImage: "terminal",
             action: .newTerminal
         )
-        public static let newBrowser = SplitActionButton(
-            id: "newBrowser",
-            systemImage: "globe",
-            action: .newBrowser
-        )
         public static let splitRight = SplitActionButton(
             id: "splitRight",
             systemImage: "square.split.2x1",
@@ -390,7 +380,6 @@ extension BonsplitConfiguration {
 
     public struct SplitButtonTooltips: Sendable, Equatable {
         public var newTerminal: String
-        public var newBrowser: String
         public var splitRight: String
         public var splitDown: String
 
@@ -398,12 +387,10 @@ extension BonsplitConfiguration {
 
         public init(
             newTerminal: String = "New Terminal",
-            newBrowser: String = "New Browser",
             splitRight: String = "Split Right",
             splitDown: String = "Split Down"
         ) {
             self.newTerminal = newTerminal
-            self.newBrowser = newBrowser
             self.splitRight = splitRight
             self.splitDown = splitDown
         }

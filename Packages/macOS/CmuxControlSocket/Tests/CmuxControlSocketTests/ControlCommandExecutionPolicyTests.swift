@@ -47,7 +47,7 @@ struct ControlCommandExecutionPolicyTests {
             "agent.message.send", "agent.message.list", "agent.message.claim",
             "agent.message.ack",
             "agent.message.mark_read", "agent.message.poll", "agent.message.settings",
-            "browser.download.list", "browser.download.wait", "system.top", "system.memory",
+            "system.top", "system.memory",
             "workspace.remote.pty_bridge", "workspace.env", "sidebar.custom.reload",
             "sidebar.custom.open",
             "debug.sidebar.simulate_drag",
@@ -56,21 +56,6 @@ struct ControlCommandExecutionPolicyTests {
             // must never hold the main actor (see socketWorkerMethods).
             "vault.sessions", "vault.search", "vault.checkpoints",
             "vault.checkpoint", "vault.fork",
-            // JavaScript-evaluating browser methods block on page JS and must
-            // not hold the main actor (see socketWorkerMethods rationale).
-            "browser.eval", "browser.wait", "browser.snapshot", "browser.click",
-            "browser.fill", "browser.set_input_files", "browser.navigate", "browser.get.text",
-            "browser.find.text", "browser.highlight",
-            // Adjacent WebKit/page-state methods wait on JS, cookie, or
-            // capture callbacks and follow the same worker-lane contract.
-            "browser.screenshot", "browser.frame.select", "browser.dialog.accept",
-            "browser.dialog.dismiss", "browser.cookies.get", "browser.cookies.set",
-            "browser.cookies.clear", "browser.storage.get", "browser.storage.set",
-            "browser.storage.clear", "browser.console.list", "browser.console.clear",
-            "browser.errors.list", "browser.state.save", "browser.state.load",
-            "browser.addinitscript", "browser.addscript", "browser.addstyle",
-            "browser.design_mode.set", "browser.design_mode.status",
-            "browser.geolocation.set", "browser.offline.set",
         ] {
             #expect(ControlCommandExecutionPolicy(forMethod: method).runsOnSocketWorker, "\(method)")
         }
@@ -94,8 +79,7 @@ struct ControlCommandExecutionPolicyTests {
 
     @Test func everythingElseRunsOnTheMainActor() {
         for method in [
-            "workspace.create", "browser.url.get",
-            "browser.open_split", "browser.get.title", "browser.frame.main",
+            "workspace.create",
             "vm.create", "",
             // Focus-intent verbs stay on the main lane until the mutations
             // tranche decides them deliberately.
@@ -152,7 +136,7 @@ struct ControlCommandExecutionPolicyTests {
         // main-thread in-process callers (cmuxTests drive these verbs via
         // handleSocketLine on the main actor).
         for method in [
-            "surface.list", "browser.download.list", "surface.current",
+            "surface.list", "surface.current",
             "workspace.list", "workspace.current",
             "window.list", "window.current", "window.displays",
             "pane.list", "pane.surfaces",

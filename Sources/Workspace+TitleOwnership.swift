@@ -340,10 +340,6 @@ extension Workspace {
     func machineOwningSurface(_ panelID: UUID) -> SurfaceMachineID? { nil }
 
 
-    func browserPortalVisibilityNeedsFollowUp() -> Bool { false }
-    func browserSplitZoomExitFocusNeedsFollowUp(panelId: UUID) -> Bool { false }
-    func browserPanelNeedsFollowUp() -> Bool { false }
-
     @discardableResult
     func reorderSurface(panelId: UUID, toIndex index: Int, focus: Bool = true) -> Bool {
         guard let tabId = surfaceIdFromPanelId(panelId) else { return false }

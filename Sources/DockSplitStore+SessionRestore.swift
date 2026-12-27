@@ -13,7 +13,6 @@ extension DockSplitStore {
     func restoreSessionSnapshot(
         _ snapshot: SessionSplitContainerSnapshot,
         excludingStableIdentities: Set<UUID> = [],
-        deferBrowserPanels: Bool = false,
         sourceWorkspaceResolver: (UUID) -> Workspace? = { _ in nil }
     ) -> [UUID: UUID] {
         guard !isRetired, snapshot.panels.allSatisfy(acceptsRestoredDisplay) else { return [:] }
@@ -71,7 +70,6 @@ extension DockSplitStore {
                           sourceSnapshotWorkspaceId:
                             snapshot.sourceWorkspaceIdsByPanelId?[oldPanelId],
                           sourceWorkspaceResolver: sourceWorkspaceResolver,
-                          deferBrowserPanel: deferBrowserPanels,
                           restorableAgentIndex: restorableAgentIndex,
                           claudeBackgroundRestores: claudeBackgroundRestores
                       ) else {
@@ -155,13 +153,11 @@ extension DockSplitStore {
         sourceWorkspaceId: UUID?,
         sourceSnapshotWorkspaceId: UUID?,
         sourceWorkspaceResolver: (UUID) -> Workspace?,
-        deferBrowserPanel: Bool = false,
         restorableAgentIndex: RestorableAgentSessionIndex? = nil,
         claudeBackgroundRestores: [UUID: ClaudeBackgroundAttachRestore]? = nil
     ) -> UUID? {
         guard acceptsRestoredDisplay(snapshot) else { return nil }
-        if (!deferBrowserPanel || snapshot.type != .browser),
-           let sourceWorkspaceId,
+        if let sourceWorkspaceId,
            let sourceWorkspace = sourceWorkspaceResolver(sourceWorkspaceId),
            let detached = sourceWorkspace.detachedSurfaceForDockSessionRestore(
                snapshot,

@@ -168,8 +168,6 @@ extension Workspace {
         switch panelType {
         case .terminal:
             return SurfaceKind.terminal.rawValue
-        case .browser:
-            return SurfaceKind.browser.rawValue
         case .markdown:
             return SurfaceKind.markdown.rawValue
         case .filePreview:

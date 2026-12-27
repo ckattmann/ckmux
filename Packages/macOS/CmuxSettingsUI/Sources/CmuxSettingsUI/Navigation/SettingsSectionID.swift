@@ -13,7 +13,7 @@ import Foundation
 /// `Sections/`.
 public enum SettingsSectionID: String, CaseIterable, Identifiable, Sendable, Hashable {
     case app
-    /// App appearance, accent color, terminal themes, and browser theme.
+    /// App appearance, accent color, and terminal themes.
     case themes
     case terminal
     case textBox
@@ -26,8 +26,6 @@ public enum SettingsSectionID: String, CaseIterable, Identifiable, Sendable, Has
     case automation
     /// Local computer-use integration, permissions, and menu-bar controls.
     case computerUse
-    case browser
-    case browserImport
     case globalHotkey
     case keyboardShortcuts
     case workspaceColors
@@ -60,8 +58,6 @@ public enum SettingsSectionID: String, CaseIterable, Identifiable, Sendable, Has
         case .betaFeatures: return String(localized: "settings.section.betaFeatures", defaultValue: "Beta Features")
         case .automation: return String(localized: "settings.section.automation", defaultValue: "Automation")
         case .computerUse: return String(localized: "settings.section.computerUse", defaultValue: "cmux Computer Use")
-        case .browser: return String(localized: "settings.section.browser", defaultValue: "Browser")
-        case .browserImport: return String(localized: "settings.browser.import", defaultValue: "Import Browser Data")
         case .globalHotkey: return String(localized: "settings.section.globalHotkey", defaultValue: "Global Hotkey")
         case .keyboardShortcuts: return String(localized: "settings.section.keyboardShortcuts", defaultValue: "Keyboard Shortcuts")
         case .workspaceColors: return String(localized: "settings.section.workspaceColors", defaultValue: "Workspace Colors")
@@ -83,8 +79,6 @@ public enum SettingsSectionID: String, CaseIterable, Identifiable, Sendable, Has
         case .betaFeatures: return "exclamationmark.triangle"
         case .automation: return "wand.and.sparkles"
         case .computerUse: return "cursorarrow.rays"
-        case .browser: return "globe"
-        case .browserImport: return "square.and.arrow.down"
         case .globalHotkey: return "keyboard.badge.ellipsis"
         case .keyboardShortcuts: return "keyboard"
         case .workspaceColors: return "paintpalette"
@@ -99,7 +93,7 @@ public enum SettingsSectionID: String, CaseIterable, Identifiable, Sendable, Has
     public var searchKeywords: String {
         switch self {
         case .app: return "language workspace notifications menu bar telemetry"
-        case .themes: return "theme themes color scheme palette ghostty terminal colors appearance light dark accent browser"
+        case .themes: return "theme themes color scheme palette ghostty terminal colors appearance light dark accent"
         case .terminal: return "scrollbar copy on select agent resume hibernation"
         case .textBox: return "textbox text box rich input prompt default new terminal workspace split tab focus show"
         case .sleepyMode: return "sleepy mode screensaver caffeinate keep awake lock touch id battery wifi clock mascot theme glow pixel"
@@ -112,8 +106,6 @@ public enum SettingsSectionID: String, CaseIterable, Identifiable, Sendable, Has
                 localized: "settings.search.keywords.computerUse",
                 defaultValue: "computer use accessibility screen recording permissions cursor mcp agents menu bar onboarding"
             )
-        case .browser: return "search engine links history theme"
-        case .browserImport: return "browser import bookmarks history cookies"
         case .globalHotkey: return "system wide shortcut"
         case .keyboardShortcuts: return "keybindings commands chords"
         case .workspaceColors: return "palette tabs indicator"

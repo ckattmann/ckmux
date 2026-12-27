@@ -22,10 +22,6 @@ extension Notification.Name {
     static let socketListenerDidStart = Notification.Name("cmux.socketListenerDidStart")
     static let terminalSurfaceHostedViewDidMoveToWindow = Notification.Name("cmux.terminalSurfaceHostedViewDidMoveToWindow")
     static let mainWindowContextsDidChange = Notification.Name("cmux.mainWindowContextsDidChange")
-    static let browserDownloadEventDidArrive = Notification.Name("cmux.browserDownloadEventDidArrive")
-    /// Posted on the main thread by a browser panel when its main frame commits a new document.
-    static let browserMainFrameDidCommit = Notification.Name("cmux.browserMainFrameDidCommit")
-    static let reactGrabDidCopySelection = Notification.Name("cmux.reactGrabDidCopySelection")
     static let workstreamEventReceived = Notification.Name("cmux.workstreamEventReceived")
 }
 
@@ -158,7 +154,6 @@ class TerminalController {
     private nonisolated static var socketMainHopSignpostingActive: Bool {
         socketMainHopSignposter.isEnabled
     }
-    private nonisolated static let v2ConsumedBrowserDownloadIDLimit = 128
     // The terminal-input message/error statics are nonisolated: pure,
     // thread-safe bundle lookups, used by the v1 send bodies' off-main reply
     // mapping (tranche E) as well as main-actor callers.
@@ -236,7 +231,6 @@ class TerminalController {
         "focus_surface",
         "focus_pane",
         "focus_surface_by_panel",
-        "focus_webview",
         "focus_notification",
         "activate_app",
         "debug_right_sidebar_focus",
@@ -253,10 +247,6 @@ class TerminalController {
         "pane.focus",
         "pane.last",
         "file.open", "workspace.todo.open",
-        "browser.focus_webview",
-        "browser.focus",
-        "browser.focus_mode.set",
-        "browser.tab.switch",
         "notification.open",
         "notification.jump_to_unread",
         "debug.command_palette.toggle", "debug.pro_welcome_checklist.show",
@@ -311,11 +301,6 @@ class TerminalController {
     let controlCommandCoordinator = ControlCommandCoordinator()
     nonisolated let codexRestoreHookEvidence = CodexRestoreHookEvidence(storeURL: RestorableAgentKind.codex.hookStoreFileURL())
 
-    private var v2BrowserDownloadEventsBySurface: [UUID: [[String: Any]]] = [:]
-    private var v2ConsumedBrowserDownloadKeysBySurface: [UUID: [String]] = [:]
-    private var v2BrowserUnsupportedNetworkRequestsBySurface: [UUID: [[String: Any]]] = [:]
-    private var browserDownloadObserver: NSObjectProtocol?
-    private var browserMainFrameCommitObserver: NSObjectProtocol?
 
     func cleanupSurfaceState(
         surfaceIds: [UUID],
@@ -325,9 +310,6 @@ class TerminalController {
         let uniqueSurfaceIds = Set(surfaceIds)
         socketFastPathState.removeShellActivity(panelIds: uniqueSurfaceIds)
         for surfaceId in uniqueSurfaceIds {
-            v2BrowserDownloadEventsBySurface.removeValue(forKey: surfaceId)
-            v2ConsumedBrowserDownloadKeysBySurface.removeValue(forKey: surfaceId)
-            v2BrowserUnsupportedNetworkRequestsBySurface.removeValue(forKey: surfaceId)
             controlCommandCoordinator.removeRef(kind: .surface, uuid: surfaceId)
         }
         for paneId in Set(paneIds) { controlCommandCoordinator.removeRef(kind: .pane, uuid: paneId) }
@@ -452,31 +434,6 @@ class TerminalController {
                     }
                     self.scheduleSocketReadSnapshotRefresh()
                 }
-            }
-        }
-        browserDownloadObserver = NotificationCenter.default.addObserver(
-            forName: .browserDownloadEventDidArrive,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            guard let surfaceId = note.userInfo?["surfaceId"] as? UUID,
-                  let event = note.userInfo?["event"] as? [String: Any] else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.v2RecordBrowserDownloadEvent(surfaceId: surfaceId, event: event)
-            }
-        }
-        browserMainFrameCommitObserver = NotificationCenter.default.addObserver(
-            forName: .browserMainFrameDidCommit,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            guard let surfaceId = note.userInfo?["surfaceId"] as? UUID else { return }
-            // The panel posts from its main-thread commit callback and this
-            // observer is on the main queue, so the block runs before the post
-            // returns. Drop the old page's frame and refs here, not in a
-            // deferred task, so no command can use them against the new page.
-            MainActor.assumeIsolated {
             }
         }
     }
@@ -1793,11 +1750,8 @@ class TerminalController {
         let policyParams = cmd == "right_sidebar" ? ["args": args] : [:]
         return withSocketCommandPolicy(commandKey: cmd, isV2: false, params: policyParams) {
             // V1 domains migrated into CmuxControlSocket's ControlCommandCoordinator
-            // (the sidebar metadata/pane/surface commands and the browser panel
-            // commands) answer here; everything else falls through to the legacy
-            // switch below.
+            // answer here; everything else falls through to the legacy switch below.
             if let coordinatorV1 = controlCommandCoordinator.handleSidebarV1(command: cmd, args: args)
-                ?? controlCommandCoordinator.handleBrowserPanelV1(command: cmd, args: args)
                 ?? controlCommandCoordinator.handleDebugV1(command: cmd, args: args) {
                 return coordinatorV1
             }
@@ -1970,9 +1924,7 @@ class TerminalController {
         case "help":
             return helpText()
 
-        // Browser panel commands (open_browser/navigate/browser_back/browser_forward/
-        // browser_reload/get_url/focus_webview/is_webview_focused) and the bonsplit
-        // pane/surface commands (list_panes/list_pane_surfaces/focus_pane/
+        // The bonsplit pane/surface commands (list_panes/list_pane_surfaces/focus_pane/
         // focus_surface_by_panel/drag_surface_to_split/new_pane/new_surface/
         // close_surface/reload_config/refresh_surfaces/surface_health) handled by
         // ControlCommandCoordinator (drag_surface_to_split forwards to the
@@ -2266,7 +2218,6 @@ class TerminalController {
                     "tab_id": v2OrNull(surfaceUUID?.uuidString),
                     "tab_ref": v2TabRef(uuid: surfaceUUID),
                     "surface_type": v2OrNull(projection?.panel.panelType.rawValue),
-                    "is_browser_surface": v2OrNull(projection.map { $0.panel.panelType == .browser }),
                     "file_path": v2OrNull(projection.flatMap { Self.controlSurfaceFilePath($0.panel) })
                 ]
             } else {
@@ -2597,9 +2548,6 @@ class TerminalController {
             "tty": v2OrNull(surface.tty),
             "webviews": []
         ]
-
-        item["url"] = surface.isBrowser ? (surface.url ?? "") : NSNull()
-        item["browser_web_content_pid"] = NSNull()
         return item
     }
 
@@ -4412,122 +4360,11 @@ class TerminalController {
         return .ok(["delivered": true])
     }
 
-    // MARK: - V2 Browser Methods
-
     // MARK: - Markdown
 
     // MARK: - Project
 
     // MARK: - Project state driving (debug RPC for autonomous iteration)
-
-    // MARK: - Browser
-
-    /// JavaScript snippet that sets an input element's value using the native
-    /// prototype setter. Frameworks like React, Vue, and Angular override the
-    /// value property on instances, so a plain `el.value = x` assignment only
-    /// updates the DOM without notifying the framework's internal state.
-    /// Calling the native setter from the prototype bypasses the override and
-    /// triggers the framework's change-detection when followed by an `input`
-    /// event. Walks the prototype chain instead of using instanceof so it
-    /// works with cross-realm elements (iframes) and custom web components.
-    /// Expects `el` and `newValue` to be in scope.
-    private nonisolated static let reactCompatibleSetValue = """
-        let nativeSetter = null;
-        for (let proto = Object.getPrototypeOf(el); proto; proto = Object.getPrototypeOf(proto)) {
-          const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-          if (desc && desc.set) { nativeSetter = desc.set; break; }
-        }
-        if (nativeSetter) {
-          nativeSetter.call(el, newValue);
-        } else {
-          el.value = newValue;
-        }
-    """
-
-    /// Reusable JS that dispatches framework-correct input events. Synthetic (untrusted) events do
-    /// not run native default actions, and many frameworks/libraries listen on the full pointer +
-    /// mouse sequence (not just `click`) or need legacy KeyboardEvent fields (keyCode/which/code).
-    /// These helpers reproduce a real user gesture so React, Vue, Svelte, Angular, Solid, and
-    /// vanilla handlers all fire. Define them once at the top of an injected snippet, then call
-    /// `__cmuxClick(el)`, `__cmuxHover(el)`, or `__cmuxSetChecked(el, desired)`.
-    private nonisolated static let browserInputHelpers = """
-    function __cmuxCenter(el){const r=el.getBoundingClientRect();return {x:Math.floor(r.left+Math.min(r.width,r.width/2)),y:Math.floor(r.top+Math.min(r.height,r.height/2))};}
-    function __cmuxPointer(el,type,c,buttons,bubbles){try{el.dispatchEvent(new PointerEvent(type,{bubbles:(bubbles===false?false:true),cancelable:true,composed:true,view:window,pointerId:1,pointerType:'mouse',isPrimary:true,button:0,buttons:buttons,clientX:c.x,clientY:c.y,screenX:c.x,screenY:c.y}));}catch(e){}}
-    function __cmuxMouse(el,type,c,buttons,detail,bubbles){el.dispatchEvent(new MouseEvent(type,{bubbles:(bubbles===false?false:true),cancelable:true,composed:true,view:window,button:0,buttons:buttons,detail:detail||0,clientX:c.x,clientY:c.y,screenX:c.x,screenY:c.y}));}
-    function __cmuxClick(el){const c=__cmuxCenter(el);
-      __cmuxPointer(el,'pointerover',c,0);__cmuxMouse(el,'mouseover',c,0);
-      __cmuxPointer(el,'pointerenter',c,0,false);__cmuxMouse(el,'mouseenter',c,0,0,false);
-      __cmuxPointer(el,'pointermove',c,0);__cmuxMouse(el,'mousemove',c,0);
-      __cmuxPointer(el,'pointerdown',c,1);__cmuxMouse(el,'mousedown',c,1,1);
-      if(typeof el.focus==='function'){try{el.focus({preventScroll:true});}catch(e){try{el.focus();}catch(e2){}}}
-      __cmuxPointer(el,'pointerup',c,0);__cmuxMouse(el,'mouseup',c,0,1);
-      if(typeof el.click==='function'){el.click();}else{__cmuxMouse(el,'click',c,0,1);}
-    }
-    function __cmuxHover(el){const c=__cmuxCenter(el);
-      __cmuxPointer(el,'pointerover',c,0);__cmuxMouse(el,'mouseover',c,0);
-      __cmuxPointer(el,'pointerenter',c,0,false);__cmuxMouse(el,'mouseenter',c,0,0,false);
-      __cmuxPointer(el,'pointermove',c,0);__cmuxMouse(el,'mousemove',c,0);
-    }
-    function __cmuxSetChecked(el,desired){
-      // A click event runs the checkbox/radio activation behavior (it TOGGLES a checkbox / SELECTS a
-      // radio) even when dispatched, and is also what React maps onChange to. So the correct way to
-      // reach a target state is to click only when it differs; that fires input + change + (React)
-      // onChange and leaves checked === desired. Setting el.checked directly does not update React's
-      // controlled state and a separate click would toggle it back.
-      if(el.checked===desired) return;
-      // A radio cannot be turned OFF by clicking (clicking a radio only ever selects it). For that
-      // one case set the property directly via the native setter and notify listeners.
-      if(desired===false && el.type==='radio'){
-        let ns=null;
-        for(let p=Object.getPrototypeOf(el);p;p=Object.getPrototypeOf(p)){
-          const d=Object.getOwnPropertyDescriptor(p,'checked'); if(d&&d.set){ns=d.set;break;}
-        }
-        if(ns){ns.call(el,false);}else{el.checked=false;}
-        el.dispatchEvent(new Event('input',{bubbles:true}));
-        el.dispatchEvent(new Event('change',{bubbles:true}));
-        return;
-      }
-      if(typeof el.click==='function'){el.click();}
-      else {const c=__cmuxCenter(el); __cmuxMouse(el,'click',c,0,1);}
-    }
-    """
-
-    /// Returns an error if any of the given handle params is SUPPLIED but does not resolve.
-    /// v2UUID returns nil for both an absent param and a present-but-unresolvable handle (e.g. a
-    /// stale `surface:2`/`workspace:99` ref), so a supplied target must not be treated as omitted
-    /// and silently fall back to the focused/selected context. Returns nil when all are valid.
-    // Internal (not private): the Dock browser resolvers in
-    // TerminalController+WindowDockBrowserRouting.swift apply the same
-    // supplied-but-unresolvable rejection before their Dock fallbacks.
-
-    func v2RecordBrowserDownloadEvent(surfaceId: UUID, event: [String: Any]) {
-        guard v2ShouldStoreBrowserDownloadEvent(event, surfaceId: surfaceId), (event["type"] as? String) != "started" else { return }
-        var queue = v2BrowserDownloadEventsBySurface[surfaceId] ?? []
-        if v2IsTerminalBrowserDownloadEvent(event),
-           let downloadID = v2DownloadID(from: event) {
-            queue.removeAll { v2DownloadID(from: $0) == downloadID }
-        }
-        queue.append(event)
-        if queue.count > Self.v2ConsumedBrowserDownloadIDLimit { queue.removeFirst(queue.count - Self.v2ConsumedBrowserDownloadIDLimit) }
-        v2BrowserDownloadEventsBySurface[surfaceId] = queue
-    }
-
-    private func v2DownloadID(from event: [String: Any]) -> String? {
-        (event["download_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-    }
-
-    private func v2IsTerminalBrowserDownloadEvent(_ event: [String: Any]) -> Bool {
-        let type = event["type"] as? String
-        return type == "saved" || type == "cancelled" || type == "failed"
-    }
-
-    private func v2ShouldStoreBrowserDownloadEvent(_ event: [String: Any], surfaceId: UUID) -> Bool {
-        guard let downloadID = v2DownloadID(from: event) else { return true }
-        let consumed = v2ConsumedBrowserDownloadKeysBySurface[surfaceId] ?? []
-        if consumed.contains(downloadID) { return false }
-        guard let type = (event["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else { return true }
-        return !consumed.contains("\(type)\u{0}\(downloadID)")
-    }
 
 #if DEBUG
     // MARK: - V2 Debug / Test-only Methods
@@ -4952,7 +4789,7 @@ class TerminalController {
 
     private func helpText() -> String {
         var text = """
-        Hierarchy: Workspace (sidebar tab) > Pane (split region) > Surface (nested tab) > Panel (terminal/browser)
+        Hierarchy: Workspace (sidebar tab) > Pane (split region) > Surface (nested tab) > Panel (terminal)
 
         Available commands:
           ping                        - Check if server is running
@@ -4965,8 +4802,8 @@ class TerminalController {
         Split & surface commands:
           new_split <direction> [panel]   - Split panel (left/right/up/down)
           drag_surface_to_split <id|idx> <direction> - Move surface into a new split (drag-to-edge)
-          new_pane [--type=terminal|browser] [--direction=left|right|up|down] [--url=...]
-          new_surface [--type=terminal|browser] [--pane=<pane-id|index>] [--url=...]
+          new_pane [--direction=left|right|up|down]
+          new_surface [--pane=<pane-id|index>]
           list_surfaces [workspace]       - List surfaces for workspace (current if omitted)
           list_panes                      - List all panes with IDs
           list_pane_surfaces [--pane=<pane-id|index>] - List surfaces in pane
@@ -5025,16 +4862,6 @@ class TerminalController {
           right_sidebar <toggle|show|hide|focus|set|mode> [mode] [--tab=X] [--window=Y] [--no-focus] - Control right sidebar visibility, mode, and focus
           sidebar_state [--tab=X] - Dump sidebar metadata
           reset_sidebar [--tab=X] - Clear sidebar metadata
-
-        Browser commands:
-          open_browser [url]              - Create browser panel with optional URL
-          navigate <panel_id> <url>       - Navigate browser to URL
-          browser_back <panel_id>         - Go back in browser history
-          browser_forward <panel_id>      - Go forward in browser history
-          browser_reload <panel_id>       - Reload browser page
-          get_url <panel_id>              - Get current URL of browser panel
-          focus_webview <panel_id>        - Move keyboard focus into the WKWebView (for tests)
-          is_webview_focused <panel_id>   - Return true/false if WKWebView is first responder
 
           help                            - Show this help
         """
@@ -7492,8 +7319,6 @@ class TerminalController {
         }
     }
 
-    // MARK: - Browser Panel Commands
-
     // MARK: - Bonsplit Pane Commands
 
     // MARK: - Option Parsing (sidebar metadata commands)
@@ -7564,12 +7389,6 @@ class TerminalController {
     }
 
     deinit {
-        if let browserDownloadObserver {
-            NotificationCenter.default.removeObserver(browserDownloadObserver)
-        }
-        if let browserMainFrameCommitObserver {
-            NotificationCenter.default.removeObserver(browserMainFrameCommitObserver)
-        }
         // No stop() here: the controller is an app-lifetime singleton, so
         // deinit never runs; listener teardown is applicationWillTerminate's
         // synchronous stop() on the main actor.

@@ -49,7 +49,7 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
         case .newWorkspace:
             return (String(localized: "command.newWorkspace.title", defaultValue: "New Workspace"), ["create", "new", "workspace"])
         case .newAgentChat:
-            return (String(localized: "command.newAgentChat.title", defaultValue: "New agent chat"), ["create", "new", "agent", "chat", "browser", "codex", "claude"])
+            return (String(localized: "command.newAgentChat.title", defaultValue: "New agent chat"), ["create", "new", "agent", "chat", "codex", "claude"])
         case .newTerminal:
             return (String(localized: "command.newTerminalTab.title", defaultValue: "New Terminal Tab"), ["new", "terminal", "tab", "surface"])
         case .newBrowser:
@@ -96,13 +96,11 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
 
     var bonsplitAction: BonsplitConfiguration.SplitActionButton.Action? {
         switch self {
-        case .newWorkspace, .newAgentChat, .newSimulator,
+        case .newWorkspace, .newAgentChat, .newBrowser, .newSimulator,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
             return nil
         case .newTerminal:
             return .newTerminal
-        case .newBrowser:
-            return .newBrowser
         case .splitRight:
             return .splitRight
         case .splitDown:
@@ -121,10 +119,9 @@ extension CmuxSurfaceTabBarBuiltInAction {
         switch self {
         case .newWorkspace: return .newTab
         case .newTerminal: return .newSurface
-        case .newBrowser: return .openBrowser
         case .splitRight: return .splitRight
         case .splitDown: return .splitDown
-        case .newAgentChat, .newSimulator,
+        case .newAgentChat, .newBrowser, .newSimulator,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen: return nil
         }
     }

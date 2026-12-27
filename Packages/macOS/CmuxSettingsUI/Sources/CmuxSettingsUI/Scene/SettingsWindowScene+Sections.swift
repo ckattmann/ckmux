@@ -19,7 +19,7 @@ extension SettingsWindowRoot {
         // Top to bottom in ``SettingsSectionMountModel/displayOrder``, the
         // order sections mount in: Account, App, Themes, Terminal, TextBox, Sleepy Mode, then
         // Devices, Networking, the sidebar sections, Beta Features,
-        // Automation, Computer Use, Browser (with embedded Import), Global
+        // Automation, Computer Use, Global
         // Hotkey, Keyboard Shortcuts, Workspace Colors, cmux.json, Reset.
         slot(.app, proxy: proxy) {
             AppSection(
@@ -92,15 +92,6 @@ extension SettingsWindowRoot {
                 catalog: catalog,
                 errorLog: runtime.errorLog,
                 hostActions: hostActions
-            )
-        }
-
-        slot(.browser, proxy: proxy) {
-            BrowserSection(
-                defaultsStore: defaultsStore,
-                catalog: catalog,
-                hostActions: hostActions,
-                importAnchorID: anchorID(for: .browserImport)
             )
         }
 

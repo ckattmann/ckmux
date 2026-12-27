@@ -139,51 +139,36 @@ extension ControlCommandCoordinator {
         }
     }
 
-    /// `new_pane` — split a new terminal/browser pane off the focused panel.
+    /// `new_pane` — split a new terminal pane off the focused panel.
     func sidebarNewPane(_ args: String) -> String {
         guard sidebarContext?.controlSidebarTabManagerAvailable() ?? false else {
             return "ERROR: TabManager not available"
         }
 
-        // Parse arguments: --type=terminal|browser --direction=left|right|up|down --url=...
-        var isBrowser = false
+        // Parse arguments: --direction=left|right|up|down
         var direction: ControlSidebarSplitDirectionV1 = .right
-        var urlRaw: String? = nil
-        var url: URL? = nil
         var invalidDirection = false
 
         let parts = args.split(separator: " ")
         for part in parts {
             let partStr = String(part)
-            if partStr.hasPrefix("--type=") {
-                let typeStr = String(partStr.dropFirst(7))
-                isBrowser = typeStr == "browser"
-            } else if partStr.hasPrefix("--direction=") {
+            if partStr.hasPrefix("--direction=") {
                 let dirStr = String(partStr.dropFirst(12))
                 if let parsed = ControlSidebarSplitDirectionV1.parse(dirStr) {
                     direction = parsed
                 } else {
                     invalidDirection = true
                 }
-            } else if partStr.hasPrefix("--url=") {
-                let urlStr = String(partStr.dropFirst(6)).trimmingCharacters(in: .whitespacesAndNewlines)
-                urlRaw = urlStr.isEmpty ? nil : urlStr
-                url = urlRaw.flatMap { URL(string: $0) }
             }
         }
 
         if invalidDirection {
             return "ERROR: Invalid direction. Use left, right, up, or down."
         }
-        if isBrowser, !(browserPanelContext?.controlBrowserPanelAvailabilityEnabled() ?? true) {
-            return browserPanelOpenExternallyWhenDisabled(rawURL: urlRaw, url: url)
-        }
 
         switch sidebarContext?.controlSidebarCreatePaneSplit(
-            isBrowser: isBrowser,
             orientationIsHorizontal: direction.isHorizontal,
-            insertFirst: direction.insertFirst,
-            url: url
+            insertFirst: direction.insertFirst
         ) ?? .failed {
         case .created(let newPanelID):
             return "OK \(newPanelID.uuidString)"
@@ -200,37 +185,24 @@ extension ControlCommandCoordinator {
 
     // MARK: - New / close surface
 
-    /// `new_surface` — create a terminal/browser surface in a pane.
+    /// `new_surface` — create a terminal surface in a pane.
     func sidebarNewSurface(_ args: String) -> String {
         guard sidebarContext?.controlSidebarTabManagerAvailable() ?? false else {
             return "ERROR: TabManager not available"
         }
 
-        // Parse arguments: --type=terminal|browser --pane=<pane_id> --url=...
-        var isBrowser = false
+        // Parse arguments: --pane=<pane_id>
         var paneArg: String? = nil
-        var urlRaw: String? = nil
-        var url: URL? = nil
 
         let parts = args.split(separator: " ")
         for part in parts {
             let partStr = String(part)
-            if partStr.hasPrefix("--type=") {
-                let typeStr = String(partStr.dropFirst(7))
-                isBrowser = typeStr == "browser"
-            } else if partStr.hasPrefix("--pane=") {
+            if partStr.hasPrefix("--pane=") {
                 paneArg = String(partStr.dropFirst(7))
-            } else if partStr.hasPrefix("--url=") {
-                let urlStr = String(partStr.dropFirst(6)).trimmingCharacters(in: .whitespacesAndNewlines)
-                urlRaw = urlStr.isEmpty ? nil : urlStr
-                url = urlRaw.flatMap { URL(string: $0) }
             }
         }
-        if isBrowser, !(browserPanelContext?.controlBrowserPanelAvailabilityEnabled() ?? true) {
-            return browserPanelOpenExternallyWhenDisabled(rawURL: urlRaw, url: url)
-        }
 
-        switch sidebarContext?.controlSidebarNewSurface(isBrowser: isBrowser, paneArg: paneArg, url: url) ?? .noTabSelected {
+        switch sidebarContext?.controlSidebarNewSurface(paneArg: paneArg) ?? .noTabSelected {
         case .noTabSelected, .failed:
             return "ERROR: Failed to create tab"
         case .paneNotFound:
@@ -257,8 +229,6 @@ extension ControlCommandCoordinator {
             return "ERROR: \(sidebarContext?.controlSidebarCloseStrings().failed ?? "Failed to close surface")"
         case .surfaceNotFound:
             return "ERROR: Surface not found"
-        case .denied(let message):
-            return "ERROR: \(message)"
         case .lastSurface:
             return "ERROR: Cannot close the last surface"
         case .confirmationRequired:
@@ -303,8 +273,6 @@ extension ControlCommandCoordinator {
             switch row.kind {
             case .terminal(let inWindow, let portalHosted, let viewDepth):
                 return "\(index): \(panelId) type=\(type) in_window=\(inWindow) portal=\(portalHosted) view_depth=\(viewDepth)"
-            case .browser(let inWindow):
-                return "\(index): \(panelId) type=\(type) in_window=\(inWindow)"
             case .other:
                 return "\(index): \(panelId) type=\(type) in_window=unknown"
             }

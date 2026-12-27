@@ -123,9 +123,6 @@ extension Workspace {
                 url: nil,
                 focus: nil
             )
-        case .browser:
-            unsupportedSurfaceCount += 1
-            definition = CmuxSurfaceDefinition(type: .terminal)
         case .project:
             // Apply-side rebuilds project panes from `url ?? cwd`; a project
             // surface without a path cannot be restored, so emit a counted

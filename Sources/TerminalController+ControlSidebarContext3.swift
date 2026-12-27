@@ -168,10 +168,8 @@ extension TerminalController {
     }
 
     func controlSidebarCreatePaneSplit(
-        isBrowser: Bool,
         orientationIsHorizontal: Bool,
-        insertFirst: Bool,
-        url: URL?
+        insertFirst: Bool
     ) -> ControlSidebarPaneSplitResolution {
         let focus = Self.socketCommandAllowsInAppFocusMutations()
         guard let tabManager,
@@ -182,14 +180,6 @@ extension TerminalController {
         }
 
         let orientation: SplitOrientation = orientationIsHorizontal ? .horizontal : .vertical
-        if isBrowser {
-            // Terminal splits check the minimum pane size in
-            // `newTerminalSplitOutcome` (#15371).
-            if tab.splitSpaceVerdict(splittingPanel: focusedPanelId, orientation: orientation) == .noSpace {
-                return .noSpace
-            }
-            return .failed
-        }
         switch tab.newTerminalSplitOutcome(
             from: focusedPanelId,
             orientation: orientation,
@@ -211,7 +201,7 @@ extension TerminalController {
 
     // MARK: - New / close surface
 
-    func controlSidebarNewSurface(isBrowser: Bool, paneArg: String?, url: URL?) -> ControlSidebarNewSurfaceResolution {
+    func controlSidebarNewSurface(paneArg: String?) -> ControlSidebarNewSurfaceResolution {
         let focus = Self.socketCommandAllowsInAppFocusMutations()
         guard let tabManager,
               let tabId = tabManager.selectedTabId,
@@ -238,9 +228,6 @@ extension TerminalController {
             return .paneNotFound
         }
 
-        if isBrowser {
-            return .failed
-        }
         switch tab.newTerminalSurfaceOutcome(
             inPane: targetPaneId,
             focus: focus,

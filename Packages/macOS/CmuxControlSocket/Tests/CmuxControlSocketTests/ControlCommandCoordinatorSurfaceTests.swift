@@ -297,7 +297,6 @@ struct ControlCommandCoordinatorSurfaceTests {
                 paneID: nil,
                 indexInPane: nil,
                 selectedInPane: nil,
-                developerToolsVisible: nil,
                 requestedWorkingDirectory: nil,
                 initialCommand: nil,
                 tmuxStartCommand: nil,

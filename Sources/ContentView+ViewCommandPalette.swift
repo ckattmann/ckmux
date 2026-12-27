@@ -65,17 +65,6 @@ extension ContentView {
             { _ in value }
         }
 
-        func browserOrTextPreview(_ context: CommandPaletteContextSnapshot) -> Bool {
-            context.bool(CommandPaletteContextKeys.panelIsBrowser)
-                || context.bool(CommandPaletteContextKeys.panelIsFilePreviewTextEditor)
-        }
-
-    }
-
-    static func appendBrowserKeepPageActiveCommandContribution(
-        to contributions: inout [CommandPaletteCommandContribution],
-        panelSubtitle: @escaping (CommandPaletteContextSnapshot) -> String
-    ) {
     }
 
     func registerViewCommandHandlers(_ registry: inout CommandPaletteHandlerRegistry) {
@@ -115,13 +104,11 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
     case focusNextPane = "palette.focusNextPane"
     case groupSelectedWorkspaces = "palette.groupSelectedWorkspaces"
     case toggleFocusedWorkspaceGroupCollapsed = "palette.toggleFocusedWorkspaceGroupCollapsed"
-    case browserHardReload = "palette.browserHardReload"
 
     enum Scope {
         case terminal
         case workspace
         case splits
-        case browser
     }
 
     var shortcutAction: KeyboardShortcutSettings.Action {
@@ -138,7 +125,6 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
         case .focusNextPane: return .focusNextPane
         case .groupSelectedWorkspaces: return .groupSelectedWorkspaces
         case .toggleFocusedWorkspaceGroupCollapsed: return .toggleFocusedWorkspaceGroupCollapsed
-        case .browserHardReload: return .browserHardReload
         }
     }
 
@@ -166,8 +152,6 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
         case .focusPaneLeft, .focusPaneRight, .focusPaneUp, .focusPaneDown,
              .focusPreviousPane, .focusNextPane:
             return .splits
-        case .browserHardReload:
-            return .browser
         }
     }
 
@@ -197,8 +181,6 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
             return ["workspace", "group", "selected", "folder", "combine"]
         case .toggleFocusedWorkspaceGroupCollapsed:
             return ["workspace", "group", "collapse", "expand", "fold"]
-        case .browserHardReload:
-            return ["browser", "reload", "refresh", "hard", "cache"]
         }
     }
 }
@@ -227,8 +209,7 @@ extension ContentView {
 
     static func commandPaletteShortcutParityContributions(
         workspaceSubtitle: @escaping (CommandPaletteContextSnapshot) -> String,
-        terminalSubtitle: @escaping (CommandPaletteContextSnapshot) -> String,
-        browserSubtitle: @escaping (CommandPaletteContextSnapshot) -> String
+        terminalSubtitle: @escaping (CommandPaletteContextSnapshot) -> String
     ) -> [CommandPaletteCommandContribution] {
         ShortcutParityPaletteCommand.allCases.map { command in
             let action = command.shortcutAction
@@ -244,9 +225,6 @@ extension ContentView {
             case .splits:
                 subtitle = workspaceSubtitle
                 when = { $0.bool(CommandPaletteContextKeys.workspaceHasSplits) }
-            case .browser:
-                subtitle = browserSubtitle
-                when = { $0.bool(CommandPaletteContextKeys.panelIsBrowser) }
             }
             return CommandPaletteCommandContribution(
                 commandId: command.rawValue,
@@ -287,8 +265,6 @@ extension ContentView {
             ) ?? false
         }
         switch command {
-        case .browserHardReload:
-            return false
         case .toggleTerminalCopyMode:
             return AppDelegate.shared?.performToggleTerminalCopyModeShortcut(
                 preferredWindow: preferredWindow

@@ -31,10 +31,9 @@ public final class CustomSidebarTemplateGalleryRequest {
 }
 
 /// Host-supplied callbacks the package's section views invoke for
-/// actions that live outside the catalog — clearing browser history,
-/// opening the user's editor on cmux.json, sending feedback, posting
-/// test notifications, restarting the app after a language change,
-/// and launching the browser import workflow.
+/// actions that live outside the catalog — opening the user's editor on
+/// cmux.json, sending feedback, posting test notifications, and
+/// restarting the app after a language change.
 ///
 /// The package doesn't carry these implementations because they
 /// depend on host-app services that have no place in a
@@ -52,10 +51,6 @@ public protocol SettingsHostActions: AnyObject {
     /// Validates and prepares a custom notification sound before a matrix cell
     /// is persisted. Returning `false` keeps the previous cell untouched.
     func validateNotificationSoundFile(path: String) async -> Bool
-
-    /// Deletes the user's browser history (visited-page suggestions,
-    /// omnibar autocomplete cache). Idempotent.
-    func clearBrowserHistory()
 
     /// Opens the cmux JSON config file in the user's preferred
     /// external editor. The package's inline editor still works;
@@ -161,10 +156,6 @@ public protocol SettingsHostActions: AnyObject {
     /// terminals' settings and imports the one the user picks.
     func openTerminalImport()
 
-    /// Launches the host's browser-import flow (Safari / Chrome /
-    /// Firefox source picker + profile selection + cookie prompt).
-    func openBrowserImportFlow()
-
     /// Asks the OS for notification authorization. No-op if the user
     /// has already responded (granted or denied).
     func requestNotificationAuthorization()
@@ -189,12 +180,6 @@ public protocol SettingsHostActions: AnyObject {
     /// Plays the currently configured notification sound so the user
     /// can preview it from the Settings UI.
     func previewNotificationSound(value: String, customFilePath: String)
-
-    /// Returns the current number of saved browser-history entries, or
-    /// `nil` if the host hasn't loaded the history store yet. The
-    /// Browser section uses this to render a dynamic "N saved pages"
-    /// subtitle next to the Clear History button.
-    func browserHistoryEntryCount() -> Int?
 
     /// The current left-sidebar font size with the range + default the
     /// slider should use. Backed by the Ghostty config file, not
@@ -520,8 +505,6 @@ public extension SettingsHostActions {
     /// Default no-op for package previews and tests that have no activation-policy host.
     func setMenuBarOnly(_ enabled: Bool) -> Bool { false }
 
-    func browserHistoryEntryCount() -> Int? { nil }
-
     /// Default: unknown permission state, for previews and tests without a host.
     func desktopNotificationAuthorizationStatus() -> DesktopNotificationAuthorizationState { .unknown }
 
@@ -562,17 +545,14 @@ public extension SettingsHostActions {
 @MainActor
 public final class NoopSettingsHostActions: SettingsHostActions {
     public init() {}
-    public func clearBrowserHistory() {}
     public func openConfigInExternalEditor() {}
     public func sendFeedback() {}
     public func sendTestNotification() {}
     public func openSystemNotificationSettings() {}
     public func restartApp() {}
-    public func openBrowserImportFlow() {}
     public func requestNotificationAuthorization() {}
     public func openTerminalConfigWindow() {}
     /// No-op notification sound preview used by tests, previews, and
     /// package-only settings hosts.
     public func previewNotificationSound(value: String, customFilePath: String) {}
-    public func browserHistoryEntryCount() -> Int? { nil }
 }

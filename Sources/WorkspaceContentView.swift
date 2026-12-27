@@ -111,9 +111,7 @@ private struct WorkspacePanelContentHostView: View {
             onRequestPanelFocus: onRequestPanelFocus,
             onResumeAgentHibernation: onResumeAgentHibernation,
             onAutoResumeAgentHibernation: onAutoResumeAgentHibernation,
-            onTriggerFlash: onTriggerFlash,
-            onRequestDeferredBrowserMaterialization: {
-            }
+            onTriggerFlash: onTriggerFlash
         )
         .onAppear {
             if isVisibleInUI {

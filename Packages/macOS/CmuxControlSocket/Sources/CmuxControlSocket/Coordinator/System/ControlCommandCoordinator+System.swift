@@ -352,9 +352,8 @@ extension ControlCommandCoordinator {
         return .object(item)
     }
 
-    /// The `system.tree` surface node payload (browser surfaces emit their URL
-    /// string — empty when absent — and non-browsers emit JSON `null`; file
-    /// surfaces emit their `file_path`, other surfaces JSON `null`).
+    /// The `system.tree` surface node payload (file surfaces emit their
+    /// `file_path`, other surfaces JSON `null`).
     private nonisolated func systemTreeSurfacePayload(
         _ node: ControlSystemTreeSurfaceNode,
         refs: SystemTreeSurfaceRefs
@@ -374,7 +373,6 @@ extension ControlCommandCoordinator {
             "tty": orNull(node.tty),
             "render_health": orNull(node.renderHealthRawValue),
         ]
-        item["url"] = node.isBrowser ? .string(node.url ?? "") : .null
         item["file_path"] = orNull(node.filePath)
         if let dockScope = node.dockScopeRawValue {
             item["dock_scope"] = .string(dockScope)

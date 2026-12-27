@@ -151,10 +151,6 @@ enum CommandPaletteSettingsToggleCommands {
         let automation: @Sendable () -> String = {
             String(localized: "settings.section.automation", defaultValue: "Automation")
         }
-        let browser: @Sendable () -> String = { String(localized: "settings.section.browser", defaultValue: "Browser") }
-        let browserImport: @Sendable () -> String = {
-            String(localized: "settings.section.browserImport", defaultValue: "Browser Import")
-        }
         let globalHotkey: @Sendable () -> String = {
             String(localized: "settings.section.globalHotkey", defaultValue: "Global Hotkey")
         }
@@ -893,41 +889,6 @@ enum CommandPaletteSettingsToggleCommands {
                 keywords: ["automation.kiroIntegration", "kiro", "cli", "hooks", "agent", "integration"],
                 defaultValue: IntegrationsCatalogSection().kiroHooksEnabled.defaultValue,
                 defaultsKey: IntegrationsCatalogSection().kiroHooksEnabled.userDefaultsKey
-            ),
-            CommandPaletteSettingToggleDescriptor(
-                commandId: commandIdPrefix + "browserSearchSuggestions",
-                settingsKey: "browser.showSearchSuggestions",
-                title: {
-                    String(localized: "settings.browser.searchSuggestions", defaultValue: "Show Search Suggestions")
-                },
-                sectionTitle: browser,
-                keywords: ["browser.showSearchSuggestions", "browser", "search", "suggestions", "autocomplete", "address", "bar"],
-                defaultValue: BrowserSearchSettingsStore.defaultSearchSuggestionsEnabled,
-                defaultsKey: BrowserSearchSettingsStore.searchSuggestionsEnabledKey
-            ),
-            CommandPaletteSettingToggleDescriptor(
-                commandId: commandIdPrefix + "askWhereToSaveBrowserDownloads",
-                settingsKey: "browser.askWhereToSaveDownloads",
-                title: {
-                    String(
-                        localized: "settings.browser.askWhereToSaveDownloads",
-                        defaultValue: "Ask Where to Save Downloads"
-                    )
-                },
-                sectionTitle: browser,
-                keywords: [
-                    "browser.askWhereToSaveDownloads",
-                    "browser",
-                    "downloads",
-                    "save",
-                    "panel",
-                    "folder",
-                    "attachments",
-                    "files",
-                    "pdf",
-                ],
-                defaultValue: SettingCatalog().browser.askWhereToSaveDownloads.defaultValue,
-                defaultsKey: SettingCatalog().browser.askWhereToSaveDownloads.userDefaultsKey
             ),
             CommandPaletteSettingToggleDescriptor(
                 commandId: commandIdPrefix + "systemWideHotkey",

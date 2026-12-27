@@ -57,9 +57,10 @@ struct ShortcutListSearchTests {
 
     @Test func modelRanksTitleMatchesFirst() throws {
         let model = makeModel()
-        let results = model.actions(matching: ShortcutListSearchQuery(text: "browser"))
-        let titleHits = results.map { $0.displayName.localizedCaseInsensitiveContains("browser") }
+        let results = model.actions(matching: ShortcutListSearchQuery(text: "sidebar"))
+        let titleHits = results.map { $0.displayName.localizedCaseInsensitiveContains("sidebar") }
         try #require(titleHits.contains(true))
+        try #require(titleHits.contains(false))
         // Once a caption-only match appears, no title match may follow it.
         let firstCaptionOnly = titleHits.firstIndex(of: false) ?? titleHits.endIndex
         #expect(!titleHits[firstCaptionOnly...].contains(true))

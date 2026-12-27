@@ -8,7 +8,6 @@ enum CmuxHelpResource {
     case dock
     case keyboardShortcuts
     case apiReference
-    case browserAutomation
     case notifications
     case ssh
     case skills
@@ -36,8 +35,6 @@ enum CmuxHelpResource {
             return String(localized: "settings.section.keyboardShortcuts", defaultValue: "Keyboard Shortcuts")
         case .apiReference:
             return String(localized: "menu.help.apiReference", defaultValue: "API Reference")
-        case .browserAutomation:
-            return String(localized: "menu.help.browserAutomation", defaultValue: "Browser Automation")
         case .notifications:
             return String(localized: "menu.help.notifications", defaultValue: "Notifications")
         case .ssh:
@@ -77,8 +74,6 @@ enum CmuxHelpResource {
             return URL(string: "https://cmux.com/docs/keyboard-shortcuts")!
         case .apiReference:
             return URL(string: "https://cmux.com/docs/api")!
-        case .browserAutomation:
-            return URL(string: "https://cmux.com/docs/browser-automation")!
         case .notifications:
             return URL(string: "https://cmux.com/docs/notifications")!
         case .ssh:

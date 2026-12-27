@@ -166,23 +166,12 @@ struct TerminalLinkOpenCoordinator {
             machineRoute: nil,
             remoteInitiated: request.isRemoteInitiated
         )
-        guard let browserURL = destinations.browserURL else {
+        guard destinations.browserURL != nil else {
             // Returning false lets a remote requester print the URL instead.
             log("link.openURL refused remote-initiated non-public url=\(target.url)")
             return false
         }
-        switch request.destination {
-        case .systemBrowser:
-            return openExternally(destinations.externalURL, reason: "requested system browser")
-        case .cmuxBrowser, .followsSetting:
-            break
-        }
-        switch target {
-        case .external:
-            return openExternally(destinations.externalURL, reason: "external target")
-        case .embeddedBrowser:
-            return openExternally(destinations.externalURL, reason: "embedded browser unavailable")
-        }
+        return openExternally(destinations.externalURL, reason: "external target")
     }
 
     private func routeLocalFile(

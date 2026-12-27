@@ -215,7 +215,7 @@ struct MacOSSystemShortcutTests {
         #expect(MacOSSystemShortcut.conflicts(with: spotlight, for: .commandPalette) == [.spotlight])
 
         let dock = StoredShortcut(first: ShortcutStroke(key: "D", command: true, option: true))
-        #expect(MacOSSystemShortcut.conflicts(with: dock, for: .splitBrowserRight) == [.toggleDockHiding])
+        #expect(MacOSSystemShortcut.conflicts(with: dock, for: .splitRight) == [.toggleDockHiding])
     }
 
     @Test func ignoresShortcutsMacOSLeavesAlone() {

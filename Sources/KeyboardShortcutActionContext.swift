@@ -45,7 +45,6 @@ extension KeyboardShortcutSettings.Action {
         case outsideBrowserPanel
         case browserPanel
         case viewerPanel
-        case browserOrFilePreviewTextEditor
         case filePreviewTextEditor
         case markdownPanel
         case simulatorPanel
@@ -55,7 +54,7 @@ extension KeyboardShortcutSettings.Action {
 
         var forwardsMenuEquivalentToFocusedTerminal: Bool {
             switch self {
-            case .browserPanel, .browserOrFilePreviewTextEditor:
+            case .browserPanel:
                 return true
             default:
                 return false
@@ -78,7 +77,6 @@ extension KeyboardShortcutSettings.Action {
             case .outsideBrowserPanel: return !focusedBrowserPanel
             case .browserPanel: return focusedBrowserPanel
             case .viewerPanel: return focusedBrowserPanel || focusedMarkdownPanel
-            case .browserOrFilePreviewTextEditor: return focusedBrowserPanel || focusedFilePreviewTextEditor
             case .filePreviewTextEditor: return focusedFilePreviewTextEditor
             case .markdownPanel: return focusedMarkdownPanel
             case .simulatorPanel: return focusedSimulatorPanel
@@ -99,7 +97,7 @@ extension KeyboardShortcutSettings.Action {
                 return true
             }
             return isAvailable(
-                focusedBrowserPanel: context.bool(CommandPaletteContextKeys.panelIsBrowser),
+                focusedBrowserPanel: false,
                 focusedMarkdownPanel: context.bool(CommandPaletteContextKeys.panelIsMarkdown),
                 focusedSimulatorPanel: context.bool(CommandPaletteContextKeys.panelIsSimulator),
                 focusedFilePreviewTextEditor: context.bool(CommandPaletteContextKeys.panelIsFilePreviewTextEditor),
@@ -117,8 +115,6 @@ extension KeyboardShortcutSettings.Action {
             case .outsideBrowserPanel: return .not(.atom(.browserFocus))
             case .browserPanel: return .atom(.browserFocus)
             case .viewerPanel: return .or(.atom(.browserFocus), .atom(.markdownFocus))
-            case .browserOrFilePreviewTextEditor:
-                return .or(.atom(.browserFocus), .atom(.filePreviewTextEditorFocus))
             case .filePreviewTextEditor:
                 return .atom(.filePreviewTextEditorFocus)
             case .markdownPanel: return .atom(.markdownFocus)
@@ -174,13 +170,7 @@ extension KeyboardShortcutSettings.Action {
             return .nonBrowserPanel
         case .focusHistoryBack, .focusHistoryForward:
             return .outsideBrowserPanel
-        case .browserBack, .browserForward, .browserReload, .browserHardReload,
-             .toggleBrowserDeveloperTools, .showBrowserJavaScriptConsole, .toggleBrowserFocusMode,
-             .toggleBrowserDesignMode:
-            return .browserPanel
-        case .browserZoomIn, .browserZoomOut, .browserZoomReset:
-            return .browserOrFilePreviewTextEditor
-        case .toggleFileEditorWordWrap:
+        case .browserZoomIn, .browserZoomOut, .browserZoomReset, .toggleFileEditorWordWrap:
             return .filePreviewTextEditor
         case .markdownZoomIn, .markdownZoomOut, .markdownZoomReset:
             return .markdownPanel

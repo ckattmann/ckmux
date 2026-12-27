@@ -156,7 +156,6 @@ struct DockPanelView: View {
 /// Offers the same in-app create affordances as the tab-bar split buttons.
 struct DockEmptyPaneView: View {
     let onNewTerminal: () -> Void
-    let onNewBrowser: () -> Void
     let onNewChief: () -> Void
     var body: some View {
         VStack(spacing: 12) {

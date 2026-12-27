@@ -133,13 +133,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // `chief.approve`, `chief.answer` and `chief.debug` answer only in DEBUG builds.
         "chief.open", "chief.send", "chief.status", "chief.conversations",
         "chief.read", "chief.mark_read", "chief.stop", "chief.approve", "chief.answer", "chief.debug",
-        "browser.download.list", "browser.download.wait",
-        "browser.profiles.list",
-        "browser.profiles.create",
-        "browser.profiles.rename",
-        "browser.profiles.clear",
-        "browser.profiles.delete",
-        "browser.import.cookies",
         "system.top",
         "system.memory",
         // vault.* scans agent transcript stores on disk (~/.claude/projects,
@@ -161,8 +154,8 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // the worker lane: only the routing resolution and the Ghostty FFI
         // capture take a minimal `v2MainSync` hop while the formatting stays
         // off the main actor. The @MainActor ControlCommandCoordinator seam
-        // cannot host that split, so the method stays app-side like the
-        // browser.* lane (`TerminalController.v2SurfaceReadText`). NOT
+        // cannot host that split, so the method stays app-side
+        // (`TerminalController.v2SurfaceReadText`). NOT
         // mainThreadCallable: the whole point is that the multi-MB formatting
         // never runs inline on the main thread, and no in-process main-thread
         // caller needs it.
@@ -243,79 +236,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         "debug.sidebar.simulate_drag",
         // Reads hint mode's labels: one v2MainSync hop.
         "debug.window_hints",
-        // Browser automation methods that wait on page JavaScript, WebKit
-        // cookies, or capture callbacks run on the socket worker: on the main
-        // actor they block SwiftUI updates for their full duration, and on a
-        // not-yet-mounted webview that is a starvation deadlock (the JS can't
-        // run until SwiftUI mounts the webview, which can't happen while the
-        // handler holds the main thread). UI/model access inside the handlers
-        // stays on main via v2MainSync.
-        "browser.navigate",
-        "browser.back",
-        "browser.forward",
-        "browser.reload",
-        "browser.snapshot",
-        "browser.eval",
-        "browser.repl.eval",
-        "browser.repl.reset",
-        "browser.repl.list",
-        "browser.wait",
-        "browser.click",
-        "browser.dblclick",
-        "browser.hover",
-        "browser.focus",
-        "browser.type",
-        "browser.fill",
-        "browser.set_input_files",
-        "browser.press",
-        "browser.keydown",
-        "browser.keyup",
-        "browser.check",
-        "browser.uncheck",
-        "browser.select",
-        "browser.scroll",
-        "browser.scroll_into_view",
-        "browser.get.text",
-        "browser.get.html",
-        "browser.get.value",
-        "browser.get.attr",
-        "browser.get.count",
-        "browser.get.box",
-        "browser.get.styles",
-        "browser.is.visible",
-        "browser.is.enabled",
-        "browser.is.checked",
-        "browser.find.role",
-        "browser.find.text",
-        "browser.find.label",
-        "browser.find.placeholder",
-        "browser.find.alt",
-        "browser.find.title",
-        "browser.find.testid",
-        "browser.find.first",
-        "browser.find.last",
-        "browser.find.nth",
-        "browser.highlight",
-        "browser.screenshot",
-        "browser.frame.select",
-        "browser.dialog.accept",
-        "browser.dialog.dismiss",
-        "browser.cookies.get",
-        "browser.cookies.set",
-        "browser.cookies.clear",
-        "browser.storage.get",
-        "browser.storage.set",
-        "browser.storage.clear",
-        "browser.console.list",
-        "browser.console.clear",
-        "browser.errors.list",
-        "browser.state.save",
-        "browser.state.load",
-        "browser.addinitscript",
-        "browser.addscript",
-        "browser.addstyle", "browser.design_mode.set", "browser.design_mode.status",
-        // Offline mode compiles a content rule list before replying.
-        "browser.geolocation.set", "browser.offline.set",
         // The v2 surface-telemetry twins of the v1 report family. Parse and
         // response encoding run on the worker; each body crosses to the main
         // actor exactly once (the resolution + write + ref minting hop), so
@@ -415,7 +335,7 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         "pane.list",
         "pane.surfaces",
         "system.identify",
-        "system.tree", "browser.download.list",
+        "system.tree",
         // The v2 send lane (tranche E): one narrow, non-blocking hop each
         // (resolve target + inject input + forceRefresh), so an inline
         // main-thread run is exactly the legacy main-lane dispatch.

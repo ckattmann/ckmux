@@ -8,12 +8,12 @@ import Testing
 @MainActor
 @Suite("SettingsSectionMountModel")
 struct SettingsSectionMountModelTests {
-    private let order: [SettingsSectionID] = [.themes, .app, .terminal, .browser, .reset]
+    private let order: [SettingsSectionID] = [.themes, .app, .terminal, .automation, .reset]
 
-    @Test func displayOrderGivesEverySectionASlotExceptTheEmbeddedBrowserImport() {
+    @Test func displayOrderGivesEverySectionASlot() {
         let slots = Set(SettingsSectionMountModel.displayOrder)
         #expect(slots.count == SettingsSectionMountModel.displayOrder.count)
-        #expect(slots == Set(SettingsSectionID.allCases).subtracting([.browserImport]))
+        #expect(slots == Set(SettingsSectionID.allCases))
         #expect(SettingsSectionMountModel.hostSection(for: .keyboardShortcuts) == .keyboardShortcuts)
     }
 
@@ -33,7 +33,7 @@ struct SettingsSectionMountModelTests {
             current = model.sectionDidAppear(section)
             if let current { mountedInOrder.append(current) }
         }
-        #expect(mountedInOrder == [.themes, .app, .browser, .reset])
+        #expect(mountedInOrder == [.themes, .app, .automation, .reset])
         #expect(model.isComplete)
         #expect(model.mounted == Set(order))
         #expect(model.sectionDidAppear(.reset) == nil)
@@ -41,14 +41,14 @@ struct SettingsSectionMountModelTests {
 
     @Test func appearanceOfASectionThatIsNotTheChainHeadDoesNotAdvance() {
         let model = SettingsSectionMountModel(initial: .themes, order: order)
-        // Navigation mounts .browser out of band; its appearance must not
+        // Navigation mounts .automation out of band; its appearance must not
         // start a second chain (two sections per turn).
-        #expect(model.ensureMounted(.browser) == false)
-        #expect(model.sectionDidAppear(.browser) == nil)
-        #expect(model.mounted == [.themes, .browser])
+        #expect(model.ensureMounted(.automation) == false)
+        #expect(model.sectionDidAppear(.automation) == nil)
+        #expect(model.mounted == [.themes, .automation])
         #expect(model.sectionDidAppear(.themes) == .app)
         #expect(model.sectionDidAppear(.app) == .terminal)
-        // .browser is already mounted, so the chain skips it.
+        // .automation is already mounted, so the chain skips it.
         #expect(model.sectionDidAppear(.terminal) == .reset)
         // Everything is mounted, but the last mount is still under
         // construction until it appears.
@@ -62,13 +62,6 @@ struct SettingsSectionMountModelTests {
         #expect(model.ensureMounted(.themes))
         #expect(model.ensureMounted(.reset) == false)
         #expect(model.ensureMounted(.reset))
-    }
-
-    @Test func browserImportResolvesToTheBrowserSlot() {
-        let model = SettingsSectionMountModel(initial: .browserImport, order: order)
-        #expect(model.mounted == [.browser])
-        #expect(model.isMounted(.browserImport))
-        #expect(model.ensureMounted(.browserImport))
     }
 
     @Test func sectionsOutsideTheOrderCountAsMounted() {
@@ -97,12 +90,12 @@ struct SettingsSectionMountModelTests {
     @Test func deferredScrollIsOwedToItsSectionOnly() {
         let model = SettingsSectionMountModel(initial: .themes, order: order)
         let target = SettingsSectionScrollTarget(
-            section: .browserImport, anchorID: "section:browserImport", anchor: .top, generation: 3
+            section: .automation, anchorID: "section:automation", anchor: .top, generation: 3
         )
         model.deferScroll(target)
         #expect(model.takeDeferredScroll(for: .app) == nil)
-        #expect(model.takeDeferredScroll(for: .browser) == target)
-        #expect(model.takeDeferredScroll(for: .browser) == nil)
+        #expect(model.takeDeferredScroll(for: .automation) == target)
+        #expect(model.takeDeferredScroll(for: .automation) == nil)
         model.deferScroll(target)
         model.cancelDeferredScroll()
         #expect(model.deferredScroll == nil)

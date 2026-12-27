@@ -29,8 +29,7 @@ public protocol ControlCommandContext:
     ControlSystemContext,
     ControlProjectContext,
     ControlDebugContext,
-    ControlSidebarContext,
-    ControlBrowserPanelContext
+    ControlSidebarContext
 {
     /// Revalidates relay provenance and live ownership immediately before an
     /// in-process command acts. Local requests without relay provenance pass.
