@@ -21753,6 +21753,7 @@ struct CMUXCLI {
                 fallbackPID: claudePid
             )
             let isClearSessionStart = isClaudeClearSessionStart(parsedInput)
+            let isCompactSessionStart = isClaudeCompactSessionStart(parsedInput)
             let sessionStartSource = parsedInput.object?["source"] as? String
             let canReplaceStoppedSession = shouldReplaceStoppedClaudeSession(
                 sessionStore: sessionStore,
@@ -21836,7 +21837,9 @@ struct CMUXCLI {
                     surfaceId: surfaceId,
                     isSubagent: suppressVisibleMutations,
                     nativeEvent: reportedHookEventName(from: parsedInput) ?? "SessionStart",
-                    detail: isClearSessionStart ? "clear-session-start" : nil,
+                    detail: isClearSessionStart
+                        ? "clear-session-start"
+                        : (isCompactSessionStart ? AgentJournalEventDraft.compactSessionStartDetail : nil),
                     attention: Self.semanticAttentionContext(parsedInput.rawObject),
                     occurredAtMs: Self.semanticOccurredAtMs(parsedInput.rawObject),
                     store: sessionStore,
@@ -21869,16 +21872,19 @@ struct CMUXCLI {
                 // pane's previous hook notification and status before the
                 // next turn so a StopFailure cannot remain visible while the
                 // recovered process is idle.
-                _ = try? sendV1Command("clear_notifications --tab=\(workspaceId)\(socketPanelOption(surfaceId))", client: client)
-                try setClaudeStatus(
-                    client: client,
-                    workspaceId: workspaceId,
-                    surfaceId: surfaceId,
-                    value: String(localized: "agent.generic.notification.status.idle", defaultValue: "Idle"),
-                    icon: "pause.circle.fill",
-                    color: "#8E8E93",
-                    pid: claudePid
-                )
+                // A compaction continues the running session and keeps both.
+                if !isCompactSessionStart {
+                    _ = try? sendV1Command("clear_notifications --tab=\(workspaceId)\(socketPanelOption(surfaceId))", client: client)
+                    try setClaudeStatus(
+                        client: client,
+                        workspaceId: workspaceId,
+                        surfaceId: surfaceId,
+                        value: String(localized: "agent.generic.notification.status.idle", defaultValue: "Idle"),
+                        icon: "pause.circle.fill",
+                        color: "#8E8E93",
+                        pid: claudePid
+                    )
+                }
                 // `claude --worktree` starts the session outside the shell's
                 // directory; the pane follows the session from here on.
                 reportClaudeHookPaneDirectory(
@@ -22446,6 +22452,7 @@ struct CMUXCLI {
                 printClaudeHookAck()
                 return
             }
+            let hasOwnMessage = !summary.body.isEmpty
             // A payload with no usable message reuses the summary the session
             // saved at its last meaningful event (question text, plan summary,
             // stop completion) instead of fabricating a body. The empty-body
@@ -22484,17 +22491,13 @@ struct CMUXCLI {
                 notifyPending = false
             case "idle_prompt":
                 notifyCategory = .idleReminder
-                // The cached Stop-time flag is not stale in practice: a completed
-                // background task re-invokes claude (new turn -> fresh Stop with
-                // empty background_tasks refreshes the cache before any later
-                // idle_prompt), and no fresh Stop means the work is still running,
-                // so pending=true is correct. Deliberately no freshness heuristic;
-                // permission_prompt is never gated by this flag.
-                notifyPending = (mappedSession?.hadPendingBackgroundWorkAtStop == true)
+                // Claude is idle at its prompt even when the last Stop left
+                // background work running, so the reminder is a real wait.
+                notifyPending = false
             default:
                 // No (or unknown) notification_type: fall back to the summarizer's
                 // cue classification so older clients still gate under the right
-                // setting. Unclassified alerts stay .other and always deliver.
+                // setting. Unclassified alerts stay .other and deliver only with a message.
                 switch classifiedSubtitle {
                 case "Permission":
                     notifyCategory = .needsPermission
@@ -22540,6 +22543,17 @@ struct CMUXCLI {
                 && mappedSession?.agentLifecycle == .idle
             let suppressNeedsInputState = notifyCategory == .idleReminder
                 && (notifyPending || idleReminderForCompletedSession)
+            let waitsWithBackgroundWork = notificationType == "idle_prompt"
+                && classifiedSubtitle != "Error"
+                && mappedSession?.hadPendingBackgroundWorkAtStop == true
+                && mappedSession?.agentLifecycle == .backgroundWorkPending
+                && !ClaudeStopFailure.isStopFailureEvent(mappedSession?.hookEventName)
+            if waitsWithBackgroundWork {
+                summary.body = String(
+                    localized: "cli.claude-hook.notification.body.waitingWithBackgroundWork",
+                    defaultValue: "Waiting for input — background work still running"
+                )
+            }
 
             // `.other` remains ungated. Error alerts carry a contextual
             // `errorStalled` sound type; other uncategorized alerts omit the
@@ -22565,34 +22579,16 @@ struct CMUXCLI {
             // decides first; the prose classifier's verdict is only the
             // adapter fallback for older clients; nothing ever fabricates a
             // needs-input state out of an unparseable message.
-            let journalKind: AgentJournalEventKind
-            if isTurnCompleteCategoryNotification {
-                // Progress observation only: journaling a turn completion here
-                // would settle the parent's lifecycle to idle mid-turn.
-                journalKind = .stateChanged
-            } else {
-                switch notificationType {
-                case "permission_prompt":
-                    journalKind = .approvalRequested
-                case "idle_prompt":
-                    // After a StopFailure the idle nag must not settle the error to idle.
-                    journalKind = ClaudeStopFailure.isStopFailureEvent(mappedSession?.hookEventName) ? .stateChanged : .idleObserved
-                default:
-                    switch classifiedSubtitle {
-                    case "Permission":
-                        journalKind = .approvalRequested
-                    case "Waiting":
-                        journalKind = suppressNeedsInputState ? .stateChanged : .questionRequested
-                    case "Error":
-                        journalKind = .errorReported
-                    default:
-                        journalKind = .stateChanged
-                    }
-                }
-            }
+            let journalKind = AgentSemanticEventMapper().claudeNotificationKind(
+                notificationType: notificationType,
+                cue: AgentSemanticEventMapper.ClaudeNotificationCue(rawValue: classifiedSubtitle) ?? .attention,
+                hasMessage: hasOwnMessage,
+                followsStopFailure: ClaudeStopFailure.isStopFailureEvent(mappedSession?.hookEventName),
+                suppressesWaitingState: suppressNeedsInputState
+            )
             emitAgentJournalEvent(
                 client: client,
-                kind: journalKind,
+                kind: journalKind == .messagePublished ? .stateChanged : journalKind,
                 source: "claude",
                 agentKey: Self.claudeCodeStatusKey,
                 sessionId: parsedInput.sessionId,
@@ -22622,7 +22618,7 @@ struct CMUXCLI {
                 )
             }
 
-            if recordsNeedsInput {
+            if recordsNeedsInput || waitsWithBackgroundWork {
                 _ = try? setClaudeStatus(
                     client: client,
                     workspaceId: workspaceId,
@@ -23229,6 +23225,13 @@ struct CMUXCLI {
             return false
         }
         return source.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "clear"
+    }
+
+    private func isClaudeCompactSessionStart(_ parsedInput: ClaudeHookParsedInput) -> Bool {
+        guard let source = parsedInput.object?["source"] as? String else {
+            return false
+        }
+        return source.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "compact"
     }
 
     func socketPanelOption(_ surfaceId: String?) -> String {
@@ -32605,6 +32608,11 @@ export default {
                reason.caseInsensitiveCompare("idle_prompt") == .orderedSame {
                 event["reason"] = "idle_prompt"
             }
+        }
+        if hookEventName == "SessionStart",
+           let startSource = firstString(in: fallbackObject, keys: ["source"]),
+           startSource.caseInsensitiveCompare("compact") == .orderedSame {
+            event["source"] = "compact"
         }
         enrichUserPromptSubmitFeedEvent(
             &event,

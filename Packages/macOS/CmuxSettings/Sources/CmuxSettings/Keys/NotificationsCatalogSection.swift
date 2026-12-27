@@ -134,8 +134,8 @@ public struct NotificationsCatalogSection: SettingCatalogSection {
     )
 
     /// Notify when an agent has been idle-waiting for input (~60s after a turn
-    /// ends). Suppressed while background work from the last turn is still
-    /// pending, so a running build or watcher does not trigger a false "waiting".
+    /// ends). Claude's reminder is delivered even while background work from
+    /// the last turn is still running, and says so.
     public let agentIdleReminder = DefaultsKey<Bool>(
         id: "notifications.agentIdleReminder",
         defaultValue: true,

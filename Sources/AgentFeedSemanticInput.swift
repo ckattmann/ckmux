@@ -67,6 +67,8 @@ struct AgentFeedSemanticInput: Sendable {
             // the reconciler's timestamp and turn-identity watermarks.
             nativeEvent: event.hookEventName.rawValue,
             declaredPhase: (resolvesRequest || isToolActivity) ? .running : nil,
+            detail: kind == .sessionStarted && (extra["source"] as? String)?.lowercased() == "compact"
+                ? AgentJournalEventDraft.compactSessionStartDetail : nil,
             attention: AgentAttentionContext(eventIdentity: extra["event_id"] as? String,
                 turnIdentity: extra["turn_id"] as? String, requestIdentity: identity, notification: notification))
     }

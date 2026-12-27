@@ -41,10 +41,13 @@ public struct AgentNotificationReconciler: Sendable {
         var attentionRequestIDs: [String: String] = [:]
         var completionIdentity: String?
         /// The settled turn reopened (a continuation without a new prompt)
-        /// after its completion notified. Its next Stop reuses that completion
-        /// identity and is deduplicated, so its idle reminder is the only signal
-        /// left and must not be treated as repeating the already-read completion.
+        /// after its completion notified, so its next Stop is a new completion.
         var reopenedSinceCompletion = false
+        /// Sequence of the Stop that re-completed a reopened turn; `nil` for a turn's first completion.
+        var completionGeneration: Int64?
+        /// Sequence of the Stop that parked the turn on live background work.
+        var parkedStopSequence: Int64?
+        var parkedReminderIdentity: String?
         var starts: Set<String> = []
         var resolvedRequests: Set<String> = []
         var completionTurns: [String: String] = [:]
@@ -152,7 +155,7 @@ public struct AgentNotificationReconciler: Sendable {
                 session.deliveredSurfaceIDs.removeValue(forKey: identity)
             }
         }
-        if draft.kind == .sessionStarted, sessions[sessionKey] != nil {
+        if draft.kind == .sessionStarted, sessions[sessionKey] != nil, !draft.sessionStartContinuesTurn {
             // A reused native session id still marks a new authoritative
             // boundary after restart, /clear, or auto-resume. Retire every
             // receipt from the prior turn and reset its lifecycle projection
@@ -354,10 +357,14 @@ public struct AgentNotificationReconciler: Sendable {
             session.nativeTurn = incomingTurn
             session.completionIdentity = nil
             session.reopenedSinceCompletion = false
+            session.completionGeneration = nil
         }
         if draft.kind == .idleObserved {
-            guard !draft.pendingWork, session.attentionIdentities.isEmpty, session.children.isEmpty,
-                  session.phase == .idle || session.phase == .unknown,
+            let isIdleReminder = context?.notification?.category == "idle-reminder"
+            let parkedStopSequence = isIdleReminder ? session.parkedStopSequence : nil
+            let isSettled = session.children.isEmpty && (session.phase == .idle || session.phase == .unknown)
+            guard !draft.pendingWork, session.attentionIdentities.isEmpty,
+                  isSettled || parkedStopSequence != nil,
                   !session.ended else {
                 // Even a delayed idle observation commits a pane move so the
                 // origin receipt invalidations cannot be lost on this early exit.
@@ -365,6 +372,25 @@ public struct AgentNotificationReconciler: Sendable {
                     .delayed,
                     projectsLifecycle: false
                 ))
+            }
+            if let parkedStopSequence {
+                // The agent waits on the user while its background work is
+                // still live: needs input, never the hibernatable idle.
+                session.phase = .needsInput
+                session.occurredAtMs = max(session.occurredAtMs, draft.occurredAtMs)
+                session.sequence = max(session.sequence, event.sequence)
+                let identity = Self.key([sessionKey, Self.key([
+                    "idle-reminder",
+                    context?.turnIdentity ?? session.turn,
+                    context?.requestIdentity ?? "",
+                    "background-work",
+                    String(parkedStopSequence),
+                ])])
+                session.delivered[identity] = context?.notification?.correlationKey ?? identity
+                session.deliveredSurfaceIDs[identity] = draft.surfaceId
+                session.parkedReminderIdentity = identity
+                storeSession(session, for: sessionKey, indexKey: boundaryKey)
+                return .init(.accepted, identity: identity, invalidatedCorrelationKeys: boundaryInvalidations)
             }
             session.phase = .idle
             session.rootStopped = true
@@ -388,7 +414,7 @@ public struct AgentNotificationReconciler: Sendable {
                     identityKind,
                     context?.turnIdentity ?? session.turn,
                     context?.requestIdentity ?? "",
-                ])])
+                ] + (session.completionGeneration.map { [String($0)] } ?? []))])
             } else {
                 // Preserve the completion receipt shape for generic idle
                 // observations and journal replay compatibility.
@@ -448,6 +474,9 @@ public struct AgentNotificationReconciler: Sendable {
             session.attentionRequestIDs.removeAll()
             session.completionIdentity = nil
             session.reopenedSinceCompletion = false
+            session.completionGeneration = nil
+            session.parkedStopSequence = nil
+            session.parkedReminderIdentity = nil
             session.pendingCompletion = nil
         }
         let previousPhase = session.phase
@@ -456,6 +485,8 @@ public struct AgentNotificationReconciler: Sendable {
             return .init(.observation, invalidatedCorrelationKeys: invalidated)
         case .sessionStarted:
             if session.ended { session.phase = .unknown; session.nativeTurn = nil }
+            // Receipts are permanent: a shared "initial" turn would dedupe every promptless Stop.
+            if session.turn == "initial" { session.turn = Self.key(["session-start", draft.eventId]) }
             session.ended = false
             session.superseded = false
             if draft.sessionStartOwnsSurface {
@@ -474,6 +505,19 @@ public struct AgentNotificationReconciler: Sendable {
             session.phase = .running
             session.ended = false
         case .turnCompleted:
+            // A Stop after the notified completion is a new one: either it parks
+            // on background work, or its plain lifecycle event precedes its notification.
+            if session.completionIdentity != nil,
+               draft.pendingWork
+                || (draft.stopIsSoleTurnCompletion && session.rootStopped && context?.notification == nil) {
+                session.reopenedSinceCompletion = true
+            }
+            session.parkedStopSequence = draft.pendingWork ? event.sequence : nil
+            if let reminder = session.parkedReminderIdentity {
+                session.parkedReminderIdentity = nil
+                session.deliveredSurfaceIDs.removeValue(forKey: reminder)
+                if let key = session.delivered.removeValue(forKey: reminder) { invalidated.append(key) }
+            }
             session.rootStopped = !draft.pendingWork
             if !draft.pendingWork, !session.children.isEmpty, context?.notification != nil {
                 session.pendingCompletion = event
@@ -545,8 +589,13 @@ public struct AgentNotificationReconciler: Sendable {
         let boundary: String
         switch draft.kind {
         case .turnCompleted:
-            guard session.phase == .idle else { return .init(.delayed) }
-            boundary = Self.key(["completion", incomingTurn ?? session.turn])
+            guard session.phase == .idle else { return .init(.delayed, invalidatedCorrelationKeys: invalidated) }
+            if session.reopenedSinceCompletion {
+                session.completionGeneration = event.sequence
+                session.reopenedSinceCompletion = false
+            }
+            boundary = Self.key(["completion", incomingTurn ?? session.turn]
+                + (session.completionGeneration.map { [String($0)] } ?? []))
         case .approvalRequested, .questionRequested, .planReviewRequested:
             // A real blocking request is never gated by background work.
             boundary = Self.key(["attention", context?.requestIdentity
@@ -557,18 +606,17 @@ public struct AgentNotificationReconciler: Sendable {
             return .init(.observation, invalidatedCorrelationKeys: invalidated)
         }
         let identity = Self.key([sessionKey, boundary])
+        if draft.kind == .turnCompleted, let previous = session.completionIdentity, previous != identity {
+            session.deliveredSurfaceIDs.removeValue(forKey: previous)
+            if let key = session.delivered.removeValue(forKey: previous) { invalidated.append(key) }
+        }
         session.delivered[identity] = context?.notification?.correlationKey ?? identity
         session.deliveredSurfaceIDs[identity] = draft.surfaceId
         if [.approvalRequested, .questionRequested, .planReviewRequested].contains(draft.kind) {
             session.attentionIdentities.insert(identity)
             if let request = context?.requestIdentity { session.attentionRequestIDs[identity] = request }
         }
-        if draft.kind == .turnCompleted {
-            // Re-asserting the same identity after a reopen keeps the flag: that
-            // Stop's notification is deduplicated against the read completion.
-            if session.completionIdentity != identity { session.reopenedSinceCompletion = false }
-            session.completionIdentity = identity
-        }
+        if draft.kind == .turnCompleted { session.completionIdentity = identity }
         storeSession(session, for: sessionKey, indexKey: boundaryKey)
         return .init(.accepted, identity: identity, invalidatedCorrelationKeys: invalidated)
     }

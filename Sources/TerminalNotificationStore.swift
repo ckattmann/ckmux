@@ -1101,6 +1101,8 @@ final class TerminalNotificationStore: ObservableObject {
             if let preRegisteredPolicyRequestId {
                 abortDesktopNotificationHookResolution(preRegisteredPolicyRequestId)
             }
+            AgentNotificationDeliveryOutcome.muted.publish(
+                workspaceId: admissionTabId, surfaceId: surfaceId, agent: agent, correlationKey: correlationKey)
             return nil
         }
         let reservedNotificationID = notificationID ?? UUID()
@@ -1123,6 +1125,8 @@ final class TerminalNotificationStore: ObservableObject {
             if let preRegisteredPolicyRequestId {
                 abortDesktopNotificationHookResolution(preRegisteredPolicyRequestId)
             }
+            AgentNotificationDeliveryOutcome.cooldown.publish(
+                workspaceId: tabId, surfaceId: surfaceId, agent: agent, correlationKey: correlationKey)
             return nil
         }
         let cooldownReservation = makeCooldownReservation(
@@ -1455,10 +1459,16 @@ final class TerminalNotificationStore: ObservableObject {
         guard inFlightPolicyRequests.claim(policyRequestId) else { return false }
         guard let request = notificationPolicyRequestAtLiveOwner(request) else {
             restoreCooldownReservation(cooldownReservation)
+            AgentNotificationDeliveryOutcome.noTarget.publish(
+                workspaceId: request.tabId, surfaceId: request.surfaceId, agent: request.agent,
+                correlationKey: request.correlationKey, notificationId: notificationID, detail: "surface-gone")
             return false
         }
         guard AgentJournalLifecycleCenter.notificationRequestIsCurrent(request) else {
             restoreCooldownReservation(cooldownReservation)
+            AgentNotificationDeliveryOutcome.noTarget.publish(
+                workspaceId: request.tabId, surfaceId: request.surfaceId, agent: request.agent,
+                correlationKey: request.correlationKey, notificationId: notificationID, detail: "session-not-current")
             return false
         }
         // Workspace mute is an admission gate, not merely an external-delivery
@@ -1466,6 +1476,9 @@ final class TerminalNotificationStore: ObservableObject {
         // sounds, pane flashes, reordering, and phone forwarding alike.
         guard !isWorkspaceNotificationsMuted(forTabId: request.tabId) else {
             restoreCooldownReservation(cooldownReservation)
+            AgentNotificationDeliveryOutcome.muted.publish(
+                workspaceId: request.tabId, surfaceId: request.surfaceId, agent: request.agent,
+                correlationKey: request.correlationKey, notificationId: notificationID)
             return false
         }
         let focusState = notificationFocusState(tabId: request.tabId, surfaceId: request.surfaceId)
@@ -1635,6 +1648,10 @@ final class TerminalNotificationStore: ObservableObject {
 #endif
         if effects.desktop || effects.sound || effects.command {
             if shouldSuppressExternalDelivery {
+                AgentNotificationDeliveryOutcome.suppressedFocus.publish(
+                    for: notification,
+                    detail: isFocusedSurfaceArrival ? "focused-pane" : "app-focused"
+                )
                 // Only the pane the user is looking at goes quiet;
                 // `suppressWhenAppFocused` withholds just the banner for
                 // other panes, matching Feed's delivery decision.
@@ -1650,8 +1667,9 @@ final class TerminalNotificationStore: ObservableObject {
             } else {
                 notificationDeliveryHandler(self, notification, effects)
             }
+        } else {
+            AgentNotificationDeliveryOutcome.recordedOnly.publish(for: notification)
         }
-
     }
 
     private func hasAnyNotificationEffect(_ effects: TerminalNotificationPolicyEffects) -> Bool {
@@ -2280,6 +2298,7 @@ final class TerminalNotificationStore: ObservableObject {
         effects: TerminalNotificationPolicyEffects
     ) {
         guard effects.desktop else {
+            (effects.sound ? AgentNotificationDeliveryOutcome.soundOnly : .commandOnly).publish(for: notification)
             playLocalNotificationFeedback(
                 title: resolvedNotificationTitle(for: notification),
                 subtitle: notification.subtitle,
@@ -2310,6 +2329,8 @@ final class TerminalNotificationStore: ObservableObject {
         let fallbackOwnerID = nativeFallbackTaskOwnerID(for: notificationIdentifier)
         let handleAuthorization: NativeNotificationDeliveryHooks.AuthorizationCompletion = { [weak self] authorized, effectiveAuthorizationState in
             guard authorized else {
+                AgentNotificationDeliveryOutcome.failed.publish(
+                    for: notification, detail: "unauthorized-\(effectiveAuthorizationState.statusLabel)")
                 self?.enqueueNotificationFeedback(ownerID: fallbackOwnerID) { [weak self] in
                     guard let self,
                           self.isNotificationDeliveryAdmitted(
@@ -2332,6 +2353,7 @@ final class TerminalNotificationStore: ObservableObject {
                           notificationID: notificationId,
                           recordsNotification: effects.record
                       ) else {
+                    AgentNotificationDeliveryOutcome.withdrawn.publish(for: notification)
                     await NotificationSoundSettings.releasePendingNotificationSound(
                         referenceID: notificationIdentifier
                     )
@@ -2355,6 +2377,7 @@ final class TerminalNotificationStore: ObservableObject {
                     notificationID: notificationId,
                     recordsNotification: effects.record
                 ) else {
+                    AgentNotificationDeliveryOutcome.withdrawn.publish(for: notification)
                     await NotificationSoundSettings.releasePendingNotificationSound(
                         referenceID: notificationIdentifier
                     )
@@ -2369,6 +2392,7 @@ final class TerminalNotificationStore: ObservableObject {
                     notificationID: notificationId,
                     recordsNotification: effects.record
                 ) else {
+                    AgentNotificationDeliveryOutcome.withdrawn.publish(for: notification)
                     await NotificationSoundSettings.releasePendingNotificationSound(
                         referenceID: notificationIdentifier
                     )
@@ -2400,6 +2424,11 @@ final class TerminalNotificationStore: ObservableObject {
                 let commandBody = content.body
 
                 let scheduleError = await nativeDeliveryHooks.schedule(request)
+                if scheduleError == nil {
+                    AgentNotificationDeliveryOutcome.banner.publish(for: notification, sound: effects.sound)
+                } else {
+                    AgentNotificationDeliveryOutcome.failed.publish(for: notification, detail: "schedule-error")
+                }
                 guard self.isNotificationDeliveryAdmitted(
                     notificationID: notificationId,
                     recordsNotification: effects.record

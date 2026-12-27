@@ -504,28 +504,181 @@ struct AgentNotificationReconcilerTests {
     }
 
     /// A continuation without UserPromptSubmit reopens the settled turn. Its
-    /// Stop is deduplicated against the first completion, so the reminder must
-    /// not be linked to (and suppressed by) that already-read completion.
-    @Test(arguments: ["claude"])
-    func reminderAfterPromptlessContinuationIsNotLinkedToTheReadCompletion(source: String) throws {
+    /// Stop is a new completion, and the reminder repeats that one.
+    @Test(arguments: ["claude", "codex"])
+    func stopAfterPromptlessContinuationIsANewCompletion(source: String) throws {
         var reconciler = AgentNotificationReconciler()
         _ = reconciler.apply(event(1, .turnStarted, source: source, turn: nil, notify: false))
         let first = reconciler.apply(event(2, .turnCompleted, source: source, turn: nil))
         #expect(first.disposition == .accepted)
+        let firstIdentity = try #require(first.identity)
         _ = reconciler.apply(event(3, .stateChanged, source: source, turn: nil, notify: false,
                                    occurredAt: 20, declaredPhase: .running, nativeEvent: "PreToolUse"))
         let second = reconciler.apply(event(4, .turnCompleted, source: source, turn: nil, occurredAt: 30))
-        #expect(second.identity == first.identity)
-        let reminder = reconciler.apply(idleReminder(5, source: source, turn: nil, occurredAt: 31))
+        #expect(second.disposition == .accepted)
+        let secondIdentity = try #require(second.identity)
+        #expect(secondIdentity != firstIdentity)
+        #expect(second.invalidatedCorrelationKeys == [firstIdentity])
+        // A duplicate of the second Stop still reserves one delivery.
+        #expect(reconciler.apply(event(5, .turnCompleted, source: source, turn: nil, occurredAt: 30)).identity == secondIdentity)
+        let reminder = reconciler.apply(idleReminder(6, source: source, turn: nil, occurredAt: 31))
         #expect(reminder.disposition == .accepted)
-        #expect(reminder.remindedCompletion == nil)
+        #expect(reminder.remindedCompletion?.identity == secondIdentity)
 
         // A real next turn links its own completion again.
-        _ = reconciler.apply(event(6, .turnStarted, source: source, turn: nil, notify: false, occurredAt: 40))
-        let third = reconciler.apply(event(7, .turnCompleted, source: source, turn: nil, occurredAt: 41))
+        _ = reconciler.apply(event(7, .turnStarted, source: source, turn: nil, notify: false, occurredAt: 40))
+        let third = reconciler.apply(event(8, .turnCompleted, source: source, turn: nil, occurredAt: 41))
         let thirdIdentity = try #require(third.identity)
-        let nextReminder = reconciler.apply(idleReminder(8, source: source, turn: nil, occurredAt: 42))
+        #expect(thirdIdentity != firstIdentity && thirdIdentity != secondIdentity)
+        let nextReminder = reconciler.apply(idleReminder(9, source: source, turn: nil, occurredAt: 42))
         #expect(nextReminder.remindedCompletion?.identity == thirdIdentity)
+    }
+
+    /// Claude journals each Stop as a plain lifecycle event followed by its
+    /// notification, so a second pair without any tool activity still notifies.
+    @Test func claudeStopWithoutObservedActivityIsANewCompletion() throws {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .turnStarted, source: "claude", turn: nil, notify: false))
+        _ = reconciler.apply(event(2, .turnCompleted, source: "claude", turn: nil, notify: false))
+        let first = reconciler.apply(event(3, .turnCompleted, source: "claude", turn: nil))
+        _ = reconciler.apply(event(4, .turnCompleted, source: "claude", turn: nil, notify: false))
+        let second = reconciler.apply(event(5, .turnCompleted, source: "claude", turn: nil))
+        #expect(first.disposition == .accepted)
+        #expect(second.disposition == .accepted)
+        #expect(try #require(second.identity) != first.identity)
+    }
+
+    @Test func stopAfterAParkedStopIsANewCompletion() throws {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .turnStarted, source: "codex", turn: nil, notify: false))
+        let first = reconciler.apply(event(2, .turnCompleted, source: "codex", turn: nil))
+        #expect(reconciler.apply(event(3, .turnCompleted, source: "codex", turn: nil, pending: true)).disposition == .delayed)
+        let second = reconciler.apply(event(4, .turnCompleted, source: "codex", turn: nil))
+        #expect(second.disposition == .accepted)
+        #expect(try #require(second.identity) != first.identity)
+    }
+
+    private func parkedStop(_ sequence: Int64, source: String) -> [AgentJournalEvent] {
+        [event(sequence, .turnCompleted, source: source, turn: nil, pending: true, notify: false),
+         event(sequence + 1, .turnCompleted, source: source, turn: nil, pending: true)]
+    }
+
+    /// A turn that ended on live background work stays quiet at its Stop, but
+    /// the agent's idle reminder still reaches the user as a needs-input wait.
+    @Test(arguments: ["claude", "antigravity"])
+    func idleReminderIsDeliveredWhileBackgroundWorkIsPending(source: String) throws {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .turnStarted, source: source, turn: nil, notify: false))
+        for stop in parkedStop(2, source: source) {
+            #expect(reconciler.apply(stop).identity == nil)
+        }
+        let plain = event(4, .idleObserved, source: source, turn: nil, notify: false)
+        #expect(reconciler.apply(plain).disposition == .delayed)
+        let reminder = idleReminder(5, source: source, turn: nil)
+        let delivered = reconciler.apply(reminder)
+        #expect(delivered.disposition == .accepted)
+        #expect(delivered.remindedCompletion == nil)
+        #expect(delivered.projectsLifecycle)
+        #expect(reconciler.lifecycleEvent(reminder).draft.declaredPhase == .needsInput)
+        let identity = try #require(delivered.identity)
+        #expect(reconciler.apply(idleReminder(6, source: source, turn: nil)).identity == identity)
+
+        // The work drains and the turn really ends: the reminder is retired.
+        let done = reconciler.apply(event(7, .turnCompleted, source: source, turn: nil))
+        #expect(done.disposition == .accepted)
+        #expect(done.identity != identity)
+        #expect(done.invalidatedCorrelationKeys == [identity])
+    }
+
+    @Test func backgroundWorkReminderIsNotSwallowedByAReadCompletion() throws {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .turnStarted, source: "claude", turn: nil, notify: false))
+        let done = reconciler.apply(event(2, .turnCompleted, source: "claude", turn: nil))
+        #expect(done.disposition == .accepted)
+        for stop in parkedStop(3, source: "claude") { _ = reconciler.apply(stop) }
+        let first = reconciler.apply(idleReminder(5, source: "claude", turn: nil))
+        #expect(first.disposition == .accepted)
+        #expect(first.remindedCompletion == nil)
+
+        // Each park gets its own reminder, and the previous one is retired.
+        let parkedAgain = parkedStop(6, source: "claude").map { reconciler.apply($0) }
+        #expect(parkedAgain.flatMap(\.invalidatedCorrelationKeys) == [try #require(first.identity)])
+        let second = reconciler.apply(idleReminder(8, source: "claude", turn: nil))
+        #expect(second.disposition == .accepted)
+        #expect(second.identity != first.identity)
+    }
+
+    @Test func backgroundWorkReminderStaysQuietWhenItDoesNotApply() {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .turnStarted, source: "claude", turn: nil, notify: false))
+        for stop in parkedStop(2, source: "claude") { _ = reconciler.apply(stop) }
+        // The producer still reports pending work for this reminder.
+        var pending = idleReminder(4, source: "claude", turn: nil).draft
+        pending.pendingWork = true
+        #expect(reconciler.apply(AgentJournalEvent(sequence: 4, committedAtMs: 1004, draft: pending)).disposition == .delayed)
+        // A new prompt makes the turn live again; a late reminder is not a wait.
+        _ = reconciler.apply(event(5, .turnStarted, source: "claude", turn: nil, notify: false))
+        let late = idleReminder(6, source: "claude", turn: nil)
+        #expect(reconciler.apply(late).disposition == .delayed)
+        #expect(reconciler.lifecycleEvent(late).draft.declaredPhase == .running)
+    }
+
+    @Test func backgroundWorkReminderYieldsToAPendingApproval() {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .turnStarted, source: "claude", turn: nil, notify: false))
+        for stop in parkedStop(2, source: "claude") { _ = reconciler.apply(stop) }
+        #expect(reconciler.apply(event(4, .approvalRequested, source: "claude", turn: nil, request: "r1")).disposition == .accepted)
+        #expect(reconciler.apply(idleReminder(5, source: "claude", turn: nil)).disposition == .delayed)
+    }
+
+    /// Receipts are permanent, so promptless Stops after separate session
+    /// starts must not share one "initial" completion identity.
+    @Test func promptlessStopsAfterSessionStartsDoNotShareAnIdentity() throws {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .sessionStarted, source: "claude", turn: nil, notify: false))
+        let first = reconciler.apply(event(2, .turnCompleted, source: "claude", turn: nil))
+        _ = reconciler.apply(event(3, .sessionStarted, source: "claude", turn: nil, notify: false))
+        let second = reconciler.apply(event(4, .turnCompleted, source: "claude", turn: nil))
+        #expect(first.disposition == .accepted)
+        #expect(second.disposition == .accepted)
+        #expect(try #require(second.identity) != first.identity)
+
+        var other = AgentNotificationReconciler()
+        _ = other.apply(event(11, .sessionStarted, source: "claude", turn: nil, notify: false))
+        #expect(other.apply(event(12, .turnCompleted, source: "claude", turn: nil)).identity != first.identity)
+    }
+
+    private func compactStart(_ sequence: Int64) -> AgentJournalEvent {
+        var draft = event(sequence, .sessionStarted, source: "claude", turn: nil, notify: false).draft
+        draft.detail = AgentJournalEventDraft.compactSessionStartDetail
+        return AgentJournalEvent(sequence: sequence, committedAtMs: 1000 + sequence, draft: draft)
+    }
+
+    @Test func compactionSessionStartKeepsTheRunningTurn() throws {
+        var reconciler = AgentNotificationReconciler()
+        _ = reconciler.apply(event(1, .sessionStarted, source: "claude", turn: nil, notify: false))
+        _ = reconciler.apply(event(2, .turnStarted, source: "claude", turn: nil, notify: false))
+        let approval = reconciler.apply(event(3, .approvalRequested, source: "claude", turn: nil, request: "r1"))
+        #expect(approval.disposition == .accepted)
+
+        let compact = compactStart(4)
+        let compacted = reconciler.apply(compact)
+        #expect(compacted.disposition == .observation)
+        #expect(compacted.invalidatedCorrelationKeys.isEmpty)
+        #expect(reconciler.lifecycleEvent(compact).draft.declaredPhase == .needsInput)
+
+        _ = reconciler.apply(event(5, .attentionResolved, source: "claude", turn: nil, request: "r1", notify: false))
+        let done = reconciler.apply(event(6, .turnCompleted, source: "claude", turn: nil))
+        #expect(done.disposition == .accepted)
+        // The compaction did not open a new turn: a duplicate Stop still dedupes.
+        #expect(reconciler.apply(event(7, .turnCompleted, source: "claude", turn: nil)).identity == done.identity)
+
+        // Each later turn in the compacted session keeps its own completion.
+        _ = reconciler.apply(event(8, .turnStarted, source: "claude", turn: nil, notify: false))
+        _ = reconciler.apply(compactStart(9))
+        let next = reconciler.apply(event(10, .turnCompleted, source: "claude", turn: nil))
+        #expect(next.disposition == .accepted)
+        #expect(try #require(next.identity) != done.identity)
     }
 
     @Test func remindedCompletionIsAcknowledgedOnlyAfterRecordingAndRead() {

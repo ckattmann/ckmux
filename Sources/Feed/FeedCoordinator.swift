@@ -1364,11 +1364,21 @@ private extension FeedCoordinator {
             effects: effects
         )
         let effectiveEffects = deliveryDecision.effects
-        guard deliveryDecision.disposition != .muted,
-              await acceptSemanticFeedNotification(event: event, requestId: requestId,
+        func report(_ outcome: AgentNotificationDeliveryOutcome) {
+            outcome.publish(
+                lane: "feed", workspaceId: event.workspaceId, surfaceId: event.surfaceId,
+                agentKind: event.source, category: AgentNotifyCategory.needsPermission.rawValue,
+                sessionId: event.sessionId, correlationKey: requestId, sound: effectiveEffects.sound)
+        }
+        guard deliveryDecision.disposition != .muted else {
+            report(.muted)
+            return
+        }
+        guard await acceptSemanticFeedNotification(event: event, requestId: requestId,
                 title: title, subtitle: subtitle, body: body, effects: effectiveEffects,
                 soundContext: soundContext) else { return }
         guard effectiveEffects.desktop || effectiveEffects.sound || effectiveEffects.command else {
+            report(deliveryDecision.disposition == .focusedInline ? .suppressedFocus : .recordedOnly)
             return
         }
 
@@ -1381,6 +1391,9 @@ private extension FeedCoordinator {
 #endif
 
         if !effectiveEffects.desktop {
+            report(deliveryDecision.disposition == .focusedInline
+                ? .suppressedFocus
+                : (effectiveEffects.sound ? .soundOnly : .commandOnly))
             await runFallbackEffectsIfStillAwaiting(
                 requestId: requestId,
                 title: title,
@@ -1618,6 +1631,13 @@ private extension FeedCoordinator {
         let center = resolvedUserNotificationCenter
         Task { @MainActor [weak self] in
             let result = await center.add(request)
+            let outcome: AgentNotificationDeliveryOutcome
+            if case .failure = result { outcome = .failed } else { outcome = .banner }
+            outcome.publish(
+                lane: "feed", workspaceId: nil, surfaceId: nil,
+                agentKind: soundContext?.agentID, category: AgentNotifyCategory.needsPermission.rawValue,
+                sessionId: request.content.userInfo["workstreamId"] as? String, correlationKey: requestId,
+                sound: effects.sound)
             guard let self else { return }
             if !self.isAwaitingDecision(requestId: requestId) {
                 self.cancelNotification(requestId: requestId)
@@ -1775,7 +1795,7 @@ private func makeFeedNotificationPolicyContext(
                 cwd: cwd,
                 configPath: nil,
                 hookId: nil,
-                appFocused: AppFocusState.isAppFocused(),
+                appFocused: AppFocusState.isAppFocusedForNotificationDelivery(),
                 focusedPanel: false,
                 soundContext: soundContext
             ),
