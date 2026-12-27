@@ -115,7 +115,7 @@ public struct SettingsWindowRoot: View {
     var catalog: SettingCatalog { runtime.catalog }
     var hostActions: SettingsHostActions { runtime.hostActions }
     /// Resolves the selected section pane from the persisted raw value,
-    /// defaulting to ``SettingsSectionID/account`` when the stored value
+    /// defaulting to ``SettingsSectionID/app`` when the stored value
     /// is unrecognized (e.g., after dropping a case).
     var selectedSection: SettingsSectionID {
         SettingsSectionID(rawValue: selectedSectionRaw) ?? .app

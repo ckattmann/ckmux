@@ -1085,14 +1085,14 @@ class TabManager: ObservableObject {
                 .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
             if autoWelcomeIfNeeded && select
                 && !hasInitialTerminalCommand
-                && !UserDefaults.standard.bool(forKey: AccountCatalogSection().welcomeShown.userDefaultsKey) {
+                && !UserDefaults.standard.bool(forKey: AppCatalogSection().welcomeShown.userDefaultsKey) {
                 let launch = WelcomeBannerDelivery.prepareLaunch(welcomeBannerDeliveryResolver())
                 welcomeDelivery = launch.delivery
                 if launch.delivery == .shellStartup {
                     resolvedInitialTerminalEnvironment.merge(launch.environment, uniquingKeysWith: { current, _ in current })
                     // The token file makes shell-startup delivery at most once,
                     // so mark it shown now; the typed fallback marks on send.
-                    UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                    UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
                 }
             }
             let ordinal = Self.nextPortOrdinal
@@ -1185,7 +1185,7 @@ class TabManager: ObservableObject {
         if let terminalPanel = workspace.focusedTerminalPanel,
            terminalPanel.surface.surface != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
                 terminalPanel.sendText(WelcomeBannerDelivery.typedCommandText)
             }
             return
@@ -1205,7 +1205,7 @@ class TabManager: ObservableObject {
             }
             panelsCancellable?.cancel()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
                 terminalPanel.sendText(WelcomeBannerDelivery.typedCommandText)
             }
         }
@@ -2022,7 +2022,6 @@ class TabManager: ObservableObject {
         guard tabs.contains(where: { $0.id == workspace.id }) else { return }
         panelTitleUpdateCoalescer.flushNow()
         if recordHistory,
-           workspace.isRestorableInSessionSnapshot,
            let index = tabs.firstIndex(where: { $0.id == workspace.id }) {
             // Prefer the warm cached agent index over a synchronous
             // RestorableAgentSessionIndex.load() (sysctl-per-record + disk) so closing a
@@ -4368,7 +4367,6 @@ extension TabManager {
     ) -> SessionTabManagerSnapshot {
         panelTitleUpdateCoalescer.flushNow()
         let restorableTabs = tabs
-            .filter(\.isRestorableInSessionSnapshot)
             .prefix(SessionPersistencePolicy.maxWorkspacesPerWindow)
         let workspaceSnapshots = restorableTabs
             .map {

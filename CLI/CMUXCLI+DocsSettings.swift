@@ -464,7 +464,7 @@ extension CMUXCLI {
     /// Completion candidates for `cmux settings <target>` and `cmux settings open
     /// <target>`. Canonical spellings only, matching `settingsTargetRawValue`.
     static let settingsTargetNames: [String] = [
-        "account", "app", "themes", "terminal", "networking", "computers", "sidebar-appearance",
+        "app", "themes", "terminal", "networking", "computers", "sidebar-appearance",
         "custom-sidebars", "automation",
         "global-hotkey", "keyboard-shortcuts", "workspace-colors",
         "cmux-json", "reset",
@@ -785,7 +785,7 @@ extension CMUXCLI {
           docs                Print the same output as `cmux docs settings`.
 
         Targets:
-          account, app, themes, terminal, networking, computers, devices, sidebar-appearance,
+          app, themes, terminal, networking, computers, devices, sidebar-appearance,
           custom-sidebars, automation,
           global-hotkey, keyboard-shortcuts, shortcuts, workspace-colors,
           cmux-json, json, reset
@@ -813,8 +813,6 @@ extension CMUXCLI {
             .replacingOccurrences(of: "_", with: "-")
 
         switch normalized {
-        case "account":
-            return "account"
         case "app", "general":
             return "app"
         case "themes", "theme", "appearance":

@@ -16,7 +16,6 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
     case workspaceTodo
     case coderouterGuide
     case notifications
-    case accountSignIn
     case chief
 
     public init(from decoder: Decoder) throws {
@@ -52,10 +51,6 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
         }
         if rawValue.lowercased() == Self.notifications.rawValue.lowercased() {
             self = .notifications
-            return
-        }
-        if rawValue.lowercased() == Self.accountSignIn.rawValue.lowercased() {
-            self = .accountSignIn
             return
         }
         if rawValue.lowercased() == Self.chief.rawValue.lowercased() {

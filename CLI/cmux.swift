@@ -11965,29 +11965,6 @@ struct CMUXCLI {
             """
         case "automation":
             return CMUXCLI.automationUsage()
-        case "billing":
-            return "Usage: cmux billing checkout --plan <go|pro|max> [--no-open]\n\nCreate checkout for the signed-in cmux account. Max is $200/month or $1,920/year ($160/month equivalent). Payment requires browser confirmation. --no-open or --json returns the URL without opening a browser."
-        case "auth":
-            return String(localized: "cli.auth.help", defaultValue: """
-            Usage: cmux auth <status|login|logout|team>
-
-            status   Print whether the user is signed in (add `cmux --json` for JSON).
-            login    Open the sign-in popup on the cmux web app and wait for it to finish.
-            logout   Clear the current session.
-            team     List teams or select one (`team list|use <team-id>|create <name>`).
-            """)
-        case "login":
-            return """
-            Usage: cmux login
-
-            Alias for `cmux auth login`.
-            """
-        case "logout":
-            return """
-            Usage: cmux logout
-
-            Alias for `cmux auth logout`.
-            """
         case "rpc":
             return """
             Usage: cmux rpc <method> [json-params]

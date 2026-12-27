@@ -205,7 +205,7 @@ extension PaneDropContainer {
             return .editor
         case .markdown, .rightSidebarTool, .customSidebar,
              .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide,
-             .notifications, .accountSignIn, .chief:
+             .notifications, .chief:
             return nil
         }
     }

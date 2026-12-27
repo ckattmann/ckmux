@@ -36,10 +36,6 @@ extension ControlCommandCoordinator {
             return debugActivateApp()
         case "debug.workspace_todo.checklist_add_field":
             return debugWorkspaceTodoChecklistAddField()
-        case "debug.pro_welcome_checklist.show":
-            return debugShowProWelcomeChecklist()
-        case "debug.native_pricing.show":
-            return debugShowNativePricing()
         case "debug.command_palette.toggle":
             return debugCommandPaletteEvent(.toggle, request.params)
         case "debug.command_palette.rename_tab.open":
@@ -208,26 +204,6 @@ extension ControlCommandCoordinator {
             // equally unreachable unwired-context case.
             return .err(code: "internal_error", message: "No window", data: nil)
         }
-    }
-
-    // MARK: - debug.pro_welcome_checklist.show — show the Pro welcome checklist
-
-    func debugShowProWelcomeChecklist() -> ControlCallResult {
-        guard let debugContext else {
-            return .err(code: "unavailable", message: "Control context unavailable", data: nil)
-        }
-        debugContext.controlDebugShowProWelcomeChecklist()
-        return .ok(.object(["shown": .bool(true)]))
-    }
-
-    // MARK: - debug.native_pricing.show — show the native pricing screen
-
-    func debugShowNativePricing() -> ControlCallResult {
-        guard let debugContext else {
-            return .err(code: "unavailable", message: "Control context unavailable", data: nil)
-        }
-        debugContext.controlDebugShowNativePricing()
-        return .ok(.object(["shown": .bool(true)]))
     }
 
     // MARK: - debug.textbox.*

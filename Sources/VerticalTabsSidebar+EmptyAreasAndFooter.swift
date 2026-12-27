@@ -30,51 +30,13 @@ struct SidebarFooterCircularIconStyle: Equatable {
 
 enum SidebarFooterButtonMetrics {
     static let buttonSize: CGFloat = 22
-    static let accountAndHelpVisualSize = SidebarFooterCircularIconStyle.standard.pointSize
-    static let profilePictureSize = accountAndHelpVisualSize
-    static let profileIconSize = accountAndHelpVisualSize
-    static let helpIconSize = accountAndHelpVisualSize
+    static let helpIconSize = SidebarFooterCircularIconStyle.standard.pointSize
     static let hoverOpacity = 0.08
 }
 
-enum SidebarAccountButtonVisual: Equatable {
-    case profilePicture
-    case profileIcon(systemName: String)
-}
-
-struct SidebarAccountButtonPresentation: Equatable {
-    static let defaultProfileIconSystemName = "person.crop.circle"
-
-    let visual: SidebarAccountButtonVisual
-    let size: CGFloat
-
-    static func resolve(
-        isSignedIn: Bool,
-        prefersProfileIcon: Bool,
-        hasProfilePicture: Bool = false
-    ) -> SidebarAccountButtonPresentation {
-        if isSignedIn, hasProfilePicture, !prefersProfileIcon {
-            return SidebarAccountButtonPresentation(
-                visual: .profilePicture,
-                size: SidebarFooterButtonMetrics.profilePictureSize
-            )
-        }
-        return SidebarAccountButtonPresentation(
-            visual: .profileIcon(systemName: defaultProfileIconSystemName),
-            size: SidebarFooterButtonMetrics.profileIconSize
-        )
-    }
-
-    var showsProfilePicture: Bool {
-        visual == .profilePicture
-    }
-}
-
 enum SidebarFooterControl: CaseIterable, Equatable {
-    case account
     case help
     case shortcutDiscovery
-    case upgrade
     case extensions
     case update
 }
@@ -84,110 +46,9 @@ enum SidebarFooterPresentationPolicy {
         _ control: SidebarFooterControl,
         presentationMode: WorkspacePresentationModeSettings.Mode
     ) -> Bool {
-        presentationMode != .minimal || control == .upgrade
-    }
-
-    static func isUpgradeVisible(
-        isProActive: Bool,
-        isProStatusKnown: Bool = true
-    ) -> Bool {
-        isProStatusKnown && !isProActive
+        presentationMode != .minimal
     }
 }
-
-#if DEBUG
-enum SidebarFooterIconButtonDebugSettings {
-    static let hoverOpacityKey = "debug.sidebarFooterIconButton.hoverOpacity"
-    static let defaultHoverOpacity = SidebarFooterButtonMetrics.hoverOpacity
-}
-
-enum SidebarFooterProfileIconDebugChoice: String, CaseIterable, Identifiable {
-    case outline = "person"
-    case filled = "person.fill"
-    case cropCircle = "person.crop.circle"
-    case filledCropCircle = "person.crop.circle.fill"
-
-    var id: String { rawValue }
-}
-
-enum SidebarFooterProfileIconDebugSettings {
-    static let iconKey = "debug.sidebarFooterProfileIcon.symbol.v3"
-    static let sizeKey = "debug.sidebarFooterProfileIcon.size"
-    static let defaultIcon = SidebarFooterProfileIconDebugChoice.cropCircle
-    static let defaultSize = Double(SidebarFooterButtonMetrics.profileIconSize)
-}
-
-enum SidebarFooterProfileDisplayDebugChoice: String, CaseIterable, Identifiable {
-    case picture
-    case icon
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .picture:
-            String(
-                localized: "debug.sidebarFooterIconBalance.profileDisplay.picture",
-                defaultValue: "Picture"
-            )
-        case .icon:
-            String(
-                localized: "debug.sidebarFooterIconBalance.profileDisplay.icon",
-                defaultValue: "Icon"
-            )
-        }
-    }
-}
-
-enum SidebarFooterProfileDisplayDebugSettings {
-    static let displayKey = "debug.sidebarFooterProfile.display"
-    static let defaultDisplay = SidebarFooterProfileDisplayDebugChoice.picture
-}
-
-enum SidebarFooterHelpIconDebugWeight: String, CaseIterable, Identifiable {
-    case regular
-    case medium
-    case semibold
-
-    var id: String { rawValue }
-
-    var fontWeight: Font.Weight {
-        switch self {
-        case .regular: .regular
-        case .medium: .medium
-        case .semibold: .semibold
-        }
-    }
-
-    var displayName: String {
-        switch self {
-        case .regular:
-            String(localized: "debug.sidebarFooterIconBalance.weight.regular", defaultValue: "Regular")
-        case .medium:
-            String(localized: "debug.sidebarFooterIconBalance.weight.medium", defaultValue: "Medium")
-        case .semibold:
-            String(localized: "debug.sidebarFooterIconBalance.weight.semibold", defaultValue: "Semibold")
-        }
-    }
-}
-
-enum SidebarFooterHelpIconDebugChoice: String, CaseIterable, Identifiable {
-    case bare = "questionmark"
-    case circle = "questionmark.circle"
-    case filledCircle = "questionmark.circle.fill"
-
-    var id: String { rawValue }
-}
-
-enum SidebarFooterHelpIconDebugSettings {
-    static let sizeKey = "debug.sidebarFooterHelpIcon.size"
-    static let weightKey = "debug.sidebarFooterHelpIcon.weight"
-    static let iconKey = "debug.sidebarFooterHelpIcon.symbol"
-    static let defaultSize = Double(SidebarFooterButtonMetrics.helpIconSize)
-    static let defaultWeight = SidebarFooterHelpIconDebugWeight.regular
-    static let defaultIcon = SidebarFooterHelpIconDebugChoice.circle
-}
-#endif
 
 struct SidebarFooterCircularIcon: View {
     let systemName: String
@@ -207,59 +68,16 @@ struct SidebarFooterCircularIcon: View {
 
 struct SidebarFooterHelpIcon: View {
     let style: SidebarFooterCircularIconStyle
-#if DEBUG
-    @AppStorage(SidebarFooterHelpIconDebugSettings.iconKey)
-    private var debugIcon = SidebarFooterHelpIconDebugSettings.defaultIcon.rawValue
-#endif
 
     init(pointSize: CGFloat, weight: Font.Weight) {
         style = SidebarFooterCircularIconStyle(pointSize: pointSize, weight: weight)
     }
 
-    private var systemName: String {
-#if DEBUG
-        SidebarFooterHelpIconDebugChoice(rawValue: debugIcon)?.rawValue
-            ?? SidebarFooterHelpIconDebugSettings.defaultIcon.rawValue
-#else
-        "questionmark.circle"
-#endif
-    }
+    private let systemName = "questionmark.circle"
 
     var body: some View {
         SidebarFooterCircularIcon(systemName: systemName, style: style)
     }
-}
-
-struct SidebarAccountAvatar: View {
-    let avatarURL: URL?
-    let displayName: String
-    let email: String
-    let isSignedIn: Bool
-    let size: CGFloat
-#if DEBUG
-    @AppStorage(SidebarFooterProfileIconDebugSettings.iconKey)
-    private var debugIcon = SidebarFooterProfileIconDebugSettings.defaultIcon.rawValue
-#endif
-
-    private var signedOutSystemName: String {
-#if DEBUG
-        SidebarFooterProfileIconDebugChoice(rawValue: debugIcon)?.rawValue
-            ?? SidebarFooterProfileIconDebugSettings.defaultIcon.rawValue
-#else
-        SidebarAccountButtonPresentation.defaultProfileIconSystemName
-#endif
-    }
-
-    var body: some View {
-        if isSignedIn {
-            SidebarFooterCircularIcon(
-                systemName: signedOutSystemName,
-                style: SidebarFooterCircularIconStyle.standard.resized(to: size)
-            )
-            .frame(width: size, height: size, alignment: .center)
-        }
-    }
-
 }
 
 private struct SidebarFooterIconButtonStyleBody: View {
@@ -267,18 +85,8 @@ private struct SidebarFooterIconButtonStyleBody: View {
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
-#if DEBUG
-    @AppStorage(SidebarFooterIconButtonDebugSettings.hoverOpacityKey)
-    private var debugHoverOpacity = SidebarFooterIconButtonDebugSettings.defaultHoverOpacity
-#endif
 
-    private var hoverOpacity: Double {
-#if DEBUG
-        debugHoverOpacity
-#else
-        SidebarFooterButtonMetrics.hoverOpacity
-#endif
-    }
+    private let hoverOpacity = SidebarFooterButtonMetrics.hoverOpacity
 
     private var backgroundOpacity: Double {
         guard isEnabled else { return 0.0 }

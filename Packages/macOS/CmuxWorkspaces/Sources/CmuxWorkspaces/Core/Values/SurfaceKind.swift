@@ -37,8 +37,6 @@ public struct SurfaceKind: RawRepresentable, Hashable, Sendable {
     public static let coderouterGuide = SurfaceKind(rawValue: "coderouterGuide")
     /// A notifications pane.
     public static let notifications = SurfaceKind(rawValue: "notifications")
-    /// A transient Stack account sign-in pane.
-    public static let accountSignIn = SurfaceKind(rawValue: "accountSignIn")
     /// A Chief conversation pane.
     public static let chief = SurfaceKind(rawValue: "chief")
 }

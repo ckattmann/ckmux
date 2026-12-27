@@ -39,10 +39,6 @@ struct WorkspaceGroupNewWorkspaceTarget {
 @MainActor
 final class CmuxDebugWindowsCoordinator {
     private let aboutTitlebarCoordinator: DebugWindowsCoordinator
-#if DEBUG
-    private lazy var sidebarFooterIconBalanceController =
-        SidebarFooterIconBalanceDebugWindowController(decorator: decorator)
-#endif
     private weak var decorator: (any WindowDecorating)?
 
     init(decorator: (any WindowDecorating)?) {
@@ -65,12 +61,6 @@ final class CmuxDebugWindowsCoordinator {
     func showAboutTitlebarDebugWindow() {
         aboutTitlebarCoordinator.showAboutTitlebarDebugWindow()
     }
-
-#if DEBUG
-    func showSidebarFooterIconBalanceWindow() {
-        sidebarFooterIconBalanceController.show()
-    }
-#endif
 }
 
 #if DEBUG
@@ -8551,7 +8541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func sendWelcomeCommandWhenReady(to workspace: Workspace, markShownOnSend: Bool = false) {
         sendTextWhenReady(WelcomeBannerDelivery.typedCommandText, to: workspace, beforeSend: {
             if markShownOnSend {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
             }
         })
     }

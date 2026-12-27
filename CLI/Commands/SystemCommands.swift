@@ -754,23 +754,6 @@ struct AutomationReloadCommand: SharedLegacyFacadeCommand {
     static let configuration = CommandConfiguration(commandName: "reload", helpNames: [])
 }
 
-struct BillingCommand: SharedLegacyFacadeCommand {
-    // See AuthCommand's comment: no catch-all argument alongside `subcommands`.
-    // No `defaultSubcommand`: a bare `cmux billing` throws its usage.
-    static let configuration = CommandConfiguration(
-        commandName: "billing",
-        subcommands: [BillingCheckoutCommand.self],
-        helpNames: []
-    )
-}
-
-struct BillingCheckoutCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("plan"), completion: .list(["go", "pro", "max"])) var plan: String?
-    @Flag(name: .customLong("no-open")) var noOpen = false
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "checkout", helpNames: [])
-}
-
 struct VaultCommand: SharedLegacyFacadeCommand {
     // See AuthCommand's comment: no catch-all argument alongside `subcommands`.
     static let configuration = CommandConfiguration(

@@ -696,8 +696,6 @@ extension Workspace {
             notificationsPanelSnapshot = SessionNotificationsPanelSnapshot()
         case .extensionBrowser:
             return nil
-        case .accountSignIn:
-            return nil
         default:
             return nil
         }
@@ -1854,8 +1852,6 @@ extension Workspace {
             applySessionPanelMetadata(snapshot, toPanelId: notificationsPanel.id)
             return notificationsPanel.id
         case .extensionBrowser:
-            return nil
-        case .accountSignIn:
             return nil
         default:
             return nil
@@ -5156,20 +5152,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
                 message: preview,
                 submittedAt: submittedAt
             )
-        }
-        return true
-    }
-
-    var isRestorableInSessionSnapshot: Bool {
-        if panels.values.contains(where: {
-            switch $0.panelType {
-            case .accountSignIn:
-                true
-            default:
-                false
-            }
-        }) {
-            return false
         }
         return true
     }

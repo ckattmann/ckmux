@@ -173,7 +173,6 @@ struct CmuxCommand: AsyncParsableCommand {
             SSHPTYAttachCommand.self,
             AutomationCommand.self,
             GlaedaCommand.self,
-            BillingCommand.self,
             VaultCommand.self,
             TodoCommand.self,
             ChiefCommand.self,

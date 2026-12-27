@@ -27,8 +27,6 @@ extension ContentView {
             return String(localized: "notifications.title", defaultValue: "Notifications")
         case .chief:
             return "Chief"
-        case .accountSignIn:
-            return String(localized: "settings.section.account", defaultValue: "Account")
         }
     }
     func commandPaletteSurfaceKeywords(for panelType: PanelType) -> [String] {
@@ -55,8 +53,6 @@ extension ContentView {
             return ["coderouter", "guide", "help", "cloud", "accounts"]
         case .notifications:
             return ["notifications", "alerts", "feed"]
-        case .accountSignIn:
-            return ["account", "auth", "profile", "sign in"]
         case .chief:
             return ["chief", "home", "chat", "messages", "assistant", "agent"]
         }

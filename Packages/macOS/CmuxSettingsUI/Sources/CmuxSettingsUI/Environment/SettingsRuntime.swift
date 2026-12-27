@@ -1,14 +1,13 @@
 import CmuxSettings
 import SwiftUI
 
-/// The app-side bundle of catalog + stores + error log + account
-/// flow delegate, injected into the SwiftUI environment so views can
+/// The app-side bundle of catalog + stores + error log,
+/// injected into the SwiftUI environment so views can
 /// resolve settings dependencies without threading each piece through
 /// every `init`.
 ///
 /// `SettingsRuntime` is an immutable reference handle: the stores are
-/// actors, the error log is a `@MainActor` class, the account flow is a
-/// `@MainActor` protocol existential — the bundle itself is
+/// actors, the error log is a `@MainActor` class — the bundle itself is
 /// `Sendable`. Construct one at app startup and pass it via
 /// ``View/settingsRuntime(_:)``.
 ///
@@ -94,7 +93,7 @@ extension EnvironmentValues {
 extension View {
     /// Injects ``runtime`` into the view tree so any descendant
     /// `@LiveSetting` property wrapper or settings section can resolve its
-    /// store, catalog, and account flow.
+    /// store and catalog.
     public func settingsRuntime(_ runtime: SettingsRuntime) -> some View {
         environment(\.settingsRuntime, runtime)
     }

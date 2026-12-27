@@ -14024,16 +14024,10 @@ struct SidebarFooterButtons: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if shows(.account) || shows(.help) {
-                HStack(spacing: 0) {
-                    if shows(.account), CmuxFeatureFlags.shared.isSidebarAccountButtonEnabled {
-                    }
-                    if shows(.help) {
-                        SidebarHelpMenuButton(onSendFeedback: onSendFeedback)
-                    }
-                }
+            if shows(.help) {
+                SidebarHelpMenuButton(onSendFeedback: onSendFeedback)
             }
-            // Command-hold reveal: appears immediately before Upgrade. It stays
+            // Command-hold reveal. It stays
             // mounted while its popover is open so releasing ⌘ does not dismiss it.
             if shows(.shortcutDiscovery),
                (showModifierHoldHints && modifierKeyMonitor.isModifierPressed) || isShortcutPopoverPresented {
@@ -14067,7 +14061,6 @@ struct SidebarFooterButtons: View {
 
 private enum SidebarHelpMenuAction {
     case settings
-    case upgrade
     case importBrowserData
     case keyboardShortcuts
     case docs
@@ -14088,33 +14081,13 @@ private struct SidebarHelpMenuButton: View {
     private let discordURL = URL(string: "https://discord.gg/xsgFEVrWCZ")
     private let helpTitle = String(localized: "sidebar.help.button", defaultValue: "Help")
     private let buttonSize = SidebarFooterButtonMetrics.buttonSize
-#if DEBUG
-    @AppStorage(SidebarFooterHelpIconDebugSettings.sizeKey)
-    private var debugIconSize = SidebarFooterHelpIconDebugSettings.defaultSize
-    @AppStorage(SidebarFooterHelpIconDebugSettings.weightKey)
-    private var debugIconWeight = SidebarFooterHelpIconDebugSettings.defaultWeight.rawValue
-#endif
     @State private var keyboardShortcutSettingsObserver = KeyboardShortcutSettingsObserver.shared
     let onSendFeedback: () -> Void
 
     @State private var isPopoverPresented = false
 
-    private var iconSize: CGFloat {
-#if DEBUG
-        CGFloat(debugIconSize)
-#else
-        SidebarFooterButtonMetrics.helpIconSize
-#endif
-    }
-
-    private var iconWeight: Font.Weight {
-#if DEBUG
-        SidebarFooterHelpIconDebugWeight(rawValue: debugIconWeight)?.fontWeight
-            ?? SidebarFooterCircularIconStyle.standard.weight
-#else
-        SidebarFooterCircularIconStyle.standard.weight
-#endif
-    }
+    private let iconSize = SidebarFooterButtonMetrics.helpIconSize
+    private let iconWeight = SidebarFooterCircularIconStyle.standard.weight
 
     private var settingsShortcutHint: String {
         let _ = keyboardShortcutSettingsObserver.revision
