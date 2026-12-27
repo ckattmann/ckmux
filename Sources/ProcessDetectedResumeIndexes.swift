@@ -178,15 +178,9 @@ struct ProcessDetectedResumeIndexes: Sendable {
                 detectedSnapshots: detectedSnapshots
             )
         }
-        let detectedBindings = SurfaceResumeBindingIndex.processDetectedTmuxBindings(
-            fileManager: fileManager,
-            processSnapshot: processSnapshot,
-            capturedAt: capturedAt,
-            ttyDeviceBindings: ttyDeviceBindings
-        )
         return ProcessDetectedResumeIndexes(
             restorableAgentIndex: restorableAgentIndex,
-            surfaceResumeBindingIndex: SurfaceResumeBindingIndex(bindingsByPanel: detectedBindings.mapValues(\.binding))
+            surfaceResumeBindingIndex: SurfaceResumeBindingIndex(bindingsByPanel: [:])
         )
     }
 }

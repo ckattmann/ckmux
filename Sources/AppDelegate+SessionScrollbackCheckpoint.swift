@@ -98,14 +98,11 @@ extension AppDelegate {
             autoResumeAgentSessions: Bool
         ) {
             guard seen.insert(panelId).inserted else { return }
-            let localTmuxStartCommand = restorePolicy.localTmuxStartCommand(
+            let localSessionStartCommand = restorePolicy.localSessionStartCommand(
                 terminal.surface.debugTmuxStartCommand()
             )
-            let restorableTmuxStartCommand = localTmuxStartCommand
-                ?? (restorableAgent == nil
-                    ? restorePolicy.restorableTmuxStartCommand(terminal.surface.debugTmuxStartCommand())
-                    : nil)
-            let resumeStartupInput = localTmuxStartCommand == nil
+            let restorableSessionStartCommand = localSessionStartCommand
+            let resumeStartupInput = localSessionStartCommand == nil
                 ? restorePolicy.surfaceResumeStartupInput(
                     resumeBinding,
                     autoResumeAgentSessions: autoResumeAgentSessions && (agentWasRunning ?? true),
@@ -121,7 +118,7 @@ extension AppDelegate {
                 .shouldPersistSessionScrollback(closeConfirmationRequired: closeConfirmationRequired)
                 && restorePolicy.shouldReplaySessionScrollback(
                     hasRestorableAgent: restorableAgent != nil,
-                    tmuxStartCommand: restorableTmuxStartCommand,
+                    tmuxStartCommand: restorableSessionStartCommand,
                     hasResumeStartupWork: resumeStartupInput != nil
                 )
                 && terminal.agentHibernationState == nil

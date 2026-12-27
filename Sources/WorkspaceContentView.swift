@@ -133,7 +133,7 @@ private struct WorkspacePanelContentHostView: View {
 }
 
 @MainActor
-final class TmuxWorkspacePaneOverlayModel {
+final class WorkspacePaneOverlayModel {
     private(set) var unreadRects: [CGRect] = []
     private(set) var flashRect: CGRect?
     private(set) var activePaneBorderRect: CGRect?
@@ -146,7 +146,7 @@ final class TmuxWorkspacePaneOverlayModel {
     private var lastFlashTokenByWorkspaceId: [UUID: UInt64] = [:]
 
     func apply(
-        _ state: TmuxWorkspacePaneOverlayRenderState,
+        _ state: WorkspacePaneOverlayRenderState,
         now: () -> Date = Date.init
     ) {
         unreadRects = state.unreadRects
@@ -209,7 +209,6 @@ struct WorkspaceContentView: View {
     @State private var config = WorkspaceContentView.resolveGhosttyAppearanceConfig(reason: "stateInit")
     @State private var lastAppliedUsesHostLayerBackground = GhosttyApp.shared.usesHostLayerBackground
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.tmuxOverlayExperimentTarget) private var overlayTarget
     @EnvironmentObject var notificationStore: TerminalNotificationStore
 #if DEBUG
     @Environment(\.minimalModeInvalidationProbe) private var minimalModeInvalidationProbe
@@ -296,7 +295,7 @@ struct WorkspaceContentView: View {
                         appearance: appearance,
                         windowAppearance: windowAppearance,
                         customSidebarTabManager: workspace.owningTabManager,
-                        hasUnreadNotification: showsNotificationRing && !overlayTarget.usesWorkspacePaneOverlay,
+                        hasUnreadNotification: showsNotificationRing,
                         onFocus: {
                             // Keep bonsplit focus in sync with the AppKit first responder for the
                             // active workspace. This prevents divergence between the blue focused-tab
@@ -522,87 +521,27 @@ struct WorkspaceContentView: View {
         }
     }
 
-    static let tmuxPaneOverlayGeometry = TmuxPaneOverlayGeometry(
+    static let paneOverlayGeometry = PaneOverlayGeometry(
         topChromeHeight: MinimalModeChromeMetrics.titlebarHeight
     )
 
-    private static func tmuxWorkspacePaneRects(
-        workspace: Workspace,
-        notificationStore: TerminalNotificationStore,
-        layoutSnapshot: LayoutSnapshot?,
-        includeContainerOffset: Bool
-    ) -> [CGRect] {
-        guard let layoutSnapshot else { return [] }
-        let geometry = tmuxPaneOverlayGeometry
-        let isWorkspaceManuallyUnread = notificationStore.hasManualUnread(forTabId: workspace.id)
-        let workspaceManualUnreadPanelId = workspace.representativePanelIdForWorkspaceManualUnread()
-
-        return layoutSnapshot.panes.compactMap { pane in
-            guard let selectedTabId = pane.selectedTabId,
-                  let tabUUID = UUID(uuidString: selectedTabId),
-                  let panelId = workspace.panelIdFromSurfaceId(TabID(uuid: tabUUID)) else {
-                return nil
-            }
-
-            let shouldShowUnread = Workspace.shouldShowUnreadIndicator(
-                hasUnreadNotification: notificationStore.hasVisibleNotificationIndicator(
-                    forTabId: workspace.id,
-                    surfaceId: panelId
-                ),
-                hasPanelUnreadIndicator: workspace.manualUnreadPanelIds.contains(panelId) ||
-                    workspace.restoredUnreadPanelIds.contains(panelId),
-                isWorkspaceManuallyUnread: isWorkspaceManuallyUnread,
-                isWorkspaceManualUnreadRepresentative: workspaceManualUnreadPanelId == panelId
-            )
-            guard shouldShowUnread else { return nil }
-
-            let paneRect = pane.frame.cgRect
-            let rect: CGRect
-            if includeContainerOffset {
-                rect = paneRect.offsetBy(
-                    dx: 0,
-                    dy: -CGFloat(layoutSnapshot.containerFrame.y)
-                )
-            } else {
-                rect = paneRect.offsetBy(
-                    dx: -CGFloat(layoutSnapshot.containerFrame.x),
-                    dy: -CGFloat(layoutSnapshot.containerFrame.y)
-                )
-            }
-            return geometry.contentRect(rect)
-        }
-    }
-
-    static func tmuxWorkspacePaneWindowOverlayRect(
+    static func workspacePaneWindowOverlayRect(
         layoutSnapshot: LayoutSnapshot?,
         paneId: PaneID?
     ) -> CGRect? {
-        tmuxPaneOverlayGeometry.windowOverlayRect(
+        paneOverlayGeometry.windowOverlayRect(
             layoutSnapshot: layoutSnapshot,
             paneId: paneId
         )
     }
 
-    static func effectiveTmuxLayoutSnapshot(
+    static func effectivePaneLayoutSnapshot(
         cachedSnapshot: LayoutSnapshot?,
         liveSnapshot: LayoutSnapshot?
     ) -> LayoutSnapshot? {
-        tmuxPaneOverlayGeometry.effectiveSnapshot(
+        paneOverlayGeometry.effectiveSnapshot(
             cachedSnapshot: cachedSnapshot,
             liveSnapshot: liveSnapshot
-        )
-    }
-
-    static func tmuxWorkspacePaneWindowUnreadRects(
-        workspace: Workspace,
-        notificationStore: TerminalNotificationStore,
-        layoutSnapshot: LayoutSnapshot?
-    ) -> [CGRect] {
-        tmuxWorkspacePaneRects(
-            workspace: workspace,
-            notificationStore: notificationStore,
-            layoutSnapshot: layoutSnapshot,
-            includeContainerOffset: true
         )
     }
 

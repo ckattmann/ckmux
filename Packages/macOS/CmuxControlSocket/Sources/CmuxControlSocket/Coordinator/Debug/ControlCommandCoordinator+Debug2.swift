@@ -6,10 +6,6 @@ internal import Foundation
 /// sidebar, terminal, layout/portal counters, flash, panel-snapshot, and
 /// screenshot methods.
 extension ControlCommandCoordinator {
-    func debugRemoteTmuxSizingSettled() -> ControlCallResult {
-        .ok(debugContext?.controlDebugRemoteTmuxSizingSettled() ?? .object(["windows": .array([])]))
-    }
-
     // MARK: - debug.right_sidebar.focus / debug.sidebar.visible
 
     /// `debug.right_sidebar.focus` — reveal and focus the right sidebar.

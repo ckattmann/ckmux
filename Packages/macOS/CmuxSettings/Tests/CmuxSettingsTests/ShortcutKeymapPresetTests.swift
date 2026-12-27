@@ -52,31 +52,19 @@ struct ShortcutKeymapPresetTests {
         #expect(plan.changes.allSatisfy { $0.after == ($0.action.defaultShortcut ?? .unbound) })
     }
 
-    @Test func switchingPresetsReplacesTheOtherPresetsValues() throws {
-        let plan = ShortcutKeymapPreset.tmux.plan(from: snapshot(applied(.iTerm2)))
-
-        let copyMode = try #require(plan.changes.first { $0.action == .toggleTerminalCopyMode })
-        #expect(copyMode.before == ShortcutKeymapBinding.stroke("cmd+shift+c").shortcut)
-        #expect(copyMode.write == .chord("ctrl+b", "["))
-        let textBox = try #require(plan.changes.first { $0.action == .focusTextBoxInput })
-        #expect(textBox.write == nil)
-        #expect(plan.changes.contains { $0.action == .selectSurfaceByNumber && $0.write == nil })
-        #expect(plan.changes.contains { $0.action == .newTab && $0.write == .chord("ctrl+b", "c") })
-    }
-
     @Test func userBindingsSurviveEveryPreset() {
         let custom = StoredShortcut(first: ShortcutStroke(key: "x", command: true, shift: true))
         let unrelated = StoredShortcut(first: ShortcutStroke(key: "k", command: true, option: true))
         var bindings = applied(.iTerm2)
-        bindings[.toggleTerminalCopyMode] = custom
+        bindings[.renameTab] = custom
         bindings[.openFolder] = unrelated
 
-        let toTmux = ShortcutKeymapPreset.tmux.plan(from: snapshot(bindings))
-        #expect(toTmux.kept.contains(.toggleTerminalCopyMode))
-        #expect(!toTmux.changes.contains { $0.action == .toggleTerminalCopyMode || $0.action == .openFolder })
+        let toTerminal = ShortcutKeymapPreset.terminal.plan(from: snapshot(bindings))
+        #expect(toTerminal.kept.contains(.renameTab))
+        #expect(!toTerminal.changes.contains { $0.action == .renameTab || $0.action == .openFolder })
 
         let toCmux = ShortcutKeymapPreset.cmux.plan(from: snapshot(bindings))
-        #expect(!toCmux.changes.contains { $0.action == .toggleTerminalCopyMode || $0.action == .openFolder })
+        #expect(!toCmux.changes.contains { $0.action == .renameTab || $0.action == .openFolder })
         #expect(toCmux.changes.contains { $0.action == .focusTextBoxInput })
     }
 
@@ -130,7 +118,7 @@ struct ShortcutKeymapPresetTests {
     @Test func activePresetFollowsTheFile() {
         #expect(ShortcutKeymapPreset.active(in: empty) == .cmux)
         #expect(ShortcutKeymapPreset.active(in: snapshot(applied(.iTerm2))) == .iTerm2)
-        #expect(ShortcutKeymapPreset.active(in: snapshot(applied(.tmux))) == .tmux)
+        #expect(ShortcutKeymapPreset.active(in: snapshot(applied(.terminal))) == .terminal)
 
         var customized = applied(.iTerm2)
         customized[.toggleTerminalCopyMode] = StoredShortcut(first: ShortcutStroke(key: "x", command: true, shift: true))
@@ -259,17 +247,17 @@ struct ShortcutKeymapStoreTests {
         let store = JSONConfigStore(fileURL: file)
         let bindingsKey = SettingCatalog().shortcuts.bindingSnapshot
 
-        let toTmux = ShortcutKeymapPreset.tmux.plan(from: await store.value(for: bindingsKey))
-        try await store.applyShortcutKeymap(toTmux)
+        let toTerminal = ShortcutKeymapPreset.terminal.plan(from: await store.value(for: bindingsKey))
+        try await store.applyShortcutKeymap(toTerminal)
 
         let text = try String(contentsOf: file, encoding: .utf8)
         #expect(text.contains("// keep this comment"))
-        #expect(text.contains("\"ctrl+b\""))
-        let afterTmux = await store.value(for: bindingsKey)
-        #expect(ShortcutKeymapPreset.active(in: afterTmux) == .tmux)
-        #expect(afterTmux.bindings["openFolder"] == ShortcutKeymapBinding.stroke("cmd+opt+k").shortcut)
+        #expect(text.contains("\"cmd+opt+w\""))
+        let afterTerminal = await store.value(for: bindingsKey)
+        #expect(ShortcutKeymapPreset.active(in: afterTerminal) == .terminal)
+        #expect(afterTerminal.bindings["openFolder"] == ShortcutKeymapBinding.stroke("cmd+opt+k").shortcut)
 
-        try await store.applyShortcutKeymap(ShortcutKeymapPreset.cmux.plan(from: afterTmux))
+        try await store.applyShortcutKeymap(ShortcutKeymapPreset.cmux.plan(from: afterTerminal))
 
         let afterCmux = await store.value(for: bindingsKey)
         #expect(afterCmux.managedActionIDs == ["openFolder"])

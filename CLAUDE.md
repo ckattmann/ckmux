@@ -1,7 +1,8 @@
 # ckmux
 
 Personal, stripped-down fork of cmux (a Ghostty-based macOS terminal). Local terminals only:
-the in-app browser, SSH/remote tmux, cmux Cloud, accounts, iOS/phone pairing, simulator,
+the in-app browser, SSH, the tmux integrations (remote mirroring, local-tmux, tmux-compat
+commands and the agent-team launchers built on them), cmux Cloud, accounts, iOS/phone pairing, simulator,
 Computer Use, git diff viewer, Chief, Canvas, Sentry/PostHog/Sparkle, remote feature flags,
 feedback composer, menu-bar profiling, sudo broker, terminal import, herdr resume and the app-level
 tests were removed; the SwiftPM package tests remain. Only English localization remains. The terminal
@@ -38,4 +39,4 @@ render-grid types (used for agent screen detection) and a no-op `DiagnosticLog` 
 - Remote/cloud/browser call sites were replaced by local-only stubs rather than rewritten; see
   `Sources/Surfaces/SurfaceCatalog+Ownership.swift`, `Sources/Workspace+TitleOwnership.swift`,
   `Sources/TerminalControllerControlCommandContext.swift` and
-  `Sources/TerminalController+RemoteTmuxControlTopology.swift` for the stub collections.
+  `Sources/TerminalController+ControlPaneTopology.swift` for the stub collections.

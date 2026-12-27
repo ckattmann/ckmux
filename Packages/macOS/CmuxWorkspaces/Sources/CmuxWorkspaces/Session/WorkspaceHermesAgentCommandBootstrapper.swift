@@ -48,21 +48,6 @@ struct WorkspaceHermesAgentCommandBootstrapper {
         return result
     }
 
-    func restorableTmuxStartCommand(_ rawCommand: String?) -> String? {
-        if let localTmuxCommand = LocalTmuxRestoreCommandPolicy().restorableCommand(rawCommand) {
-            return localTmuxCommand
-        }
-        if let localZellijCommand = LocalZellijRestoreCommandPolicy().restorableCommand(rawCommand) {
-            return localZellijCommand
-        }
-        guard let command = rawCommand?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !command.isEmpty,
-              terminalCommandLooksLikeOMXHud(command) else {
-            return nil
-        }
-        return command
-    }
-
     private func commandByInsertingBootstrap(
         _ bootstrap: [String],
         into command: String
@@ -320,9 +305,5 @@ struct WorkspaceHermesAgentCommandBootstrapper {
 
     private func shellQuote(_ value: String) -> String {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    }
-
-    private func terminalCommandLooksLikeOMXHud(_ command: String) -> Bool {
-        OMXHudCommandMatcher().matches(command: command)
     }
 }

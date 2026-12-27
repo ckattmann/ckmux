@@ -72,7 +72,6 @@ extension Workspace {
                         liveOwner: liveSessionOwner,
                         restorableAgent: restore.restorableAgent,
                         resumeBinding: currentResumeBinding ?? restore.resumeBinding,
-                        tmuxStartCommand: restore.tmuxStartCommand,
                         workingDirectory: restore.resumeWorkingDirectory,
                         dialect: restore.noticeDialect
                     )

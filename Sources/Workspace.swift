@@ -401,12 +401,12 @@ extension Workspace {
     ) -> SessionPanelSnapshot? {
         guard let panel = panels[panelId] else { return nil }
 
-        let localTmuxStartCommand = (panel as? TerminalPanel).flatMap {
-            sessionRestorePolicy.localTmuxStartCommand($0.surface.debugTmuxStartCommand())
+        let localSessionStartCommand = (panel as? TerminalPanel).flatMap {
+            sessionRestorePolicy.localSessionStartCommand($0.surface.debugTmuxStartCommand())
         }
         let indexedRestorableAgent = restorableAgentObservation?.snapshot
         let compatibleIndexedRestorableAgent = indexedRestorableAgent.flatMap {
-            localTmuxStartCommand == nil
+            localSessionStartCommand == nil
                 ? Self.restorableAgentForSessionRestore($0, resumeBinding: resumeBinding)
                 : nil
         }
@@ -447,7 +447,7 @@ extension Workspace {
             }
         }
         let hibernationState = (panel as? TerminalPanel)?.agentHibernationState
-        let effectiveHibernationState = localTmuxStartCommand == nil
+        let effectiveHibernationState = localSessionStartCommand == nil
             ? hibernationState.flatMap { state in
                 Self.restorableAgentForSessionRestore(
                     state.agent,
@@ -456,7 +456,7 @@ extension Workspace {
             }
             : nil
         let restoredAgentCompleted = restoredAgentResumeStatesByPanelId[panelId] == .completedAgentExit
-        let effectiveRestorableAgent = localTmuxStartCommand == nil && !restoredAgentCompleted
+        let effectiveRestorableAgent = localSessionStartCommand == nil && !restoredAgentCompleted
             ? Self.restorableAgentForSessionRestore(
                 restoredAgentLifecycle.reconcileSnapshotWithQueuedRestoreIntent(
                     panelId: panelId,
@@ -531,10 +531,7 @@ extension Workspace {
         switch panel.panelType {
         case .terminal:
             guard let terminalPanel = panel as? TerminalPanel else { return nil }
-            let restorableTmuxStartCommand = localTmuxStartCommand
-                ?? (effectiveRestorableAgent == nil
-                    ? sessionRestorePolicy.restorableTmuxStartCommand(terminalPanel.surface.debugTmuxStartCommand())
-                    : nil)
+            let restorableSessionStartCommand = localSessionStartCommand
             let agentWasRunning = sessionAgentWasRunning(
                 panelId: panelId,
                 restorableAgent: effectiveRestorableAgent,
@@ -549,7 +546,7 @@ extension Workspace {
                 currentAgentProcessIdentity: currentAgentProcessIdentity,
                 agentProcessPresence: agentProcessPresence
             )
-            let resumeStartupInput = localTmuxStartCommand == nil
+            let resumeStartupInput = localSessionStartCommand == nil
                 ? sessionRestorePolicy.surfaceResumeStartupInput(
                     resumeBinding,
                     autoResumeAgentSessions: AgentSessionAutoResumeSettings.isEnabled(defaults: agentSessionAutoResumeDefaults) && (agentWasRunning ?? true),
@@ -567,7 +564,7 @@ extension Workspace {
                 closeConfirmationRequired: closeConfirmationRequired
             ) && sessionRestorePolicy.shouldReplaySessionScrollback(
                 hasRestorableAgent: effectiveRestorableAgent != nil,
-                tmuxStartCommand: restorableTmuxStartCommand,
+                tmuxStartCommand: restorableSessionStartCommand,
                 hasResumeStartupWork: resumeStartupInput != nil
             )
 #if DEBUG
@@ -612,21 +609,21 @@ extension Workspace {
                 fontSizeChangeTokens: sessionFontSizeChangeTokens,
                 scrollback: resolvedScrollback,
                 agent: effectiveRestorableAgent,
-                tmuxStartCommand: restorableTmuxStartCommand,
-                hibernation: localTmuxStartCommand == nil ? effectiveHibernationState.map {
+                tmuxStartCommand: restorableSessionStartCommand,
+                hibernation: localSessionStartCommand == nil ? effectiveHibernationState.map {
                     SessionAgentHibernationSnapshot(
                         hibernatedAt: $0.hibernatedAt.timeIntervalSince1970,
                         lastActivityAt: $0.lastActivityAt.timeIntervalSince1970
                     )
                 } : nil,
-                resumeBinding: localTmuxStartCommand == nil
+                resumeBinding: localSessionStartCommand == nil
                     ? Self.resumeBinding(resumeBinding, namingClaudeConfigDirectoryOf: effectiveRestorableAgent)
                     : nil,
                 textBoxDraft: terminalPanel.sessionTextBoxDraftSnapshot(),
                 isRemoteTerminal: false,
-                wasAgentRunning: localTmuxStartCommand == nil ? agentWasRunning : nil,
+                wasAgentRunning: localSessionStartCommand == nil ? agentWasRunning : nil,
                 hasReceivedExplicitInput: terminalPanel.hasReceivedExplicitInput,
-                claudeBackgroundViewer: localTmuxStartCommand == nil
+                claudeBackgroundViewer: localSessionStartCommand == nil
                     ? claudeBackgroundViewerForSnapshot(panelId: panelId, terminal: terminalPanel)
                     : nil,
                 restoreRecovery: terminalPanel.restoreRecovery.sessionSnapshot
@@ -1294,10 +1291,10 @@ extension Workspace {
             snapshot.directoryRequiresRemoteTrust == true
         switch snapshot.type {
         case .terminal:
-            let localTmuxStartCommand = sessionRestorePolicy
-                .localTmuxStartCommand(snapshot.terminal?.tmuxStartCommand)
-            let snapshotRestorableAgent = localTmuxStartCommand == nil ? snapshot.terminal?.agent : nil
-            let persistedResumeBinding = localTmuxStartCommand == nil ? snapshot.terminal?.resumeBinding : nil
+            let localSessionStartCommand = sessionRestorePolicy
+                .localSessionStartCommand(snapshot.terminal?.tmuxStartCommand)
+            let snapshotRestorableAgent = localSessionStartCommand == nil ? snapshot.terminal?.agent : nil
+            let persistedResumeBinding = localSessionStartCommand == nil ? snapshot.terminal?.resumeBinding : nil
             let restorableAgent = Self.restorableAgentForSessionRestore(
                 snapshotRestorableAgent,
                 resumeBinding: persistedResumeBinding
@@ -1442,21 +1439,14 @@ extension Workspace {
                     ?? workingDirectory
             }()
             let restoredBindingLaunch = unresolvedBindingLaunch
-            let restorableTmuxStartCommand = localTmuxStartCommand
-                ?? (!restoreStartupBlocked &&
-                    liveSessionOwner == nil &&
-                    !stablePanelHasLiveProcess &&
-                    !suppressesResumeForBackgroundSession &&
-                    restorableAgent == nil && restoredBindingLaunch == nil
-                    ? sessionRestorePolicy.restorableTmuxStartCommand(snapshot.terminal?.tmuxStartCommand)
-                    : nil)
-            let restoredTmuxStartupScript = restorableTmuxStartCommand.flatMap {
+            let restorableSessionStartCommand = localSessionStartCommand
+            let restoredTmuxStartupScript = restorableSessionStartCommand.flatMap {
                 OneShotTerminalLauncherStore().writeStartupCommand(
                     command: $0,
                     workingDirectory: workingDirectory
                 )
             }
-            let restoredTmuxStartCommand = restoredTmuxStartupScript == nil ? nil : restorableTmuxStartCommand
+            let restoredTmuxStartCommand = restoredTmuxStartupScript == nil ? nil : restorableSessionStartCommand
             let agentSessionAlreadyActive: Bool = {
                 guard shouldAutoResumeAgent, restorableAgentCanAutoResume,
                       restoredHibernation == nil, restoredBindingLaunch == nil,
@@ -1738,7 +1728,7 @@ extension Workspace {
                         stablePanelID: snapshot.id,
                         restorableAgent: restorableAgent,
                         resumeBinding: resumeBinding,
-                        tmuxStartCommand: localTmuxStartCommand,
+                        tmuxStartCommand: localSessionStartCommand,
                         restoresRemoteWorkspaceTerminalSnapshot: false,
                         workingDirectory: workingDirectory,
                         resumeWorkingDirectory: resumeSessionWorkingDirectory
@@ -2591,12 +2581,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// right after assigning it, and the window pane overlay reads it from that
     /// handler. Publishing it re-evaluated every view observing the workspace on each
     /// geometry change, which divider drags must not do (see `paneLayoutVersion`, #13930).
-    private(set) var tmuxLayoutSnapshot: LayoutSnapshot?
-    private let tmuxWorkspaceFlash = WorkspacePaneFlashModel()
-    var tmuxWorkspaceFlashPanelId: UUID? { tmuxWorkspaceFlash.panelId }
-    var tmuxWorkspaceFlashReason: WorkspaceAttentionFlashReason? { tmuxWorkspaceFlash.reason }
-    var tmuxWorkspaceFlashToken: UInt64 { tmuxWorkspaceFlash.token }
-    var tmuxOverlaySelectionRevision: UInt64 = 0
+    private(set) var paneLayoutSnapshot: LayoutSnapshot?
+    var paneOverlaySelectionRevision: UInt64 = 0
     var manualUnreadMarkedAt: [UUID: Date] = [:]
     /// The sidebar-metadata sub-model (CmuxSidebar): owns the
     /// sidebar status entries, metadata blocks, log entries, progress, and
@@ -3478,7 +3464,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             }
             bonsplitController.selectTab(initialTabId)
         }
-        tmuxLayoutSnapshot = bonsplitController.layoutSnapshot()
+        paneLayoutSnapshot = bonsplitController.layoutSnapshot()
         scheduleExtensionSidebarProjectRootRefresh(for: currentDirectory)
 
         // Forward shared agent-index refreshes so the bonsplit tab-bar re-evaluates
@@ -3909,16 +3895,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             self.lastTerminalConfigInheritanceFontSizeLineage = lineage
         }
         installTerminalVisualBellRouting(for: terminalPanel)
-        terminalPanel.onRequestWorkspacePaneFlash = { [weak self, weak terminalPanel] reason in
-            guard let self, let terminalPanel else { return }
-            let panelID = self.surfaceOwnershipTarget(for: terminalPanel.id)?.containerPanelID
-                ?? terminalPanel.id
-            self.tmuxWorkspaceFlash.trigger(panelId: panelID, reason: reason)
-            NotificationCenter.default.post(
-                name: .workspacePaneFlashDidChange,
-                object: self
-            )
-        }
         terminalPanel.onRequestAgentHibernationResume = { [weak self, weak terminalPanel] focus in
             guard let self, let terminalPanel else { return false }
             return self.resumeAgentHibernation(panelId: terminalPanel.id, focus: focus)
@@ -8157,7 +8133,7 @@ extension Workspace: BonsplitDelegate {
         focusTransactionId: UUID? = nil,
         previousTerminalHostedView: GhosttySurfaceScrollView? = nil
     ) {
-        tmuxOverlaySelectionRevision &+= 1
+        paneOverlaySelectionRevision &+= 1
         let effectiveFocusTransactionId = focusTransactionId ?? activeFocusTransactionId
         pendingTabSelection = PendingTabSelectionRequest(
             tabId: tabId,
@@ -9149,7 +9125,7 @@ extension Workspace: BonsplitDelegate {
         // remote snapshot must not replace the intent while this event waits.
         geometryNotificationScheduler.schedule(zeroDelayPolicy: .yieldOnce) { [weak self] in
             guard let self else { return }
-            self.tmuxLayoutSnapshot = snapshot
+            self.paneLayoutSnapshot = snapshot
             _ = self.surfaceList.registerGeometryChange()
             let topologyChanged = self.surfaceList.lastGeometryChangeChangedMembership
             NotificationCenter.default.post(

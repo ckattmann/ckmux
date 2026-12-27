@@ -60,7 +60,6 @@ struct CmuxConfigSemanticValidatorTests {
                 "claudeCode": ["hooksEnabled": true, "customClaudePath": "/opt/claude"],
                 "kiro": ["hooksEnabled": true, "notificationLevel": "verbose"],
             ],
-            "remoteTmux": ["beta": ["enabled": true]],
         ])
         #expect(result.isEmpty)
     }

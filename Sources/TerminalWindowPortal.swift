@@ -907,7 +907,7 @@ final class WindowTerminalPortal: NSObject {
         let signature = externalGeometrySignature()
         if let last = lastHierarchySyncSignature, last == signature { return true }
 #if DEBUG
-        RemoteTmuxSizingDiagnostics.fullHierarchySyncCount += 1
+        PortalSizingDiagnostics.fullHierarchySyncCount += 1
 #endif
         installedContainerView?.layoutSubtreeIfNeeded()
         installedReferenceView?.layoutSubtreeIfNeeded()
@@ -981,7 +981,7 @@ final class WindowTerminalPortal: NSObject {
         }
         Self.currentlySynchronizingPortalId = ObjectIdentifier(self)
 #if DEBUG
-        RemoteTmuxSizingDiagnostics.externalGeometrySyncPassCount += 1
+        PortalSizingDiagnostics.externalGeometrySyncPassCount += 1
 #endif
         defer {
             Self.currentlySynchronizingPortalId = nil
@@ -1208,7 +1208,7 @@ final class WindowTerminalPortal: NSObject {
 
     private func markDividerOverlayNeedingDisplay() {
 #if DEBUG
-        RemoteTmuxSizingDiagnostics.dividerOverlayRepaintCount += 1
+        PortalSizingDiagnostics.dividerOverlayRepaintCount += 1
 #endif
         dividerOverlayView.needsDisplay = true
     }

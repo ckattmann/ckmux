@@ -16,8 +16,6 @@ extension ControlCommandCoordinator {
     func handleDebug(_ request: ControlRequest) -> ControlCallResult? {
 #if DEBUG
         switch request.method {
-        case "remote.tmux.sizing_settled":
-            return debugRemoteTmuxSizingSettled()
         case "debug.session_snapshot_benchmark":
             return debugSessionSnapshotBenchmark(request.params)
         case "debug.session_snapshot_seed_scrollback":

@@ -18,7 +18,7 @@ let package = Package(
         // WorkspaceGroupNewPlacement (the typed setting value for new
         // in-group workspace placement) is owned by CmuxSettings.
         .package(path: "../CmuxSettings"),
-        // Bonsplit drives the Window/ tmux pane-overlay geometry.
+        // Bonsplit drives the Window/ pane-overlay geometry.
         .package(path: "../../../vendor/bonsplit"),
         // CMUXDebugLog backs the Session/ snapshot-restore logging.
         .package(path: "../CMUXDebugLog"),

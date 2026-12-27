@@ -376,6 +376,5 @@ extension TerminalController: ControlDebugContext {
 }
 
 extension TerminalController {
-    func controlDebugRemoteTmuxSizingSettled() -> JSONValue? { nil }
     func controlDebugShowCanvasCommandScrollHint(routing: ControlRoutingSelectors) -> ControlCanvasActionResolution { .workspaceNotFound }
 }

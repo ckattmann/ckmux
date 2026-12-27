@@ -1,23 +1,13 @@
 import Foundation
 
-/// Outcome of a terminal surface creation request in a workspace that may
-/// route the mutation to a remote tmux mirror instead of mutating locally.
-///
-/// Socket/CLI handlers need to distinguish "the request became a tmux command
-/// and the panel arrives asynchronously via the mirror's topology events"
-/// (`routedToRemote`) from a genuine failure: reporting an error for a routed
-/// request makes automation retry and duplicate remote tmux panes even though
-/// the first request already mutated the remote session.
+/// Outcome of a terminal surface creation request.
 enum TerminalPanelCreationOutcome {
-    /// A local panel or a reserved native remote panel was created synchronously.
+    /// A panel was created.
     case created(TerminalPanel)
-    /// The request was forwarded to its remote owner. Its local panel arrives
-    /// asynchronously after creation or the mirror's topology event.
-    case routedToRemote
     /// Nothing was created or routed.
     case failed
 
-    /// The created panel, or `nil` for `.routedToRemote` / `.failed`.
+    /// The created panel, or `nil` for `.failed`.
     /// Convenience for callers that only need the nil-vs-panel distinction
     /// (e.g. the `newTerminalSurface` wrappers).
     var panel: TerminalPanel? {

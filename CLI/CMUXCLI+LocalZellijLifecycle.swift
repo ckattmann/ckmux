@@ -69,7 +69,7 @@ extension CMUXCLI {
     }
 
     func statusLocalZellijSession(
-        record: LocalTmuxSessionRecord,
+        record: LocalSessionRecord,
         runtime: LocalZellijRuntime,
         jsonOutput: Bool,
         idFormat: CLIIDFormat
@@ -102,7 +102,7 @@ extension CMUXCLI {
 
     /// Kills the session and deletes its resurrection entry, then forgets it.
     func closeLocalZellijSession(
-        record: LocalTmuxSessionRecord,
+        record: LocalSessionRecord,
         runtime: LocalZellijRuntime,
         jsonOutput: Bool,
         idFormat: CLIIDFormat
@@ -138,7 +138,7 @@ extension CMUXCLI {
 
     /// Hands this terminal to a zellij client outside the cmux GUI.
     func runLocalZellijInteractiveAttach(
-        record: LocalTmuxSessionRecord,
+        record: LocalSessionRecord,
         runtime: LocalZellijRuntime
     ) throws {
         let process = Process()
@@ -165,7 +165,7 @@ extension CMUXCLI {
 
     /// Reports a session `start --detached` left running without a client.
     func printLocalZellijRecord(
-        _ record: LocalTmuxSessionRecord,
+        _ record: LocalSessionRecord,
         jsonOutput: Bool,
         idFormat: CLIIDFormat
     ) {

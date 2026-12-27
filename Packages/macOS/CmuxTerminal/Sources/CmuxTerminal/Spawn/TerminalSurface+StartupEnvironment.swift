@@ -123,9 +123,6 @@ extension TerminalSurface {
 
     /// The Claude integration flag and per-surface agent shim keys exported to a spawn.
     ///
-    /// `cmux claude-teams` installs its tmux shim in a directory named from this
-    /// contract: the Claude wrapper root when the integration is on, otherwise
-    /// `CMUX_AGENT_COMMAND_SHIM_ROOT` with `CMUX_CLAUDE_INTEGRATION_DISABLED=1`.
     /// The flag is always exported so an inherited value cannot stand in for it
     /// (#17571).
     public static func agentCommandShimEnvironment(

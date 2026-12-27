@@ -309,10 +309,10 @@ struct ControlPlaneConcurrencyTests {
         #expect(await limiter.admit(method: "system.top") == .allowed)
     }
 
-    @Test func pollingLimiterAdmitsTmuxCompatReadFanoutBeforeRefill() async {
+    @Test func pollingLimiterAdmitsReadFanoutBeforeRefill() async {
         let clock = TestMonotonicClock()
         let limiter = ControlClientRateLimiter(now: { clock.now })
-        let tmuxFormatContextMethods = [
+        let readFanoutMethods = [
             "surface.current",
             "pane.list",
             "surface.list",
@@ -324,11 +324,11 @@ struct ControlPlaneConcurrencyTests {
             "workspace.list",
         ]
 
-        for method in tmuxFormatContextMethods {
+        for method in readFanoutMethods {
             #expect(await limiter.admit(method: method) == .allowed)
         }
         guard case .limited(let retryAfter) = await limiter.admit(method: "surface.list") else {
-            Issue.record("the complete tmux compatibility read fan-out should fit in one burst")
+            Issue.record("the complete read fan-out should fit in one burst")
             return
         }
         #expect(retryAfter > 0)

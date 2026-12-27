@@ -10,10 +10,6 @@ public struct BetaFeaturesSection: View {
     @State private var conversationSidebar: DefaultsValueModel<Bool>
     @State private var extensions: DefaultsValueModel<Bool>
     @State private var customSidebars: DefaultsValueModel<Bool>
-    @State private var remoteTmux: DefaultsValueModel<Bool>
-    @State private var remoteTmuxNewWorkspaceOnHost: DefaultsValueModel<Bool>
-    @State private var remoteTmuxOriginColors: DefaultsValueModel<Bool>
-    @State private var remoteTmuxOriginHostTitles: DefaultsValueModel<Bool>
     @State private var workspaceTodoControls: DefaultsValueModel<Bool>
     @State private var clickByHint: DefaultsValueModel<Bool>
     @State private var workspaceTodosChecklistStyle: DefaultsValueModel<WorkspaceTodoChecklistStyle>
@@ -26,10 +22,6 @@ public struct BetaFeaturesSection: View {
         _conversationSidebar = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.conversationSidebar))
         _extensions = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.extensions))
         _customSidebars = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.customSidebars))
-        _remoteTmux = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.remoteTmux))
-        _remoteTmuxNewWorkspaceOnHost = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.remoteTmuxNewWorkspaceOnHost))
-        _remoteTmuxOriginColors = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.remoteTmuxOriginColors))
-        _remoteTmuxOriginHostTitles = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.remoteTmuxOriginHostTitles))
         _workspaceTodoControls = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.workspaceTodoControls))
         _clickByHint = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.windowHints))
         _workspaceTodosChecklistStyle = State(initialValue: DefaultsValueModel(store: defaultsStore, key: catalog.betaFeatures.workspaceTodosChecklistStyle))
@@ -50,14 +42,6 @@ public struct BetaFeaturesSection: View {
                 extensionsRow
                 SettingsCardDivider()
                 customSidebarsRow
-                SettingsCardDivider()
-                remoteTmuxRow
-                SettingsCardDivider()
-                remoteTmuxNewWorkspaceOnHostRow
-                SettingsCardDivider()
-                remoteTmuxOriginColorsRow
-                SettingsCardDivider()
-                remoteTmuxOriginHostTitlesRow
                 SettingsCardDivider()
                 workspaceTodoControlsRow
                 SettingsCardDivider()
@@ -81,10 +65,6 @@ public struct BetaFeaturesSection: View {
             conversationSidebar,
             extensions,
             customSidebars,
-            remoteTmux,
-            remoteTmuxNewWorkspaceOnHost,
-            remoteTmuxOriginColors,
-            remoteTmuxOriginHostTitles,
             workspaceTodoControls,
             workspaceTodosChecklistStyle,
             clickByHint,
@@ -206,72 +186,6 @@ public struct BetaFeaturesSection: View {
                 .controlSize(.small)
                 .disabled(customSidebarsManagedByPolicy)
                 .accessibilityIdentifier("SettingsBetaCustomSidebarsToggle")
-        }
-    }
-
-    @ViewBuilder
-    private var remoteTmuxRow: some View {
-        SettingsCardRow(
-            configurationReview: .settingsOnly,
-            searchAnchorID: "setting:betaFeatures:remoteTmux",
-            String(localized: "settings.betaFeatures.remoteTmux", defaultValue: "Remote tmux"),
-            subtitle: String(localized: "settings.betaFeatures.remoteTmux.subtitle", defaultValue: "Shows tmux sessions on remote hosts as workspaces in the sidebar. The sessions keep running after cmux quits.")
-        ) {
-            Toggle("", isOn: Binding(get: { remoteTmux.current }, set: { remoteTmux.set($0) }))
-                .labelsHidden()
-                .controlSize(.small)
-                .accessibilityIdentifier("SettingsBetaRemoteTmuxToggle")
-        }
-    }
-
-    @ViewBuilder
-    private var remoteTmuxNewWorkspaceOnHostRow: some View {
-        SettingsCardRow(
-            configurationReview: .settingsOnly,
-            searchAnchorID: "setting:betaFeatures:remoteTmuxNewWorkspaceOnHost",
-            String(localized: "settings.betaFeatures.remoteTmuxNewWorkspaceOnHost", defaultValue: "New Workspace on the remote host"),
-            subtitle: remoteTmuxNewWorkspaceOnHost.current
-                ? String(localized: "settings.betaFeatures.remoteTmuxNewWorkspaceOnHost.subtitleOn", defaultValue: "With a remote tmux workspace selected, New Workspace starts a tmux session on that workspace's host. New Local Workspace opens a local one.")
-                : String(localized: "settings.betaFeatures.remoteTmuxNewWorkspaceOnHost.subtitleOff", defaultValue: "New Workspace always opens a local workspace, even with a remote tmux workspace selected.")
-        ) {
-            Toggle("", isOn: Binding(get: { remoteTmuxNewWorkspaceOnHost.current }, set: { remoteTmuxNewWorkspaceOnHost.set($0) }))
-                .labelsHidden()
-                .controlSize(.small)
-                .accessibilityIdentifier("SettingsBetaRemoteTmuxNewWorkspaceOnHostToggle")
-        }
-    }
-
-    @ViewBuilder
-    private var remoteTmuxOriginColorsRow: some View {
-        SettingsCardRow(
-            configurationReview: .json("remoteTmux.beta.originColors.enabled"),
-            searchAnchorID: "setting:betaFeatures:remoteTmuxOriginColors",
-            String(localized: "settings.betaFeatures.remoteTmuxOriginColors", defaultValue: "Remote host colors"),
-            subtitle: remoteTmuxOriginColors.current
-                ? String(localized: "settings.betaFeatures.remoteTmuxOriginColors.subtitleOn", defaultValue: "Tints each remote workspace's sidebar row with a stable per-host color so servers are easy to tell apart. Your manual workspace color always wins.")
-                : String(localized: "settings.betaFeatures.remoteTmuxOriginColors.subtitleOff", defaultValue: "Leaves remote workspaces without an origin color until you enable it here.")
-        ) {
-            Toggle("", isOn: Binding(get: { remoteTmuxOriginColors.current }, set: { remoteTmuxOriginColors.set($0) }))
-                .labelsHidden()
-                .controlSize(.small)
-                .accessibilityIdentifier("SettingsBetaRemoteTmuxOriginColorsToggle")
-        }
-    }
-
-    @ViewBuilder
-    private var remoteTmuxOriginHostTitlesRow: some View {
-        SettingsCardRow(
-            configurationReview: .json("remoteTmux.beta.originHostTitles.enabled"),
-            searchAnchorID: "setting:betaFeatures:remoteTmuxOriginHostTitles",
-            String(localized: "settings.betaFeatures.remoteTmuxOriginHostTitles", defaultValue: "Remote host names on duplicate titles"),
-            subtitle: remoteTmuxOriginHostTitles.current
-                ? String(localized: "settings.betaFeatures.remoteTmuxOriginHostTitles.subtitleOn", defaultValue: "When workspaces share a title, shows each remote one's host after the title, leaving off the domain the hosts share.")
-                : String(localized: "settings.betaFeatures.remoteTmuxOriginHostTitles.subtitleOff", defaultValue: "Leaves duplicate workspace titles as they are until you enable it here.")
-        ) {
-            Toggle("", isOn: Binding(get: { remoteTmuxOriginHostTitles.current }, set: { remoteTmuxOriginHostTitles.set($0) }))
-                .labelsHidden()
-                .controlSize(.small)
-                .accessibilityIdentifier("SettingsBetaRemoteTmuxOriginHostTitlesToggle")
         }
     }
 }

@@ -13,8 +13,7 @@ import Foundation
 /// restoring their own session is a continuation of their original explicit opt-in.
 /// The claude-teams orphan-respawn path (`launcherResolution`) deliberately has no
 /// observed-mode input: an orphaned teammate pane whose parent session is gone is
-/// not a fresh permission opt-in and must fall back to Claude's own prompts
-/// (see `CMUXCLI+TmuxCompatSupport.tmuxClaudeTeamsRespawnEnvironment`).
+/// not a fresh permission opt-in and must fall back to Claude's own prompts.
 /// https://github.com/manaflow-ai/cmux/issues/8066
 extension AgentResumeArgv {
     /// The `--permission-mode` values the Claude CLI accepts. Observed state is

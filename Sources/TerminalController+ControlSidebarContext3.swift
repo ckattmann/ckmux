@@ -155,8 +155,6 @@ extension TerminalController {
         ) {
         case .created(let panel):
             return .created(panel.id)
-        case .routedToRemote:
-            return .routedToRemote
         case .failed:
             return .failed
         }

@@ -87,28 +87,6 @@ struct ControlCommandExecutionPolicyTests {
         }
     }
 
-    @Test func remoteTmuxTestMethodsOnlyRunOnWorkerInDebugBuilds() {
-        for method in [
-            "remote.tmux.test_exec", "remote.tmux.test_set_frame",
-            "remote.tmux.test_perturb_divider",
-        ] {
-            let policy = ControlCommandExecutionPolicy(forMethod: method)
-#if DEBUG
-            #expect(policy == .socketWorker(mainThreadCallable: false), "\(method)")
-#else
-            #expect(policy == .mainActor, "\(method)")
-#endif
-        }
-    }
-
-    @Test func remoteTmuxWindowRunsOnTheReleaseWorkerLane() {
-        #expect(ControlCommandExecutionPolicy.socketWorkerMethods.contains("remote.tmux.window"))
-        #expect(
-            ControlCommandExecutionPolicy(forMethod: "remote.tmux.window")
-                == .socketWorker(mainThreadCallable: false)
-        )
-    }
-
     @Test func windowCaptureRunsOnTheWorkerAndIsNotMainThreadCallable() {
         // A recording samples the window for as long as the clip lasts, and a
         // still waits on the same capture once, so these verbs must never be

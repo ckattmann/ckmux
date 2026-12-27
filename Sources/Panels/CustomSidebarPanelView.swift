@@ -133,7 +133,7 @@ struct CustomSidebarPanelView: View {
     @ViewBuilder
     private var focusFlashOverlay: some View {
         if shouldAnimateFocusFlash, let focusFlashStartedAt {
-            TimelineView(TmuxWorkspacePaneFlashTimelineSchedule(startDate: focusFlashStartedAt)) { timeline in
+            TimelineView(WorkspacePaneFlashTimelineSchedule(startDate: focusFlashStartedAt)) { timeline in
                 WorkspaceAttentionFlashRingView(
                     opacity: FocusFlashPattern.current.opacity(at: timeline.date.timeIntervalSince(focusFlashStartedAt))
                 )

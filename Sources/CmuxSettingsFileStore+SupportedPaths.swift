@@ -214,10 +214,5 @@ extension CmuxSettingsFileStore {
         "extensions.beta.enabled",
         "windowHints.beta.enabled",
         "customSidebars.beta.enabled",
-        "remoteTmux.beta.enabled",
-        "remoteTmux.multiplexer.beta.enabled",
-        "remoteTmux.beta.newWorkspaceOnHost.enabled",
-        "remoteTmux.beta.originHostTitles.enabled",
-        "remoteTmux.beta.originColors.enabled",
     ]
 }

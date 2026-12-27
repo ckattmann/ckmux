@@ -35,47 +35,6 @@ struct LocalSessionAttachProfile {
     let workspaceCreateFailed: (_ sessionName: String) -> String
     let attached: (_ sessionName: String, _ surfaceID: String?) -> String
 
-    static var localTmux: LocalSessionAttachProfile {
-        LocalSessionAttachProfile(
-            mode: "local-tmux",
-            workspaceTitlePrefix: "tmux:",
-            clientProcessName: "tmux",
-            workspaceNotFound: {
-                String(localized: "cli.localTmux.error.workspaceNotFound", defaultValue: "local-tmux workspace target was not found")
-            },
-            workspaceRequiredForTarget: {
-                String(localized: "cli.localTmux.error.workspaceRequiredForTarget", defaultValue: "local-tmux pane or surface targets require a workspace")
-            },
-            livenessUnavailable: {
-                String(localized: "cli.localTmux.error.livenessUnavailable", defaultValue: "local-tmux could not verify the existing surface; no new client was created")
-            },
-            targetNotFound: { target, raw in
-                let label = switch target {
-                case .pane: String(localized: "cli.localTmux.target.pane", defaultValue: "pane")
-                case .surface: String(localized: "cli.localTmux.target.surface", defaultValue: "surface")
-                }
-                return String.localizedStringWithFormat(
-                    String(localized: "cli.localTmux.error.targetNotFound", defaultValue: "local-tmux could not resolve %@ target %@"),
-                    label,
-                    raw
-                )
-            },
-            workspaceCreateFailed: { sessionName in
-                String.localizedStringWithFormat(
-                    String(localized: "cli.localTmux.error.workspaceCreateFailed", defaultValue: "local-tmux could not create a workspace for %@"),
-                    sessionName
-                )
-            },
-            attached: { sessionName, surfaceID in
-                String.localizedStringWithFormat(
-                    String(localized: "cli.localTmux.output.attached", defaultValue: "OK session=%@ surface=%@ mode=local-tmux"),
-                    sessionName,
-                    surfaceID ?? String(localized: "cli.localTmux.state.unknown", defaultValue: "unknown")
-                )
-            }
-        )
-    }
-
     static var localZellij: LocalSessionAttachProfile {
         LocalSessionAttachProfile(
             mode: "local-zellij",

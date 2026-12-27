@@ -29,14 +29,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
     ///
     /// - Parameter method: The trimmed method name.
     public init(forMethod method: String) {
-#if DEBUG
-        if method == "remote.tmux.test_exec" || method == "remote.tmux.test_set_frame"
-            || method == "remote.tmux.test_perturb_divider"
-            || method == "remote.tmux.root_frames" {
-            self = .socketWorker(mainThreadCallable: false)
-            return
-        }
-#endif
         if method.hasPrefix("remotes.") || method.hasPrefix("aiAccounts.")
             || method.hasPrefix("coderouter.") || Self.socketWorkerMethods.contains(method) {
             self = .socketWorker(
@@ -182,13 +174,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // mutation takes one synchronous controlResolveOnMain hop.
         "workspace.remote.terminal_session_launching",
         "workspace.remote.terminal_session_connected",
-        "remote.tmux.sessions",
-        "remote.tmux.attach",
-        "remote.tmux.detach",
-        "remote.tmux.state",
-        "remote.tmux.attach_progress",
-        "remote.tmux.mirror", "remote.tmux.window",
-        "remote.tmux.pane_grids", "remote.tmux.pane_surfaces",
         "sidebar.custom.validate",
         "sidebar.custom.reload",
         "sidebar.custom.select",

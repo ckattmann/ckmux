@@ -73,59 +73,5 @@ public struct BetaFeaturesCatalogSection: SettingCatalogSection {
         userDefaultsKey: "sidebarWorkspaceTodosChecklistStyle"
     )
 
-    /// Remote tmux: mirror a remote host's tmux sessions in the cmux sidebar
-    /// over `ssh … tmux -CC` (iTerm2-style control mode). Sessions appear as
-    /// sidebar workspaces, tmux windows as tabs, and tmux panes as splits;
-    /// create/close propagate to the remote, while quitting cmux leaves the
-    /// remote tmux server running for resume. Defaults off; while off, every
-    /// remote-tmux entry point and socket command is gated out so the local
-    /// terminal path is unaffected.
-    public let remoteTmux = DefaultsKey<Bool>(
-        id: "remoteTmux.beta.enabled",
-        defaultValue: false,
-        userDefaultsKey: "remoteTmux.beta.enabled"
-    )
-
-    /// New Workspace on the remote host: with a remote tmux workspace selected, New
-    /// Workspace creates a tmux session on that workspace's host and New Local Workspace
-    /// is offered for local work. Defaults off; while off, New Workspace always creates a
-    /// local workspace.
-    public let remoteTmuxNewWorkspaceOnHost = DefaultsKey<Bool>(
-        id: "remoteTmux.beta.newWorkspaceOnHost.enabled",
-        defaultValue: false,
-        userDefaultsKey: "remoteTmux.beta.newWorkspaceOnHost.enabled"
-    )
-
-    /// Aggregates all of a host's sessions through one shared `tmux -CC` connection
-    /// (required for hosts that permit a single concurrent SSH connection) instead of
-    /// one connection per session. The workspace model is identical either way.
-    /// Defaults off; while off, the per-session GA transport is used.
-    public let remoteTmuxMultiplexer = DefaultsKey<Bool>(
-        id: "remoteTmux.multiplexer.beta.enabled",
-        defaultValue: false,
-        userDefaultsKey: "remoteTmux.multiplexer.beta.enabled"
-    )
-
-
-    /// Remote host origin colors: tint each remote workspace's sidebar row and
-    /// tab with a stable per-host color (hashed from the host name into a palette
-    /// picked to stay distinguishable, collisions taking the next color) so servers are easy
-    /// to tell apart and a given host shows the same color in every window. A
-    /// user's manual workspace color always wins. Defaults off; while off, remote
-    /// workspaces render with no origin tint.
-    public let remoteTmuxOriginColors = DefaultsKey<Bool>(
-        id: "remoteTmux.beta.originColors.enabled",
-        defaultValue: false,
-        userDefaultsKey: "remoteTmux.beta.originColors.enabled"
-    )
-
-    /// Remote host names on duplicate titles: when sidebar workspaces share a title and come from
-    /// different places, show each remote one's host after its title, leaving off the domain the
-    /// hosts share. Defaults off; while off, titles show as they are.
-    public let remoteTmuxOriginHostTitles = DefaultsKey<Bool>(
-        id: "remoteTmux.beta.originHostTitles.enabled",
-        defaultValue: false,
-        userDefaultsKey: "remoteTmux.beta.originHostTitles.enabled"
-    )
     public init() {}
 }

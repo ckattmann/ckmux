@@ -109,8 +109,6 @@ extension ControlCommandCoordinator {
             return "ERROR: Pane not found"
         case .created(let id):
             return "OK \(id.uuidString)"
-        case .routedToRemote:
-            return "OK routed-to-remote-tmux"
         }
     }
 

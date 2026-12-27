@@ -50,7 +50,7 @@ struct LocalZellijCommandBuilder {
     /// token from the record's UUID. zellij lists exited sessions from a cache
     /// shared with the user's other zellij sessions, so a bare name cannot show
     /// that a listed session was started by this profile; the token can.
-    static func zellijSessionName(for record: LocalTmuxSessionRecord) -> String {
+    static func zellijSessionName(for record: LocalSessionRecord) -> String {
         "\(record.name)-\(record.id.uuidString.prefix(8).lowercased())"
     }
 
@@ -166,7 +166,7 @@ struct LocalZellijSessionListParser {
     private static let emptyListingMessage = "No active zellij sessions found"
 
     /// Returns `nil` when the listing failed and liveness is unknown.
-    func sessions(_ result: LocalTmuxProcessResult) -> [Session]? {
+    func sessions(_ result: LocalSessionProcessResult) -> [Session]? {
         guard !result.outputWasTruncated else { return nil }
         guard result.succeeded else {
             // zellij exits 1 with this message when nothing is listed.

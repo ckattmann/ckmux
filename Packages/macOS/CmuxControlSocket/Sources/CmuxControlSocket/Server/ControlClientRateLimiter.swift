@@ -10,8 +10,7 @@ public actor ControlClientRateLimiter {
     /// Token-bucket tuning values.
     public struct Configuration: Sendable, Equatable {
         /// Number of polling requests admitted immediately for a new client.
-        /// The default covers the current tmux compatibility read fan-out;
-        /// refill still bounds sustained polling.
+        /// Refill still bounds sustained polling.
         public let burst: Int
         /// Nanoseconds required to refill one token.
         public let refillIntervalNanoseconds: UInt64

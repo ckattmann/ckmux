@@ -1,10 +1,6 @@
 #if DEBUG
 extension TerminalController {
     nonisolated static let v2DebugMethodNames: [String] = [
-        "remote.tmux.test_exec",
-        "remote.tmux.test_set_frame",
-        "remote.tmux.test_perturb_divider",
-        "remote.tmux.sizing_settled",
         "debug.shortcut.set",
         "debug.shortcut.simulate",
         "debug.terminal_overview.toggle",

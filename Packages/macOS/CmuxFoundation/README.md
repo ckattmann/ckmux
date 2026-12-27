@@ -19,8 +19,6 @@ so call sites read naturally (`value.javaScriptStringLiteral`, not `f(value)`).
 - `SSHAgentSocketResolver` — OpenSSH option parsing and SSH agent socket path normalization.
 - `MoshTerminalCommandBuilder` — a pure Mosh startup-command builder with explicit SSH fallback.
 - `MoshRemoteIPMode` — the address-discovery mode selected for a Mosh connection.
-- `RemoteTmuxCommandBuilder` — shared remote `tmux` resolution and argv preservation.
-- `WorkspaceRemoteTerminalProfile` — durable shell-or-named-tmux terminal intent.
 - `WorkspaceRemoteTerminalTransport` — the persisted SSH-or-Mosh interactive terminal preference.
 - `SentryNoiseFilter` — shared classification for expected CLI socket lifecycle failures,
   including structured `unavailable` replies and typed missing socket paths.
@@ -63,14 +61,6 @@ let command = MoshTerminalCommandBuilder(
     remoteBootstrapInstallFailedMessage: "Remote bootstrap install failed; using SSH.",
     remoteMoshAddressFallbackMessage: "Remote SSH address is unusable; using local Mosh resolution."
 ).command()
-```
-
-Transport and terminal program are orthogonal values, so a Mosh workspace can durably
-restore a named tmux session without moving daemon or proxy traffic away from SSH:
-
-```swift
-let profile = WorkspaceRemoteTerminalProfile(kind: .tmux, tmuxSessionName: "agent-main")
-let remoteArguments = profile?.remoteCommandArguments
 ```
 
 Codex hook edits are pure transforms; callers own the file read/write boundary:

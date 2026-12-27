@@ -47,7 +47,7 @@ public struct WorkspaceSessionRestorePolicyService<Binding: WorkspaceSurfaceResu
         tmuxStartCommand: String? = nil,
         hasResumeStartupWork: Bool = false
     ) -> Bool {
-        !hasRestorableAgent && restorableTmuxStartCommand(tmuxStartCommand) == nil && !hasResumeStartupWork
+        !hasRestorableAgent && localSessionStartCommand(tmuxStartCommand) == nil && !hasResumeStartupWork
     }
 
     /// Returns whether a restored remote workspace should auto-connect.
@@ -166,24 +166,16 @@ public struct WorkspaceSessionRestorePolicyService<Binding: WorkspaceSurfaceResu
         return effectiveBinding
     }
 
-    /// Returns a restorable tmux start command when the command launches an OMX HUD.
-    public func restorableTmuxStartCommand(_ rawCommand: String?) -> String? {
-        WorkspaceHermesAgentCommandBootstrapper(
-            hermesCodexEnvironment: hermesCodexEnvironment
-        ).restorableTmuxStartCommand(rawCommand)
-    }
-
-    /// Returns a cmux-generated local-tmux or local-zellij attach command, if present.
+    /// Returns a cmux-generated local-zellij attach command, if present.
     ///
     /// Local session ownership takes precedence over agent resume metadata: the
-    /// agent process is already alive inside the durable tmux or zellij server
+    /// agent process is already alive inside the durable zellij server
     /// and must not be started a second time during GUI restore.
     ///
     /// - Parameter rawCommand: The persisted terminal startup command.
     /// - Returns: The validated attach command, or `nil` for ordinary commands.
-    public func localTmuxStartCommand(_ rawCommand: String?) -> String? {
-        LocalTmuxRestoreCommandPolicy().restorableCommand(rawCommand)
-            ?? LocalZellijRestoreCommandPolicy().restorableCommand(rawCommand)
+    public func localSessionStartCommand(_ rawCommand: String?) -> String? {
+        LocalZellijRestoreCommandPolicy().restorableCommand(rawCommand)
     }
 
     /// Returns whether terminal scrollback should be persisted when closing/restoring.

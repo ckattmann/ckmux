@@ -103,7 +103,6 @@ final class TerminalPanel: Panel, ObservableObject {
     /// Set by the owning workspace while `agentWakeFailure` is shown.
     var onRequestAgentWakeRetry: (() -> Void)?
     var onDismissAgentWakeFailure: (() -> Void)?
-    var onRequestWorkspacePaneFlash: ((WorkspaceAttentionFlashReason) -> Void)?
     var onRequestAgentHibernationResume: ((Bool) -> Bool)?
     var onRequestAgentHibernationTerminationRetry: (() -> Void)?
     /// Optional owner hook for a manual mirror that becomes the active pane.
@@ -801,16 +800,7 @@ final class TerminalPanel: Panel, ObservableObject {
         }
         attentionFlashActiveUntil = now + FocusFlashPattern.current.duration
 
-        switch TmuxOverlayExperimentSettings.target() {
-        case .bonsplitPane:
-            if let onRequestWorkspacePaneFlash {
-                onRequestWorkspacePaneFlash(reason)
-                return
-            }
-            hostedView.triggerFlash(style: style)
-        case .surface, .tmuxActivePane:
-            hostedView.triggerFlash(style: style)
-        }
+        hostedView.triggerFlash(style: style)
     }
 
     func applyWindowBackgroundIfActive() {
