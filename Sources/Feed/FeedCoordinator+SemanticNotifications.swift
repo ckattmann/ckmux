@@ -37,7 +37,7 @@ extension FeedCoordinator {
         let request = TerminalNotificationPolicyRequest(tabId: target.tabId,
             surfaceId: liveSurfaceID, retargetsToLiveSurfaceOwner: true,
             correlationKey: requestId, title: title, subtitle: subtitle, body: body,
-            cwd: event.cwd, isAppFocused: AppFocusState.isAppFocused(), isFocusedPanel: false,
+            cwd: event.cwd, isAppFocused: AppFocusState.isAppFocusedForNotificationDelivery(), isFocusedPanel: false,
             agent: TerminalNotificationPolicyAgentContext(kind: event.source,
                 category: "needs-permission", pending: false, isSubagent: false, sessionId: input.sessionID), soundContext: soundContext)
         guard AgentJournalLifecycleCenter.notificationRequestIsCurrent(request) else { return false }

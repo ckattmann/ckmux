@@ -1775,7 +1775,7 @@ private func makeFeedNotificationPolicyContext(
                 cwd: cwd,
                 configPath: nil,
                 hookId: nil,
-                appFocused: AppFocusState.isAppFocused(),
+                appFocused: AppFocusState.isAppFocusedForNotificationDelivery(),
                 focusedPanel: false,
                 soundContext: soundContext
             ),

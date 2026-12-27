@@ -16,7 +16,7 @@ extension FeedCoordinator {
         // observe the same application-focus policy. Tests and debug tooling
         // configure that resolver through ``AppFocusState`` itself rather than
         // coupling this production lane to Feed-only test hooks.
-        let appFocused = AppFocusState.isAppFocused()
+        let appFocused = AppFocusState.isAppFocusedForNotificationDelivery()
         let soundWhenFocused = NotificationSoundSettings.soundWhenFocused()
 
         let resolved = await resolveAttentionTarget(event: event)

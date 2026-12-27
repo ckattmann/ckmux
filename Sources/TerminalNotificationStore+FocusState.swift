@@ -39,7 +39,7 @@ extension TerminalNotificationStore {
             ?? appDelegate?.tabManager
         let focusedSurfaceId = tabManager?.focusedSurfaceId(for: tabId)
         return NotificationFocusState(
-            isAppFocused: AppFocusState.isAppFocused(),
+            isAppFocused: AppFocusState.isAppFocusedForNotificationDelivery(),
             isActiveTab: tabManager?.selectedTabId == tabId,
             isFocusedSurface: surfaceId == nil || focusedSurfaceId == surfaceId,
             workspace: tabManager?.workspacesById[tabId],

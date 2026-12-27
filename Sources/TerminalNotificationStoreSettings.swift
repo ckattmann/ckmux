@@ -1,4 +1,5 @@
 import AppKit
+import CmuxNotifications
 import Foundation
 
 // Settings and focus helpers the notification store reads. Extracted from
@@ -87,6 +88,15 @@ enum AppFocusState {
         return false
     }
 
+    static var notificationUserPresence = NotificationUserPresence()
+
+    /// Focus as notification delivery sees it: an idle user is not looking at the pane.
+    static func isAppFocusedForNotificationDelivery() -> Bool {
+        if let overrideIsFocused {
+            return overrideIsFocused
+        }
+        return notificationUserPresence.isAppFocusedForDelivery(isAppFocused: isAppFocused())
+    }
 }
 
 enum NotificationAuthorizationState: Equatable, Sendable {
