@@ -163,7 +163,7 @@ extension Workspace {
         Self.surfaceKind(for: panel.panelType)
     }
 
-    /// Surface-kind mapping used by snapshots and mobile mapping parity tests.
+    /// Surface-kind mapping used by snapshots.
     static func surfaceKind(for panelType: PanelType) -> String {
         switch panelType {
         case .terminal:
@@ -192,8 +192,6 @@ extension Workspace {
             return SurfaceKind.coderouterGuide.rawValue
         case .notifications:
             return SurfaceKind.notifications.rawValue
-        case .mobilePairing:
-            return SurfaceKind.mobilePairing.rawValue
         case .accountSignIn:
             return SurfaceKind.accountSignIn.rawValue
         case .chief:

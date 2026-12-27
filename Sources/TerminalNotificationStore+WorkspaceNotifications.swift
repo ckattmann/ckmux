@@ -19,13 +19,6 @@ extension TerminalNotificationStore {
     /// and in-flight policy work stay as they are, so reading the workspace's own
     /// notifications cannot swallow another pane's unread state.
     func markWorkspaceLevelNotificationsRead(forTabId tabId: UUID) {
-        // `.surface` with a nil surface covers exactly the workspace-level
-        // records, so rows placed at the workspace level are acknowledged
-        // too, including ones that never became a local record.
-        // History keeps records the active list has already dropped, so the feed
-        // is marked by target while the active notifications are marked by id:
-        // that is the path which also withdraws their delivered Mac banners.
-        notificationFeedHistory.markRead(inWorkspace: tabId, surfaceId: nil)
         let activeIDs = Set(
             notifications.lazy
                 .filter { !$0.isRead && $0.matches(tabId: tabId, surfaceId: nil) }

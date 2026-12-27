@@ -1,5 +1,5 @@
 import AppKit
-import CMUXMobileCore
+import CmuxTerminal
 import CmuxFoundation
 import Foundation
 import os

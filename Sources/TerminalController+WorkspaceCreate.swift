@@ -20,9 +20,6 @@ extension TerminalController {
         return (trimmed as NSString).expandingTildeInPath
     }
 
-    // Shared workspace-create implementation: the workspace.create command moved
-    // to ControlCommandCoordinator, but v2MobileWorkspaceCreate still drives
-    // this body for the mobile data-plane create path.
     func v2WorkspaceCreate(
         params: [String: Any],
         tabManager resolvedTabManager: TabManager? = nil,

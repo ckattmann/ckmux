@@ -14,7 +14,7 @@ extension VerticalTabsSidebar {
         case .rightSidebarTool:
             return .rightSidebarTool
         case .customSidebar, .simulator, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications,
-             .mobilePairing, .accountSignIn, .chief:
+             .accountSignIn, .chief:
             return .unknown
         case .agentSession:
             return .agentSession

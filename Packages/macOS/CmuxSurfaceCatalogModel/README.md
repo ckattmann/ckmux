@@ -1,6 +1,6 @@
 # CmuxSurfaceCatalogModel
 
-The surface catalog's value types: the vocabulary shared by `SurfaceCatalog`, the socket commands and the CLI. Pure `Hashable`/`Codable`/`Sendable` values. No app imports; depends on `CmuxCore`, `CMUXDebugLog` and `CMUXMobileCore` (for device-ID canonicalization).
+The surface catalog's value types: the vocabulary shared by `SurfaceCatalog`, the socket commands and the CLI. Pure `Hashable`/`Codable`/`Sendable` values. No app imports; depends on `CmuxCore` and `CMUXDebugLog`.
 
 ```swift
 import CmuxSurfaceCatalogModel

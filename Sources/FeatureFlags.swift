@@ -1,4 +1,3 @@
-import CMUXMobileCore
 import CmuxSettings
 import Foundation
 import Observation
@@ -28,22 +27,14 @@ import os
 final class CmuxFeatureFlags {
     static let shared = CmuxFeatureFlags(publishesOffMainSnapshot: true)
 
-    private static let mobileConnectButtonDefault = false
     private static let sidebarAccountButtonDefault = true
 
     private static let agentChatUIDefault = false
-    #if DEBUG
-    private nonisolated static let mobileWorkspaceChangesDefault = true
-    #else
-    private nonisolated static let mobileWorkspaceChangesDefault = false
-    #endif
     private static let sidebarWorkspaceAgentSpinnerDefault = false
     private static let computerUseUXDefault = true
     private nonisolated static let simulatorDefault = true
     private static let workspaceTodoControlsDefault = false
     private static let appKitSidebarListDefault = true
-    private static let mobileTerminalFilesChipDefault = true
-    private nonisolated static let mobileTaskComposerDefault = true
     private static let goPlanDefault = false
     private static let agentInboxQuickViewDefault = false
     private nonisolated static let conversationSidebarDefault = false
@@ -73,53 +64,11 @@ final class CmuxFeatureFlags {
         defaultWhenUnavailable: CmuxFeatureFlags.appKitSidebarListDefault
     )
 
-    // FLAG(key: mobile-workspace-changes-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2027-01-19, defaultWhenUnavailable: false)
-    // Serves the iOS diff viewer: advertises workspace.changes.v1 to phones
-    // and answers the mobile.workspace.changes.* RPCs behind it. Every iOS
-    // entry point (workspace-row chip, toolbar button, one-time hint, Changes
-    // sheet, summary polling) feature-detects on that capability, so this one
-    // Mac-side flag turns the whole feature off end to end. Release builds
-    // keep it off until the PostHog flag enables it; DEBUG keeps it on for
-    // dogfood.
-    nonisolated static let mobileWorkspaceChangesFlag = CmuxFeatureFlagDefinition(
-        key: "mobile-workspace-changes-enabled-release",
-        title: String(
-            localized: "featureFlags.mobileWorkspaceChanges.title",
-            defaultValue: "Mobile diff viewer"
-        ),
-        flagDescription: String(
-            localized: "featureFlags.mobileWorkspaceChanges.description",
-            defaultValue: "Serves workspace diffs to paired phones: the iOS changes chip, toolbar button, and Changes sheet."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.mobileWorkspaceChangesDefault
-    )
-
-    // FLAG(key: ios-artifact-chip-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2027-02-01, defaultWhenUnavailable: true)
-    // Controls the fully integrated terminal Files chip on iOS. The enabled
-    // fallback preserves the shipping behavior when PostHog is unavailable;
-    // a remote false value is the emergency kill switch.
-    static let mobileTerminalFilesChipFlag = CmuxFeatureFlagDefinition(
-        key: "ios-artifact-chip-enabled-release",
-        title: String(
-            localized: "featureFlags.mobileTerminalFilesChip.title",
-            defaultValue: "Mobile terminal Files chip"
-        ),
-        flagDescription: String(
-            localized: "featureFlags.mobileTerminalFilesChip.description",
-            defaultValue: "Shows the Files chip over iOS terminals and runs its visible-path count scan."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.mobileTerminalFilesChipDefault
-    )
-
     // FLAG(key: simulator-enabled-release, owner: lawrencecchen,
     //      reviewBy: 2027-02-16, defaultWhenUnavailable: true)
     // Controls every Simulator entrypoint and active pane. The enabled
     // fallback preserves access when PostHog is unavailable, while the
-    // remote value provides a release kill switch. Declared nonisolated so
-    // the mobile host's off-main capability list can gate the advertised
-    // simulator capabilities on the same flag as RPC dispatch.
+    // remote value provides a release kill switch.
     nonisolated static let simulatorFlag = CmuxFeatureFlagDefinition(
         key: "simulator-enabled-release",
         title: String(
@@ -131,25 +80,6 @@ final class CmuxFeatureFlags {
             defaultValue: "Enables iPhone and iPad Simulator panes, commands, and automation."
         ),
         defaultWhenUnavailable: CmuxFeatureFlags.simulatorDefault
-    )
-
-    // FLAG(key: mobile-task-composer-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2026-12-15, defaultWhenUnavailable: true)
-    // Controls the iOS Task Composer from the Mac host. When off, the Mac stops
-    // advertising task-create/model/directory/attachment capabilities and
-    // task-specific RPCs fail with capability_disabled, so paired phones hide
-    // the composer without needing a user-visible Beta toggle.
-    nonisolated static let mobileTaskComposerFlag = CmuxFeatureFlagDefinition(
-        key: "mobile-task-composer-enabled-release",
-        title: String(
-            localized: "featureFlags.mobileTaskComposer.title",
-            defaultValue: "Mobile Task Composer"
-        ),
-        flagDescription: String(
-            localized: "featureFlags.mobileTaskComposer.description",
-            defaultValue: "Enables the iOS New Task composer, including task model discovery, directory picking, and attachment staging."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.mobileTaskComposerDefault
     )
 
     // FLAG(key: go-plan-enabled-release, owner: lawrencecchen,
@@ -228,21 +158,6 @@ final class CmuxFeatureFlags {
             defaultValue: "Labels every clickable control in the window so typing a label clicks it."
         ),
         defaultWhenUnavailable: false
-    )
-
-    // FLAG(key: mobile-connect-button-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2026-12-15, defaultWhenUnavailable: false)
-    // Shows the bottom-left sidebar iPhone button that opens the Tailscale
-    // Pairing workspace. It stays hidden until the remote flag or a
-    // local debug override enables it.
-    static let mobileConnectButtonFlag = CmuxFeatureFlagDefinition(
-        key: "mobile-connect-button-enabled-release",
-        title: String(localized: "featureFlags.mobileConnect.title", defaultValue: "Mobile Pairing button"),
-        flagDescription: String(
-            localized: "featureFlags.mobileConnect.description",
-            defaultValue: "Shows the Mobile Pairing button in the sidebar footer."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.mobileConnectButtonDefault
     )
 
     // FLAG(key: sidebar-account-button-enabled-release, owner: lawrencecchen,
@@ -327,7 +242,6 @@ final class CmuxFeatureFlags {
     // Registry order is used only for remote loading; accessors bind to named definitions.
     static let allFlags: [CmuxFeatureFlagDefinition] = {
         [
-            CmuxFeatureFlags.mobileConnectButtonFlag,
             CmuxFeatureFlags.sidebarAccountButtonFlag,
             CmuxFeatureFlags.agentChatUIFlag,
             CmuxFeatureFlags.sidebarWorkspaceAgentSpinnerFlag,
@@ -335,9 +249,6 @@ final class CmuxFeatureFlags {
             CmuxFeatureFlags.simulatorFlag,
             CmuxFeatureFlags.workspaceTodoControlsFlag,
             CmuxFeatureFlags.appKitSidebarListFlag,
-            CmuxFeatureFlags.mobileWorkspaceChangesFlag,
-            CmuxFeatureFlags.mobileTerminalFilesChipFlag,
-            CmuxFeatureFlags.mobileTaskComposerFlag,
             CmuxFeatureFlags.goPlanFlag,
             CmuxFeatureFlags.agentInboxQuickViewFlag,
             CmuxFeatureFlags.conversationSidebarFlag,
@@ -345,10 +256,6 @@ final class CmuxFeatureFlags {
             CmuxFeatureFlags.windowHintsFlag
         ]
     }()
-
-    var isMobileConnectButtonEnabled: Bool {
-        effectiveValue(for: Self.mobileConnectButtonFlag)
-    }
 
     var isAgentChatUIEnabled: Bool {
         effectiveValue(for: Self.agentChatUIFlag)
@@ -387,9 +294,7 @@ final class CmuxFeatureFlags {
         effectiveValue(for: Self.conversationSidebarFlag)
     }
 
-    /// Effective values mirrored for nonisolated readers: the mobile host
-    /// serves status payloads (which carry the capability list) off the main
-    /// actor. Written only by the shared instance so test instances cannot
+    /// Effective values mirrored for nonisolated readers. Written only by the shared instance so test instances cannot
     /// stomp process-wide state. Before the shared instance exists, readers
     /// get the per-flag compile-time default (fail-closed for release flags).
     private nonisolated static let offMainEffectiveValues = OSAllocatedUnfairLock(

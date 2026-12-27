@@ -2,8 +2,8 @@ import AppKit
 import CmuxSettings
 import Foundation
 
-/// Runtime enforcement for MDM managed policies (`DisableEmbeddedBrowser`,
-/// `DisableRemoteControl`, and `DisableRemoteConnections`):
+/// Runtime enforcement for MDM managed policies (`DisableEmbeddedBrowser`
+/// and `DisableRemoteConnections`):
 /// installs the transition observer and tears down live resources when a
 /// policy activates mid-session.
 extension AppDelegate {
@@ -17,11 +17,6 @@ extension AppDelegate {
             enforceBrowserPolicy: {
             },
             enforceBrowserURLAllowlistPolicy: {
-            },
-            enforceRemoteControlPolicy: {
-                // syncToSettings() tears the mobile host down under the
-                // policy (including live connections) and re-arms it when
-                // the policy lifts.
             },
             enforceIncomingAccessPolicy: {
             },

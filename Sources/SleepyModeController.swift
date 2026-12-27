@@ -5,8 +5,7 @@ import IOKit.pwr_mgt
 import SwiftUI
 
 /// Owns "Sleepy Mode": a cute full-screen keep-awake screensaver. It holds
-/// IOKit power assertions so the Mac (and its display) stay awake — useful for
-/// leaving the Mac running for the cmux iOS app — and covers every screen with
+/// IOKit power assertions so the Mac (and its display) stay awake and covers every screen with
 /// the animated scene.
 ///
 /// It is deliberately NOT a security boundary: a normal macOS app cannot make

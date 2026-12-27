@@ -1,5 +1,4 @@
 import CmuxAppKitSupportUI
-import CMUXMobileCore
 import CmuxFoundation
 import CmuxSurfaceCatalogModel
 import Foundation
@@ -719,8 +718,6 @@ extension Workspace {
             rightSidebarToolSnapshot = nil; agentSessionSnapshot = nil; projectSnapshot = nil
             notificationsPanelSnapshot = SessionNotificationsPanelSnapshot()
         case .extensionBrowser:
-            return nil
-        case .mobilePairing:
             return nil
         case .accountSignIn:
             return nil
@@ -2006,8 +2003,6 @@ extension Workspace {
             return notificationsPanel.id
         case .extensionBrowser:
             return nil
-        case .mobilePairing:
-            return nil
         case .accountSignIn:
             return nil
         default:
@@ -2434,7 +2429,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     @Published var isPinned: Bool = false
     /// Suppresses notification history/recording, unread badges, sound,
-    /// desktop banners, pane flashes, phone forwarding, command hooks, and
+    /// desktop banners, pane flashes, command hooks, and
     /// reorder effects for this workspace. Persisted in the session manifest
     /// so an intentional mute survives relaunch.
     @Published var isMuted: Bool = false
@@ -2608,7 +2603,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// order of panels changes without the panel *set* changing — i.e. a pure
     /// drag-reorder of tabs within or across panes. Membership changes already
     /// fire `$panels`; pure reorders mutate only `bonsplitController` state, which
-    /// is not `@Published`, so observers (e.g. the mobile workspace-list observer)
+    /// is not `@Published`, so observers
     /// would otherwise never learn about a reorder. We gate the bump on an actual
     /// change of `orderedPanelIds` so that divider drags and selection-only events
     /// (which also flow through `didChangeGeometry`) do not fire `objectWillChange`.
@@ -2690,8 +2685,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// Panel ids in bonsplit's spatial order: depth-first over the split tree
     /// (left/top child before right/bottom child), and within each pane in tab
     /// order. This is the on-screen left-to-right, top-to-bottom ordering and is
-    /// the single source of truth for serializing panels (e.g. the mobile
-    /// terminal list) and for detecting reorders. Any panels not currently in
+    /// the single source of truth for serializing panels and for detecting reorders. Any panels not currently in
     /// bonsplit are appended in a stable id order so the list never drops a panel.
     /// Forwards to ``WorkspaceSurfaceListModel/orderedPanelIds``.
     var orderedPanelIds: [UUID] {
@@ -3821,7 +3815,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         _ action: CmuxSurfaceTabBarBuiltInAction
     ) -> Bool {
         switch action {
-        case .mobileConnect: return CmuxFeatureFlags.shared.isMobileConnectButtonEnabled
         case .newAgentChat: return CmuxFeatureFlags.shared.isAgentChatUIEnabled
         case .newSimulator: return CmuxFeatureFlags.shared.isSimulatorEnabled
         default: return true
@@ -5393,7 +5386,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     var isRestorableInSessionSnapshot: Bool {
         if panels.values.contains(where: {
             switch $0.panelType {
-            case .mobilePairing, .accountSignIn:
+            case .accountSignIn:
                 true
             default:
                 false
@@ -10278,8 +10271,6 @@ extension Workspace: BonsplitDelegate {
                     localOnly: true
                 )
             case .newAgentChat: performSurfaceTabBarNewAgentChatAction(presentingWindow: presentingWindow)
-            case .mobileConnect:
-                break
             case .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
                 if let copyAction = builtInAction.terminalCopyAction {
                     // Target the tab selected in the pane whose button was

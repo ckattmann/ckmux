@@ -17,7 +17,7 @@ extension SettingsWindowRoot {
     @ViewBuilder
     func sectionStack(proxy: ScrollViewProxy) -> some View {
         // Top to bottom in ``SettingsSectionMountModel/displayOrder``, the
-        // order sections mount in: Account, App, Themes, Terminal, TextBox, Sleepy Mode, then Mobile,
+        // order sections mount in: Account, App, Themes, Terminal, TextBox, Sleepy Mode, then
         // Devices, Networking, the sidebar sections, Beta Features,
         // Automation, Computer Use, Browser (with embedded Import), Global
         // Hotkey, Keyboard Shortcuts, Workspace Colors, cmux.json, Reset.

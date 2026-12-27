@@ -413,7 +413,6 @@ extension TerminalSurface {
         }
         agentHibernationRuntimeTeardownReservation = nil
         _ = fontSizeLineageSnapshot()
-        mobileViewportFontFitState = nil
         if !runtimeSurfaceSuspendedForAgentHibernation {
             // End the child-process generation at the successful suspension
             // boundary. The registry advances first, synchronously rejecting
@@ -873,9 +872,7 @@ extension TerminalSurface {
         recordRuntimeSurfaceCreation()
         // Install the shared PTY tee so output consumers receive every byte
         // the read thread produces, in order, before the VT parser runs.
-        // Paired iPhones consume these bytes via `terminal.bytes` events
-        // and feed them into their own libghostty surface, guaranteeing
-        // grid parity by construction. The lease is released alongside
+        // The lease is released alongside
         // `surfaceCallbackContext` when the surface tears down.
         mobileByteTeeLease?.release()
         mobileByteTeeLease = byteTee.installTee(on: createdSurface, workspaceID: tabId, surfaceID: id)

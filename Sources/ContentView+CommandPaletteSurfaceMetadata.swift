@@ -30,8 +30,6 @@ extension ContentView {
             return String(localized: "notifications.title", defaultValue: "Notifications")
         case .chief:
             return "Chief"
-        case .mobilePairing:
-            return String(localized: "command.mobileConnect.subtitle", defaultValue: "Tailscale")
         case .accountSignIn:
             return String(localized: "settings.section.account", defaultValue: "Account")
         }
@@ -63,8 +61,6 @@ extension ContentView {
             return ["coderouter", "guide", "help", "cloud", "accounts"]
         case .notifications:
             return ["notifications", "alerts", "feed"]
-        case .mobilePairing:
-            return ContentView.commandPaletteMobileConnectKeywords
         case .accountSignIn:
             return ["account", "auth", "profile", "sign in"]
         case .chief:

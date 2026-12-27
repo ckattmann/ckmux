@@ -54,7 +54,7 @@ struct ControlTerminalSocketTarget {
     }
 
     /// Performs a read-only/internal binding without emitting explicit-input
-    /// notifications (used by mobile VT export and snapshot capture).
+    /// notifications (used by VT export and snapshot capture).
     func performInternalBindingAction(_ action: String) -> Bool {
         guard surface.liveSurfaceForGhosttyAccess(
             reason: "socket.internalBindingAction"

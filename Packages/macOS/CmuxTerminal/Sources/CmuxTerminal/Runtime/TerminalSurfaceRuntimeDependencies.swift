@@ -6,7 +6,7 @@ public import CmuxTerminalCore
 /// `GhosttyApp` statics; later the app's composition root proper) and passed
 /// to every `TerminalSurface` initializer. The bundle replaces the god-file
 /// reach-ups into `GhosttyApp.shared`, `TerminalController.shared`,
-/// `MobileTerminalByteTee.shared`, `RendererRealizationController.shared`,
+/// `RendererRealizationController.shared`,
 /// and `AgentHibernationController.shared`.
 public struct TerminalSurfaceRuntimeDependencies {
     /// The process-wide surface registry.

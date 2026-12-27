@@ -241,7 +241,7 @@ extension PaneDropContainer {
             return .editor
         case .browser, .markdown, .rightSidebarTool, .customSidebar, .simulator,
              .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide,
-             .notifications, .mobilePairing, .accountSignIn, .chief:
+             .notifications, .accountSignIn, .chief:
             return nil
         }
     }

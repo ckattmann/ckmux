@@ -461,7 +461,7 @@ final class HostSettingsActions: SettingsHostActions {
             let (signals, signalContinuation) = AsyncStream<Void>.makeStream(
                 bufferingPolicy: .bufferingNewest(1)
             )
-            let observer = MobileHostStatusObserverToken(
+            let observer = NotificationObserverToken(
                 NotificationCenter.default.addObserver(
                     forName: TerminalNotificationStore.authorizationStatusDidChangeNotification,
                     object: nil,
@@ -613,7 +613,7 @@ final class HostSettingsActions: SettingsHostActions {
                 RightSidebarTabPreferences.didChangeNotification,
                 KeyboardShortcutSettings.didChangeNotification,
             ].map { name in
-                MobileHostStatusObserverToken(
+                NotificationObserverToken(
                     NotificationCenter.default.addObserver(
                         forName: name,
                         object: nil,
@@ -866,7 +866,7 @@ final class HostSettingsActions: SettingsHostActions {
 /// doesn't model `Sendable`; the token is immutable and only hands the opaque
 /// observer back to NotificationCenter's thread-safe removal API. CmuxSettings
 /// has an identical internal token, which isn't `public`, so it's duplicated.
-final class MobileHostStatusObserverToken: @unchecked Sendable {
+final class NotificationObserverToken: @unchecked Sendable {
     private let token: NSObjectProtocol
 
     init(_ token: NSObjectProtocol) {

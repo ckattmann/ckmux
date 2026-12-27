@@ -18,7 +18,6 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
     case workspaceTodo
     case coderouterGuide
     case notifications
-    case mobilePairing
     case accountSignIn
     case chief
 
@@ -55,10 +54,6 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
         }
         if rawValue.lowercased() == Self.notifications.rawValue.lowercased() {
             self = .notifications
-            return
-        }
-        if rawValue.lowercased() == Self.mobilePairing.rawValue.lowercased() {
-            self = .mobilePairing
             return
         }
         if rawValue.lowercased() == Self.accountSignIn.rawValue.lowercased() {

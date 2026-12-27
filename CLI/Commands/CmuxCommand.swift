@@ -168,7 +168,6 @@ struct CmuxCommand: AsyncParsableCommand {
             RPCCommand.self,
             SimulatorCommand.self,
             IOSCommand.self,
-            MobileCommand.self,
             SSHCommand.self,
             MoshCommand.self,
             MoshTmuxCommand.self,

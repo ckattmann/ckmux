@@ -33,7 +33,6 @@ enum SidebarFooterButtonMetrics {
     static let accountAndHelpVisualSize = SidebarFooterCircularIconStyle.standard.pointSize
     static let profilePictureSize = accountAndHelpVisualSize
     static let profileIconSize = accountAndHelpVisualSize
-    static let mobileIconSize: CGFloat = 12
     static let helpIconSize = accountAndHelpVisualSize
     static let hoverOpacity = 0.08
 }
@@ -73,7 +72,6 @@ struct SidebarAccountButtonPresentation: Equatable {
 
 enum SidebarFooterControl: CaseIterable, Equatable {
     case account
-    case mobileConnect
     case help
     case shortcutDiscovery
     case upgrade
@@ -144,11 +142,6 @@ enum SidebarFooterProfileDisplayDebugChoice: String, CaseIterable, Identifiable 
 enum SidebarFooterProfileDisplayDebugSettings {
     static let displayKey = "debug.sidebarFooterProfile.display"
     static let defaultDisplay = SidebarFooterProfileDisplayDebugChoice.picture
-}
-
-enum SidebarFooterMobileIconDebugSettings {
-    static let sizeKey = "debug.sidebarFooterMobileIcon.size"
-    static let defaultSize = Double(SidebarFooterButtonMetrics.mobileIconSize)
 }
 
 enum SidebarFooterHelpIconDebugWeight: String, CaseIterable, Identifiable {
@@ -267,29 +260,6 @@ struct SidebarAccountAvatar: View {
         }
     }
 
-}
-
-struct SidebarMobileConnectButton: View {
-    @EnvironmentObject private var tabManager: TabManager
-    private let title = String(localized: "command.mobileConnect.title", defaultValue: "Open Mobile Pairing")
-#if DEBUG
-    @AppStorage(SidebarFooterMobileIconDebugSettings.sizeKey)
-    private var debugIconSize = SidebarFooterMobileIconDebugSettings.defaultSize
-#endif
-
-    private var iconSize: CGFloat {
-#if DEBUG
-        CGFloat(debugIconSize)
-#else
-        SidebarFooterButtonMetrics.mobileIconSize
-#endif
-    }
-
-    var body: some View {
-        // Hidden under a managed remote-control disable: pairing cannot open
-        // (chokepoint in performMobileConnectWorkspaceAction), so showing the
-        // button would be a dead affordance.
-    }
 }
 
 private struct SidebarFooterIconButtonStyleBody: View {

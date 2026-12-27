@@ -1,7 +1,7 @@
 import CmuxSettings
 import Foundation
 
-/// Settings-file section parsers for file editor, file explorer, agent messages, markdown, mobile, and sidebar workspace-todo options, extracted from `KeyboardShortcutSettingsFileStore.swift`, which sits at its file-length budget.
+/// Settings-file section parsers for file editor, file explorer, agent messages, markdown, and sidebar workspace-todo options, extracted from `KeyboardShortcutSettingsFileStore.swift`, which sits at its file-length budget.
 extension CmuxSettingsFileStore {
     /// Parses canonical beta and integration sections that share legacy
     /// UserDefaults storage with the classic settings importer.
@@ -518,34 +518,6 @@ extension CmuxSettingsFileStore {
             }
         } else if section.keys.contains("maxWidth") {
             logInvalid("markdown.maxWidth", sourcePath: sourcePath)
-        }
-    }
-
-    func parseMobileSection(
-        _ section: [String: Any],
-        sourcePath: String,
-        snapshot: inout ResolvedSettingsSnapshot
-    ) {
-        if section.keys.contains("artifactFolderAccess") {
-            if let raw = jsonString(section["artifactFolderAccess"]),
-               let value = MobileArtifactFolderAccess(rawValue: raw) {
-                let key = SettingCatalog().mobile.artifactFolderAccess
-                snapshot.managedUserDefaults[key.userDefaultsKey] = .string(value.rawValue)
-            } else {
-                logInvalid("mobile.artifactFolderAccess", sourcePath: sourcePath)
-            }
-        }
-        if section.keys.contains("browserTunnel") {
-            guard let tunnel = section["browserTunnel"] as? [String: Any] else {
-                logInvalid("mobile.browserTunnel", sourcePath: sourcePath)
-                return
-            }
-            if let value = jsonBool(tunnel["allowOtherHosts"]) {
-                let key = SettingCatalog().mobile.browserTunnelAllowOtherHosts
-                snapshot.managedUserDefaults[key.userDefaultsKey] = .bool(value)
-            } else if tunnel.keys.contains("allowOtherHosts") {
-                logInvalid("mobile.browserTunnel.allowOtherHosts", sourcePath: sourcePath)
-            }
         }
     }
 }

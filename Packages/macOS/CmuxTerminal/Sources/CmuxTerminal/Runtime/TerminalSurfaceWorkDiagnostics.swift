@@ -1,4 +1,3 @@
-public import CMUXMobileCore
 public import Foundation
 
 /// Injects phase recording without making the terminal package reach into app state.

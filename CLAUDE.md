@@ -4,9 +4,10 @@ Personal, stripped-down fork of cmux (a Ghostty-based macOS terminal). Local ter
 the in-app browser, SSH/remote tmux, cmux Cloud, accounts, iOS/phone pairing, simulator,
 Computer Use, git diff viewer, Chief, Canvas, Sentry/PostHog/Sparkle, remote feature flags,
 feedback composer, menu-bar profiling, sudo broker, terminal import, herdr resume and the app-level
-tests were removed; the SwiftPM package tests remain. Only English localization remains. `Packages/Shared/CMUXMobileCore` survives as a small
-remnant: the terminal render-grid types (used for agent screen detection) and a no-op
-`DiagnosticLog`.
+tests were removed; the SwiftPM package tests remain. Only English localization remains. The terminal
+render-grid types (used for agent screen detection) and a no-op `DiagnosticLog` live in
+`Packages/macOS/CmuxTerminal` (`RenderGrid/`, `Runtime/`); the agent session records live in
+`Packages/Shared/CmuxAgentChat` (`Session/`).
 
 ## Build and run
 

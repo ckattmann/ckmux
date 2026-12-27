@@ -1,5 +1,4 @@
 import AppKit
-import CMUXMobileCore
 import ObjectiveC
 import CmuxAppKitSupportUI
 import CmuxFoundation

@@ -98,9 +98,7 @@ struct SessionNotificationSnapshot: Codable, Sendable {
             body: body,
             createdAt: Date(timeIntervalSince1970: createdAt),
             isRead: isRead,
-            // Unknown provenance restores as agent-produced so a legacy
-            // banner cannot re-enter the mobile Feed; it stays in the
-            // Notifications screen either way.
+            // Unknown provenance restores as agent-produced.
             isAgentEvent: isAgentEvent ?? true,
             paneFlash: paneFlash ?? true,
             scrollPosition: restoredScrollPosition,

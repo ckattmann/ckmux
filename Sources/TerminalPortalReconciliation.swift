@@ -1,5 +1,4 @@
 import AppKit
-import CMUXMobileCore
 import Bonsplit
 import CmuxTerminal
 import Foundation

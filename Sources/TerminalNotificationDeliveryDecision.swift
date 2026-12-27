@@ -14,7 +14,7 @@ struct TerminalNotificationDeliveryDecision: Equatable, Sendable {
     ) -> Self {
         if isMuted {
             // A workspace mute drops every effect before history, badges,
-            // phone forwarding, commands, or UI delivery can observe it.
+            // commands, or UI delivery can observe it.
             return Self(disposition: .muted, effects: .allSuppressed)
         }
 

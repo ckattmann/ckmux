@@ -7,9 +7,7 @@ import Foundation
 /// When the embedded-browser policy activates it runs the injected browser
 /// enforcement (closing live browser panes) and posts
 /// `BrowserAvailabilitySettings.didChangeNotification` so gated UI refreshes;
-/// when the remote-control policy flips either way it runs the injected
-/// mobile enforcement (`MobileHostService.syncToSettings()`, which tears the
-/// host down or re-arms it); when the remote-connections
+/// when the remote-connections
 /// policy activates it runs the injected remote-connections enforcement
 /// (disconnecting live remote workspaces and remote tmux mirrors), also at
 /// construction. Every transition also posts
@@ -31,15 +29,12 @@ final class ManagedPolicyEnforcementObserver {
     private let notificationCenter: NotificationCenter
     private let isBrowserDisabledByPolicy: () -> Bool
     private let browserURLAllowlistPolicy: () -> BrowserURLAllowlistPolicy
-    private let isRemoteControlDisabledByPolicy: () -> Bool
     private let isDeviceDiscoveryDisabledByPolicy: () -> Bool
     private let isIncomingAccessDisabledByPolicy: () -> Bool
-    private let isIrohDisabledByPolicy: () -> Bool
     private let socketControlPolicy: () -> SocketControlPolicyResolution
     private let capabilityPolicy: ManagedDevicePolicy
     private let enforceBrowserPolicy: () -> Void
     private let enforceBrowserURLAllowlistPolicy: () -> Void
-    private let enforceRemoteControlPolicy: () -> Void
     private let enforceDeviceDiscoveryPolicy: () -> Void
     private let enforceIncomingAccessPolicy: () -> Void
     private let enforceRemoteConnectionsPolicy: () -> Void
@@ -56,10 +51,8 @@ final class ManagedPolicyEnforcementObserver {
     private var settingsVisiblePolicyStates: [ManagedDevicePolicyKey: Bool]
     private var browserPolicyActive: Bool
     private var observedBrowserURLAllowlistPolicy: BrowserURLAllowlistPolicy
-    private var remoteControlPolicyActive: Bool
     private var deviceDiscoveryPolicyActive: Bool
     private var incomingAccessPolicyActive: Bool
-    private var irohPolicyActive: Bool
     private var remoteConnectionsPolicyActive: Bool
     private var fileTransferPolicyActive: Bool
     private var socketControlPolicyState: SocketControlPolicyResolution
@@ -71,17 +64,14 @@ final class ManagedPolicyEnforcementObserver {
         browserURLAllowlistPolicy: @escaping () -> BrowserURLAllowlistPolicy = {
             BrowserURLAllowlistPolicy(defaults: .standard)
         },
-        isRemoteControlDisabledByPolicy: @escaping () -> Bool = { false },
         isDeviceDiscoveryDisabledByPolicy: @escaping () -> Bool = { false },
         isIncomingAccessDisabledByPolicy: @escaping () -> Bool = { false },
-        isIrohDisabledByPolicy: @escaping () -> Bool = { false },
         socketControlPolicy: @escaping () -> SocketControlPolicyResolution = {
             SocketControlPolicyResolver().resolve()
         },
         capabilityPolicy: ManagedDevicePolicy = ManagedDevicePolicy(),
         enforceBrowserPolicy: @escaping () -> Void,
         enforceBrowserURLAllowlistPolicy: @escaping () -> Void,
-        enforceRemoteControlPolicy: @escaping () -> Void,
         enforceDeviceDiscoveryPolicy: @escaping () -> Void = {},
         enforceIncomingAccessPolicy: @escaping () -> Void = {},
         enforceRemoteConnectionsPolicy: @escaping () -> Void = {},
@@ -91,15 +81,12 @@ final class ManagedPolicyEnforcementObserver {
         self.notificationCenter = notificationCenter
         self.isBrowserDisabledByPolicy = isBrowserDisabledByPolicy
         self.browserURLAllowlistPolicy = browserURLAllowlistPolicy
-        self.isRemoteControlDisabledByPolicy = isRemoteControlDisabledByPolicy
         self.isDeviceDiscoveryDisabledByPolicy = isDeviceDiscoveryDisabledByPolicy
         self.isIncomingAccessDisabledByPolicy = isIncomingAccessDisabledByPolicy
-        self.isIrohDisabledByPolicy = isIrohDisabledByPolicy
         self.socketControlPolicy = socketControlPolicy
         self.capabilityPolicy = capabilityPolicy
         self.enforceBrowserPolicy = enforceBrowserPolicy
         self.enforceBrowserURLAllowlistPolicy = enforceBrowserURLAllowlistPolicy
-        self.enforceRemoteControlPolicy = enforceRemoteControlPolicy
         self.enforceDeviceDiscoveryPolicy = enforceDeviceDiscoveryPolicy
         self.enforceIncomingAccessPolicy = enforceIncomingAccessPolicy
         self.enforceRemoteConnectionsPolicy = enforceRemoteConnectionsPolicy
@@ -108,14 +95,11 @@ final class ManagedPolicyEnforcementObserver {
         settingsVisiblePolicyStates = Self.settingsVisibleStates(capabilityPolicy)
         browserPolicyActive = isBrowserDisabledByPolicy()
         observedBrowserURLAllowlistPolicy = browserURLAllowlistPolicy()
-        remoteControlPolicyActive = isRemoteControlDisabledByPolicy()
         deviceDiscoveryPolicyActive = isDeviceDiscoveryDisabledByPolicy()
         incomingAccessPolicyActive = isIncomingAccessDisabledByPolicy()
-        irohPolicyActive = isIrohDisabledByPolicy()
         remoteConnectionsPolicyActive = capabilityPolicy.isEnforced(.disableRemoteConnections)
         fileTransferPolicyActive = capabilityPolicy.isEnforced(.disableFileTransfer)
         socketControlPolicyState = socketControlPolicy()
-        if irohPolicyActive { enforceRemoteControlPolicy() }
         if remoteConnectionsPolicyActive {
             // A profile may already be installed before launch.
             enforceRemoteConnectionsPolicy()
@@ -168,13 +152,6 @@ final class ManagedPolicyEnforcementObserver {
             anyTransition = true
             enforceBrowserURLAllowlistPolicy()
         }
-        let remoteNow = isRemoteControlDisabledByPolicy()
-        if remoteNow != remoteControlPolicyActive {
-            remoteControlPolicyActive = remoteNow
-            anyTransition = true
-            // syncToSettings() handles both teardown and re-arming.
-            enforceRemoteControlPolicy()
-        }
         let discoveryNow = isDeviceDiscoveryDisabledByPolicy()
         if discoveryNow != deviceDiscoveryPolicyActive {
             deviceDiscoveryPolicyActive = discoveryNow
@@ -186,12 +163,6 @@ final class ManagedPolicyEnforcementObserver {
             incomingAccessPolicyActive = incomingNow
             anyTransition = true
             enforceIncomingAccessPolicy()
-        }
-        let irohNow = isIrohDisabledByPolicy()
-        if irohNow != irohPolicyActive {
-            irohPolicyActive = irohNow
-            anyTransition = true
-            enforceRemoteControlPolicy()
         }
         let remoteConnectionsNow = capabilityPolicy.isEnforced(.disableRemoteConnections)
         if remoteConnectionsNow != remoteConnectionsPolicyActive {

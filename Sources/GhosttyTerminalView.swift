@@ -19,7 +19,6 @@ import Carbon.HIToolbox
 import os
 import Bonsplit
 import CMUXAgentLaunch
-import CMUXMobileCore
 import IOSurface
 import UniformTypeIdentifiers
 enum GhosttyStartupAppearancePreviewState {
@@ -221,7 +220,7 @@ class GhosttyApp {
     // constructs exactly one instance of each capability here. These statics
     // are the documented transitional accessors for god-file callers
     // (GhosttyTerminalView.swift, AppDelegate, Workspace, TerminalController,
-    // TextBoxInput, MainWindowFocusController, MobileTerminalRenderObserver)
+    // TextBoxInput, MainWindowFocusController)
     // that cannot take constructor injection until their own decomposition
     // slices land. They dissolve into composition-root injection when
     // GhosttyAppService replaces this type.
@@ -1837,7 +1836,7 @@ class GhosttyApp {
                 self.configurationReloadCoordinator
                     .finishReload()
             // Keep the long-standing reload notification as a post-fanout
-            // boundary. Mobile render-grid observers treat it as permission
+            // boundary. Render-grid observers treat it as permission
             // to invalidate every cached theme; publishing it while the
             // bounded scheduler is still applying surfaces can emit a newer
             // revision for a surface that still has the previous native theme.
@@ -3634,7 +3633,7 @@ private final class TerminalSharedBackdropCutoutFilter: CIFilter {
 
 // TerminalSurface and its SearchState moved to the CmuxTerminal package
 // (Surface/TerminalSurface*.swift), with the legacy GhosttyApp /
-// TerminalController / MobileTerminalByteTee / RendererRealizationController /
+// TerminalController / RendererRealizationController /
 // AgentHibernationController reach-ups inverted through
 // TerminalSurfaceRuntimeDependencies (see TerminalSurfaceRuntimeWiring.swift).
 
@@ -10084,66 +10083,6 @@ extension Notification.Name {
     )
 }
 
-private final class TerminalViewportBorderOverlayView: NSView {
-    var effectiveSize: CGSize? {
-        didSet { needsDisplay = true }
-    }
-
-    var drawsVisibleAreaBorder = false {
-        didSet { needsDisplay = true }
-    }
-    var drawsVisibleAreaRightBorder = false {
-        didSet { needsDisplay = true }
-    }
-    var drawsVisibleAreaBottomBorder = false {
-        didSet { needsDisplay = true }
-    }
-
-    override var acceptsFirstResponder: Bool { false }
-    override var isFlipped: Bool { true }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        nil
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        guard drawsVisibleAreaBorder,
-              let effectiveSize,
-              effectiveSize.width > 1,
-              effectiveSize.height > 1 else {
-            return
-        }
-
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let lineWidth = 1 / max(1, scale)
-        let width = min(effectiveSize.width, bounds.width)
-        let height = min(effectiveSize.height, bounds.height)
-        guard width > lineWidth, height > lineWidth else { return }
-
-        let path = NSBezierPath()
-        path.lineWidth = lineWidth
-        let x = width - lineWidth / 2
-        let y = height - lineWidth / 2
-        if drawsVisibleAreaRightBorder {
-            path.move(to: NSPoint(x: x, y: 0))
-            path.line(to: NSPoint(x: x, y: y))
-        }
-        if drawsVisibleAreaBottomBorder {
-            path.move(to: NSPoint(x: 0, y: y))
-            path.line(to: NSPoint(x: x, y: y))
-        }
-        // Stroke the exact window-chrome separator color used by the pane outline,
-        // sidebar trailing edge, and tab-bar separators (one source of truth), so the
-        // iOS-connected viewport border is pixel-identical to every other border in the
-        // app instead of the previous hardcoded near-white separator stroke.
-        WindowChromeColorResolver()
-            .separatorColor(forChromeBackground: GhosttyBackgroundTheme.currentColor())
-            .setStroke()
-        path.stroke()
-    }
-}
-
 final class GhosttySurfaceScrollView: NSView {
     enum FlashStyle {
         case navigation
@@ -10181,9 +10120,6 @@ final class GhosttySurfaceScrollView: NSView {
     private let scrollView: GhosttyScrollView
     private let documentView: NSView
     let surfaceView: GhosttyNSView
-    private let mobileViewportBorderOverlayView = TerminalViewportBorderOverlayView(frame: .zero)
-    /// Shared-terminal bounds (docs/shared-terminal-sizing.md); supersedes the
-    /// legacy phone border while a snapshot is shown.
     private let inactiveOverlayView: GhosttyFlashOverlayView
     private var inactiveOverlayColor: NSColor = .clear
     private var inactiveOverlayOpacity: CGFloat = 0
@@ -10491,8 +10427,6 @@ final class GhosttySurfaceScrollView: NSView {
         backgroundView.terminalScrollView = scrollView
         addSubview(backgroundView)
         addSubview(scrollView)
-        mobileViewportBorderOverlayView.isHidden = true
-        addSubview(mobileViewportBorderOverlayView, positioned: .above, relativeTo: scrollView)
         paneDropTargetView.hostedView = self
         addSubview(paneDropTargetView, positioned: .above, relativeTo: nil)
         synchronizeScrollbarAppearance()
@@ -10961,7 +10895,6 @@ final class GhosttySurfaceScrollView: NSView {
             size: CGSize(width: targetSize.width, height: documentView.frame.height)
         )
         _ = setFrameIfNeeded(documentView, to: targetDocumentFrame)
-        _ = setFrameIfNeeded(mobileViewportBorderOverlayView, to: contentFrame)
         _ = setFrameIfNeeded(inactiveOverlayView, to: bounds)
         _ = setFrameIfNeeded(paneDropTargetView, to: bounds)
         if let zone = activeDropZone {
@@ -11011,14 +10944,6 @@ final class GhosttySurfaceScrollView: NSView {
     /// (find, reconnect, copy confirmation) use it.
     var sessionContentFrame: CGRect {
         sessionContentWidthPresentation.contentFrame(in: bounds)
-    }
-
-    func setMobileViewportBorder(size: CGSize?, drawRight: Bool, drawBottom: Bool) {
-        let isVisible = drawRight || drawBottom
-        mobileViewportBorderOverlayView.effectiveSize = size
-        mobileViewportBorderOverlayView.drawsVisibleAreaBorder = isVisible
-        mobileViewportBorderOverlayView.drawsVisibleAreaRightBorder = drawRight
-        mobileViewportBorderOverlayView.drawsVisibleAreaBottomBorder = drawBottom
     }
 
     @discardableResult
@@ -11243,12 +11168,6 @@ final class GhosttySurfaceScrollView: NSView {
         layer.backgroundColor = color.cgColor
         layer.isOpaque = color.alphaComponent >= 1.0
         CATransaction.commit()
-        // The viewport border strokes the window-chrome separator color, which tracks the
-        // terminal background/theme. Repaint it when the background changes (e.g. theme
-        // switch) so a connected iOS device's visible-area border stays in sync.
-        if !mobileViewportBorderOverlayView.isHidden {
-            mobileViewportBorderOverlayView.needsDisplay = true
-        }
     }
 
     /// Keeps the shared-backdrop cutout view present only while a pane-local fill needs it.

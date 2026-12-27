@@ -351,8 +351,7 @@ extension TerminalController: ControlNotificationContext {
         }
 
         // This is already on the main actor. Reuse the store's canonical clear
-        // path so pending policy work, live-retargeted entries, phone dismiss
-        // sync, and feed history all obey the same mutation semantics as the
+        // path so pending policy work and live-retargeted entries obey the same mutation semantics as the
         // existing `clear-notifications` command.
         TerminalNotificationStore.shared.clearNotifications(
             forTabId: workspace.id,

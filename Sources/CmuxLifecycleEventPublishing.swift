@@ -219,8 +219,6 @@ extension Workspace {
             return "coderouter_guide"
         case .notifications:
             return "notifications"
-        case .mobilePairing:
-            return "mobile_pairing"
         case .accountSignIn:
             return "account_sign_in"
         case .chief:

@@ -17,7 +17,6 @@ import CMUXAgentLaunch
 import CoreServices
 import CoreGraphics
 import UserNotifications
-import CMUXMobileCore
 import WebKit
 import Combine
 import ObjectiveC.runtime
@@ -433,8 +432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var aboutTitlebarDebugStore: AboutTitlebarDebugStore { debugWindowsCoordinator.aboutTitlebarStore }
     /// Owns every main-window registration, recovery, and close phase.
     let mainWindowLifecycleCoordinator = MainWindowLifecycleCoordinator()
-    /// Owns the process-scoped idle-sleep assertion shared by every local and
-    /// mobile entrypoint.
+    /// Owns the process-scoped idle-sleep assertion.
     let caffeineController = CaffeineController()
     /// Composition-root lifetime owner shared by every window's font-size
     /// queue. Window coordinators receive this dependency explicitly; no
@@ -679,7 +677,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var shortcutDefaultsObserver: NSObjectProtocol?
     private weak var agentInboxReplyFieldWindow: NSWindow?
     private var menuBarVisibilityObserver: NSObjectProtocol?
-    private var mobileHostSettingsObserver: NSObjectProtocol?
     /// Applies MDM managed-policy transitions (browser/remote-control) while
     /// the app runs. Installed once from `installManagedPolicyEnforcement()`.
     var managedPolicyEnforcementObserver: ManagedPolicyEnforcementObserver?
@@ -1638,10 +1635,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         )
         if TelemetrySettings.enabledForCurrentLaunch && !isRunningUnderXCTestCached {
         }
-        // A Mac that slept through the reply nudge picks parked replies up here.
-        // Reconcile pairing on wake so an opted-in Mac resumes and an opted-out
-        // Mac tears down any work that was in flight before sleep.
-
         guard let notificationStore else { return }
         notificationStore.handleApplicationDidBecomeActive()
         guard let tabManager else { return }
@@ -9201,8 +9194,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
               !text.isEmpty
         else { return }
 
-        // Share the phone composer's literal paste and provider-aware submit
-        // key. Appending CR to paste text inserts a newline in agent editors.
         Task { @MainActor in
         }
     }
@@ -13885,7 +13876,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 context.tabManager.newSurface()
                 onExecuted?()
                 return true
-            case .newBrowser, .mobileConnect, .newSimulator:
+            case .newBrowser, .newSimulator:
                 return false
             case .splitRight:
                 if shouldSuppressSplitShortcutForTransientTerminalFocusState(

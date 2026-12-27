@@ -43,10 +43,10 @@ struct ManagedDevicePolicyTests {
         defer { cleanup() }
 
         // The user "disagrees" with the profile; the forced value must win.
-        defaults.set(false, forKey: ManagedDevicePolicyKey.disableRemoteControl.rawValue)
+        defaults.set(false, forKey: ManagedDevicePolicyKey.disableRemoteConnections.rawValue)
         defaults.set(
             true,
-            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableRemoteControl.rawValue
+            forKey: Self.forcedMirrorPrefix + ManagedDevicePolicyKey.disableRemoteConnections.rawValue
         )
         let policy = ManagedDevicePolicy(
             defaults: defaults,
@@ -54,9 +54,9 @@ struct ManagedDevicePolicyTests {
             forcedObject: Self.probe
         )
 
-        #expect(policy.isEnforced(.disableRemoteControl))
-        #expect(policy.forcedBool(for: .disableRemoteControl) == true)
-        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableRemoteControl.rawValue))
+        #expect(policy.isEnforced(.disableRemoteConnections))
+        #expect(policy.forcedBool(for: .disableRemoteConnections) == true)
+        #expect(policy.isKeyForcedInAppDomain(ManagedDevicePolicyKey.disableRemoteConnections.rawValue))
     }
 
     @Test func allowStyleKeysAreOnlyOffWhenForcedFalse() throws {
@@ -145,7 +145,7 @@ struct ManagedDevicePolicyTests {
         let (releaseDefaults, releaseCleanup) = try makeSuite("precedenceRelease")
         defer { releaseCleanup() }
 
-        let key = ManagedDevicePolicyKey.disableRemoteControl.rawValue
+        let key = ManagedDevicePolicyKey.disableRemoteConnections.rawValue
         appDefaults.set(false, forKey: Self.forcedMirrorPrefix + key)
         releaseDefaults.set(true, forKey: Self.forcedMirrorPrefix + key)
         let policy = ManagedDevicePolicy(
@@ -154,8 +154,8 @@ struct ManagedDevicePolicyTests {
             forcedObject: Self.probe
         )
 
-        #expect(policy.forcedBool(for: .disableRemoteControl) == false)
-        #expect(!policy.isEnforced(.disableRemoteControl))
+        #expect(policy.forcedBool(for: .disableRemoteConnections) == false)
+        #expect(!policy.isEnforced(.disableRemoteConnections))
     }
 
     @Test func releaseBuildHasNoFallbackDomain() {
@@ -172,7 +172,6 @@ struct ManagedDevicePolicyTests {
         // docs/managed-device-policies.md; renaming them breaks deployed
         // configuration profiles.
         #expect(ManagedDevicePolicyKey.disableEmbeddedBrowser.rawValue == "DisableEmbeddedBrowser")
-        #expect(ManagedDevicePolicyKey.disableRemoteControl.rawValue == "DisableRemoteControl")
         #expect(ManagedDevicePolicyKey.disableDeviceDiscovery.rawValue == "DisableDeviceDiscovery")
         #expect(ManagedDevicePolicyKey.disableIncomingDeviceAccess.rawValue == "DisableIncomingDeviceAccess")
         #expect(ManagedDevicePolicyKey.disableRemoteConnections.rawValue == "DisableRemoteConnections")
