@@ -389,8 +389,7 @@ extension DockSplitStore {
             )
             filePreviewSnapshot = nil
         case .filePreview:
-            guard let filePreview = panel as? FilePreviewPanel,
-                  filePreview.cloudPreviewRemotePath == nil else { return nil }
+            guard let filePreview = panel as? FilePreviewPanel else { return nil }
             terminalSnapshot = nil
             filePreviewSnapshot = SessionFilePreviewPanelSnapshot(
                 filePath: filePreview.filePath

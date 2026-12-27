@@ -40,13 +40,12 @@ import Testing
         let snapshot = SurfaceCatalogSnapshot(machines: [], resources: [], projections: [projection])
         let export = SurfaceCatalogExport(
             catalog: snapshot,
-            cloudStates: [],
             projectionIdentities: [projection: identity]
         )
         #expect(export.catalog.projections == [projection])
         #expect(export.projectionIdentities[projection] == identity)
         #expect(export.projectionIdentities[projection]?.stableSurfaceID != projection.panelID)
         #expect(export.projectionIdentities[projection]?.stableWorkspaceID != projection.workspaceID)
-        #expect(SurfaceCatalogExport(catalog: snapshot, cloudStates: []).projectionIdentities.isEmpty)
+        #expect(SurfaceCatalogExport(catalog: snapshot).projectionIdentities.isEmpty)
     }
 }

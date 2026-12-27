@@ -9,10 +9,7 @@ import Foundation
 /// `BrowserAvailabilitySettings.didChangeNotification` so gated UI refreshes;
 /// when the remote-control policy flips either way it runs the injected
 /// mobile enforcement (`MobileHostService.syncToSettings()`, which tears the
-/// host down or re-arms it); when the Cloud policy flips either way it runs
-/// the injected Cloud enforcement (teardown of Cloud workspaces, providers,
-/// and the managed VPN on activation; discovery restart on lift), and also at
-/// construction when the policy is already forced; when the remote-connections
+/// host down or re-arms it); when the remote-connections
 /// policy activates it runs the injected remote-connections enforcement
 /// (disconnecting live remote workspaces and remote tmux mirrors), also at
 /// construction. Every transition also posts
@@ -37,7 +34,6 @@ final class ManagedPolicyEnforcementObserver {
     private let isRemoteControlDisabledByPolicy: () -> Bool
     private let isDeviceDiscoveryDisabledByPolicy: () -> Bool
     private let isIncomingAccessDisabledByPolicy: () -> Bool
-    private let isCloudDisabledByPolicy: () -> Bool
     private let isIrohDisabledByPolicy: () -> Bool
     private let socketControlPolicy: () -> SocketControlPolicyResolution
     private let capabilityPolicy: ManagedDevicePolicy
@@ -46,7 +42,6 @@ final class ManagedPolicyEnforcementObserver {
     private let enforceRemoteControlPolicy: () -> Void
     private let enforceDeviceDiscoveryPolicy: () -> Void
     private let enforceIncomingAccessPolicy: () -> Void
-    private let enforceCloudPolicy: () -> Void
     private let enforceRemoteConnectionsPolicy: () -> Void
     private let enforceComputerUsePolicy: () -> Void
     private let enforceSocketControlPolicy: () -> Void
@@ -64,7 +59,6 @@ final class ManagedPolicyEnforcementObserver {
     private var remoteControlPolicyActive: Bool
     private var deviceDiscoveryPolicyActive: Bool
     private var incomingAccessPolicyActive: Bool
-    private var cloudPolicyActive: Bool
     private var irohPolicyActive: Bool
     private var remoteConnectionsPolicyActive: Bool
     private var fileTransferPolicyActive: Bool
@@ -80,9 +74,6 @@ final class ManagedPolicyEnforcementObserver {
         isRemoteControlDisabledByPolicy: @escaping () -> Bool = { false },
         isDeviceDiscoveryDisabledByPolicy: @escaping () -> Bool = { false },
         isIncomingAccessDisabledByPolicy: @escaping () -> Bool = { false },
-        isCloudDisabledByPolicy: @escaping () -> Bool = {
-            ManagedDevicePolicy().isEnforced(.disableCloud)
-        },
         isIrohDisabledByPolicy: @escaping () -> Bool = { false },
         socketControlPolicy: @escaping () -> SocketControlPolicyResolution = {
             SocketControlPolicyResolver().resolve()
@@ -93,7 +84,6 @@ final class ManagedPolicyEnforcementObserver {
         enforceRemoteControlPolicy: @escaping () -> Void,
         enforceDeviceDiscoveryPolicy: @escaping () -> Void = {},
         enforceIncomingAccessPolicy: @escaping () -> Void = {},
-        enforceCloudPolicy: @escaping () -> Void = {},
         enforceRemoteConnectionsPolicy: @escaping () -> Void = {},
         enforceComputerUsePolicy: @escaping () -> Void = {},
         enforceSocketControlPolicy: @escaping () -> Void = {}
@@ -104,7 +94,6 @@ final class ManagedPolicyEnforcementObserver {
         self.isRemoteControlDisabledByPolicy = isRemoteControlDisabledByPolicy
         self.isDeviceDiscoveryDisabledByPolicy = isDeviceDiscoveryDisabledByPolicy
         self.isIncomingAccessDisabledByPolicy = isIncomingAccessDisabledByPolicy
-        self.isCloudDisabledByPolicy = isCloudDisabledByPolicy
         self.isIrohDisabledByPolicy = isIrohDisabledByPolicy
         self.socketControlPolicy = socketControlPolicy
         self.capabilityPolicy = capabilityPolicy
@@ -113,7 +102,6 @@ final class ManagedPolicyEnforcementObserver {
         self.enforceRemoteControlPolicy = enforceRemoteControlPolicy
         self.enforceDeviceDiscoveryPolicy = enforceDeviceDiscoveryPolicy
         self.enforceIncomingAccessPolicy = enforceIncomingAccessPolicy
-        self.enforceCloudPolicy = enforceCloudPolicy
         self.enforceRemoteConnectionsPolicy = enforceRemoteConnectionsPolicy
         self.enforceComputerUsePolicy = enforceComputerUsePolicy
         self.enforceSocketControlPolicy = enforceSocketControlPolicy
@@ -123,19 +111,13 @@ final class ManagedPolicyEnforcementObserver {
         remoteControlPolicyActive = isRemoteControlDisabledByPolicy()
         deviceDiscoveryPolicyActive = isDeviceDiscoveryDisabledByPolicy()
         incomingAccessPolicyActive = isIncomingAccessDisabledByPolicy()
-        cloudPolicyActive = isCloudDisabledByPolicy()
         irohPolicyActive = isIrohDisabledByPolicy()
         remoteConnectionsPolicyActive = capabilityPolicy.isEnforced(.disableRemoteConnections)
         fileTransferPolicyActive = capabilityPolicy.isEnforced(.disableFileTransfer)
         socketControlPolicyState = socketControlPolicy()
         if irohPolicyActive { enforceRemoteControlPolicy() }
-        if cloudPolicyActive {
-            // A profile may already be installed before launch. Enforce it at
-            // startup so restored Cloud workspaces and providers are removed.
-            enforceCloudPolicy()
-        }
         if remoteConnectionsPolicyActive {
-            // Same for remote connections: nothing cmux created may stay dialed.
+            // A profile may already be installed before launch.
             enforceRemoteConnectionsPolicy()
         }
         if settingsVisiblePolicyStates[.disableComputerUse] == true {
@@ -204,12 +186,6 @@ final class ManagedPolicyEnforcementObserver {
             incomingAccessPolicyActive = incomingNow
             anyTransition = true
             enforceIncomingAccessPolicy()
-        }
-        let cloudNow = isCloudDisabledByPolicy()
-        if cloudNow != cloudPolicyActive {
-            cloudPolicyActive = cloudNow
-            anyTransition = true
-            enforceCloudPolicy()
         }
         let irohNow = isIrohDisabledByPolicy()
         if irohNow != irohPolicyActive {

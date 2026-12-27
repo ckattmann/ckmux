@@ -219,14 +219,10 @@ extension Workspace {
             return "coderouter_guide"
         case .notifications:
             return "notifications"
-        case .cloudVMLoading:
-            return "cloud_vm_loading"
         case .mobilePairing:
             return "mobile_pairing"
         case .accountSignIn:
             return "account_sign_in"
-        case .cloudVPNSetup:
-            return "cloud_vpn_setup"
         case .chief:
             return "chief"
         }

@@ -27,24 +27,12 @@ final class SurfaceCatalog {
     static let didChangeNotification = Notification.Name("cmux.surfaces.didChange")
     private(set) var machines: [SurfaceMachineID: SurfaceMachineInfo] = [:]
     private(set) var resources: [SurfaceResourceID: SurfaceResource] = [:]
-    var cloudBrowserDocumentRevision: UInt64 = 0
-    private struct CloudProjectionKey: Hashable { let panelID: UUID; let workspaceID: UUID }
-    /// Derived storage must not publish when a SwiftUI read rebuilds it.
-    @ObservationIgnored private var cloudProjectionIndex: Set<CloudProjectionKey>?
-    private(set) var projections: Set<SurfaceProjection> = [] { didSet { cloudProjectionIndex = nil; noteProjectionChanges(from: oldValue) } }
+    private(set) var projections: Set<SurfaceProjection> = [] { didSet { noteProjectionChanges(from: oldValue) } }
     var projectionVersions: [SurfaceMachineID: UInt64] = [:]; var projectionMachinesByWorkspace: [UUID: Set<SurfaceMachineID>] = [:]
     /// Resource IDs grouped by machine so providers can answer presence checks
     /// without sorting the full catalog snapshot on every refresh.
     private(set) var resourceIDsByMachine: [SurfaceMachineID: Set<SurfaceResourceID>] = [:]
-    /// Accepted revisioned graphs shared by providers, socket, and agent callers.
-    /// Whether each retained graph was observed on a live link. This is separate
-    /// from `CloudVMState` because freshness is local observation metadata, not
-    /// part of the daemon document or its cursor.
-    private(set) var cloudStates: [SurfaceMachineID: CloudVMState] = [:]
-    private(set) var cloudStateObservations: [SurfaceMachineID: CloudVMStateObservation] = [:]
     private var providers: [SurfaceMachineID: any SurfaceProvider] = [:]
-    /// Admits one display creation per machine so repeated clicks cannot project the same guest twice.
-    var activeDisplayCreations: Set<SurfaceMachineID> = []
     /// Materializations are asynchronous, so actor reentrancy can otherwise let two callers
     /// pass the reuse check before either provider has returned a projection.
     private var inFlightProjects: [MaterializationKey: SurfaceProjectionMaterialization] = [:]
@@ -61,7 +49,7 @@ final class SurfaceCatalog {
     private let abandonedMaterializationTimeout: Duration
     private let maximumTrackedMaterializations: Int
     private let materializationClock: any Clock<Duration>
-    var pendingRestoredProjections = SurfaceProjectionRestoreStore() { didSet { cloudProjectionIndex = nil } }
+    var pendingRestoredProjections = SurfaceProjectionRestoreStore()
     /// Focus/select behavior the app uses to bring an existing projection forward.
     var focusProjection: ((SurfaceProjection) -> Void)?
     init(
@@ -94,9 +82,7 @@ final class SurfaceCatalog {
             }
         }
         providers[provider.machine] = provider
-        machines[provider.machine] = machineInfoPreservingCanonicalCloudState(provider.info)
-        if cloudStates[provider.machine] != nil {
-        }
+        machines[provider.machine] = provider.info
         notifyChange(for: provider.machine)
     }
 
@@ -104,11 +90,7 @@ final class SurfaceCatalog {
         providers[machine]
     }
 
-    /// Only the registered provider of a cloud machine (or the local provider,
-    /// registered at launch) may write about it. A provider the fleet has just
-    /// pruned can still finish an in-flight refresh and write its machine back;
-    /// accepting that write brings a machine the backend already destroyed back
-    /// as a sidebar row nothing can refresh or delete.
+    /// Only the registered provider of a machine may write about it.
     private func accepts(writeFor machine: SurfaceMachineID, from source: (any SurfaceProvider)? = nil) -> Bool {
         if machine.isLocal { return true }
         guard let registered = providers[machine] else {
@@ -117,10 +99,6 @@ final class SurfaceCatalog {
 #endif
             return false
         }
-        // Cloud providers refresh asynchronously. Once a replacement is
-        // registered, a late callback from the retired instance must not write
-        // through the replacement's catalog entry. Callers that do not have a
-        // provider (legacy socket paths) retain the current-provider behavior.
         if let source,
            (source.machine != machine || ObjectIdentifier(registered) != ObjectIdentifier(source)) {
 #if DEBUG
@@ -131,22 +109,15 @@ final class SurfaceCatalog {
         return true
     }
 
-    /// Refreshes one machine without waiting on unrelated cloud links. A
-    /// machine-scoped CLI request must not be held hostage by another VM's
-    /// reconnect timeout.
     func refresh(machine: SurfaceMachineID, force: Bool = false) async {
         guard let provider = providers[machine] else { return }
-        if force { requestPortDiscovery(for: machine) }
         await provider.refresh(force: force)
     }
     func refreshAll(force: Bool = false) async {
         for provider in providers.values {
-            if force { requestPortDiscovery(for: provider.machine) }
             await provider.refresh(force: force)
         }
     }
-
-    // MARK: Coordinated cloud renames
 
     // MARK: Resources (called by providers)
 
@@ -164,54 +135,22 @@ final class SurfaceCatalog {
             resources[resource.id] = resource
             resourceIDsByMachine[machine, default: []].insert(resource.id)
         }
-        if let info { machines[machine] = machineInfoPreservingCanonicalCloudState(info) }
+        if let info { machines[machine] = info }
         let restoredProjectionIDs = resolvePendingRestoredProjections(on: machine)
-        if let state = cloudStates[machine] {
-        }
         notifyChange(for: machine)
         if !restoredProjectionIDs.isEmpty { providers[machine]?.projectionsRestored(resources: restoredProjectionIDs) }
         return true
     }
 
-    /// Insert or replace one resource. A cloud provider may identify itself with `from` so a
+    /// Insert or replace one resource. A provider may identify itself with `from` so a
     /// result from a retired provider cannot overwrite a replacement registration.
     func upsert(_ resource: SurfaceResource, from source: (any SurfaceProvider)? = nil) {
         guard accepts(writeFor: resource.machine, from: source) else { return }
         resources[resource.id] = resource
         resourceIDsByMachine[resource.machine, default: []].insert(resource.id)
         let restoredProjectionIDs = resolvePendingRestoredProjections(on: resource.machine)
-        // Incremental cloud graph updates can be the first place a projected
-        // terminal (and its cwd) becomes visible. Keep the local workspace's
-        // machine label and directory projection in sync with the same
-        // authoritative resource update used by full snapshots.
         notifyChange(for: resource.machine)
         if !restoredProjectionIDs.isEmpty { providers[resource.machine]?.projectionsRestored(resources: restoredProjectionIDs) }
-    }
-
-    /// A provider summary can arrive after a newer daemon graph. Keep the graph's
-    /// workspace list authoritative so a stale status response cannot regress a
-    /// renamed workspace or resurrect a removed one in the tree. Pending creation
-    /// rows remain represented by their resource overlays until the next graph.
-    private func machineInfoPreservingCanonicalCloudState(
-        _ info: SurfaceMachineInfo,
-        state: CloudVMState? = nil
-    ) -> SurfaceMachineInfo {
-        guard info.id.tuiMachineID != nil,
-              let state = state ?? cloudStates[info.id] else { return info }
-        var adjusted = info
-        let canonical = state.workspaces.map {
-            SurfaceRemoteWorkspace(id: $0.id, name: $0.name, index: $0.index, focused: $0.focused)
-        }
-        var seen = Set(canonical.map(\.id))
-        // Only resource overlays attest to a creation ahead of the graph.
-        // A machine summary has no mutation receipt and may contain deleted rows.
-        let pending = (resourceIDsByMachine[info.id] ?? [])
-            .compactMap { resources[$0] }
-            .flatMap(\.remoteWorkspaces)
-            .filter { seen.insert($0.id).inserted }
-            .sorted { ($0.index, $0.id) < ($1.index, $1.id) }
-        adjusted.remoteWorkspaces = canonical + pending
-        return adjusted
     }
 
     // MARK: Projections
@@ -225,14 +164,13 @@ final class SurfaceCatalog {
     /// Desktop row uses this so "open this workspace's screen" never teleports to a
     /// different workspace's VNC pane. Nil keeps the global open-or-focus jump.
     @discardableResult
-    func project(_ id: SurfaceResourceID, into destination: SurfaceDestination, focus: Bool = true, reuseExisting: Bool = true, reuseInWorkspace: UUID? = nil, remoteView: SurfaceRemoteView? = nil, adopting reservation: CloudTerminalPaneReservation? = nil) async throws -> (projection: SurfaceProjection, reused: Bool) {
+    func project(_ id: SurfaceResourceID, into destination: SurfaceDestination, focus: Bool = true, reuseExisting: Bool = true, reuseInWorkspace: UUID? = nil, remoteView: SurfaceRemoteView? = nil) async throws -> (projection: SurfaceProjection, reused: Bool) {
         try validateOwnership(of: [id], at: destination)
         let scope = beginProjectionMutation(for: [id])
         let resolvedRemoteView = remoteView
         guard let knownResource = resources[id] else { throw SurfaceCatalogError.unknownResource(id) }
         let resource = resourceForPresentation(knownResource)
-        let loadingReservation = CloudMachineLoadingReservation(id, at: destination, remoteView: resolvedRemoteView)
-        let materializationKey = MaterializationKey(resource: id, remoteTabID: resolvedRemoteView?.tabID, workspaceID: reuseInWorkspace, loadingPanelID: loadingReservation?.panelID)
+        let materializationKey = MaterializationKey(resource: id, remoteTabID: resolvedRemoteView?.tabID, workspaceID: reuseInWorkspace)
         if reuseExisting, let existing = projections.first(where: {
             guard $0.resource == id, reuseInWorkspace == nil || $0.workspaceID == reuseInWorkspace else { return false }
             // An explicit remote view is a placement identity. Reusing a pane
@@ -244,9 +182,6 @@ final class SurfaceCatalog {
             return resolvedRemoteView == nil || $0.remoteTabID == resolvedRemoteView?.tabID
         }) {
             try claimCompletedMaterializationIfNeeded(materializationKey, projection: existing)
-            if let loadingReservation, existing.panelID != loadingReservation.panelID {
-                guard Workspace.liveWorkspace(id: loadingReservation.workspaceID)?.discardCloudMachineLoadingPanel(panelID: loadingReservation.panelID, machineID: loadingReservation.machineID) == true else { throw CancellationError() }
-            }
             let resolved = attachRemoteView(resolvedRemoteView, to: existing)
             if focus { focusProjection?(resolved) }
             return (resolved, true)
@@ -266,8 +201,7 @@ final class SurfaceCatalog {
                     provider: provider,
                     destination: destination,
                     focus: focus,
-                    waiterID: waiterID,
-                    adopting: reservation, loadingReservation: loadingReservation
+                    waiterID: waiterID
                 )
             } onCancel: { [weak self] in
                 guard let self else { return }
@@ -284,7 +218,7 @@ final class SurfaceCatalog {
             )
         }
 
-        let projection = try await provider.materializeValidated(resource, remoteView: resolvedRemoteView, at: destination, focus: focus, adopting: reservation, loadingReservation: loadingReservation)
+        let projection = try await provider.materializeValidated(resource, remoteView: resolvedRemoteView, at: destination, focus: focus)
         try validateMaterializationOwnership(projection, provider: provider)
         guard !Task.isCancelled, providers[id.machine] === provider else {
             provider.discardMaterialization(projection)
@@ -295,7 +229,7 @@ final class SurfaceCatalog {
     }
 
     /// The pane bound its resource while the provider configured it. That early
-    /// registration can only carry the resource and local pane identity; a Cloud
+    /// registration can only carry the resource and local pane identity; a remote
     /// browser's selected remote tab arrives in the provider result. Merge the
     /// provider's placement into the registered projection before reconciliation,
     /// otherwise the bound-workspace pass sees an unplaced browser and retires it,
@@ -319,9 +253,7 @@ final class SurfaceCatalog {
         provider: any SurfaceProvider,
         destination: SurfaceDestination,
         focus: Bool,
-        waiterID: UUID,
-        adopting reservation: CloudTerminalPaneReservation? = nil,
-        loadingReservation: CloudMachineLoadingReservation? = nil
+        waiterID: UUID
     ) async throws -> SurfaceProjectionMaterialization.Result {
         try await withCheckedThrowingContinuation { continuation in
             guard !Task.isCancelled else {
@@ -358,7 +290,7 @@ final class SurfaceCatalog {
             let task = Task { @MainActor [weak self] in
                 do {
                     try self?.validateOwnership(of: [id], at: destination)
-                    let projection = try await provider.materializeValidated(resource, remoteView: remoteView, at: destination, focus: focus, adopting: reservation, loadingReservation: loadingReservation)
+                    let projection = try await provider.materializeValidated(resource, remoteView: remoteView, at: destination, focus: focus)
                     try self?.validateMaterializationOwnership(projection, provider: provider)
                     self?.finishInFlightProject(key, token: token, provider: provider, result: .success(projection))
                 } catch {
@@ -714,8 +646,7 @@ final class SurfaceCatalog {
         try operation()
     }
 
-    /// A pane went away. Remote resources live on; a pane closed on purpose inside a
-    /// mirrored workspace also closes its machine tab (`CloudPlacementCoordinator`).
+    /// A pane went away. Remote resources live on.
     func endProjections(panelID: UUID) {
         let pending = pendingRestoredProjections.projection(forPanel: panelID)
         let pendingMachine = pending?.resource.machine
@@ -728,15 +659,14 @@ final class SurfaceCatalog {
     }
 
     func moveProjections(panelID: UUID, to workspaceID: UUID) {
-        let pendingBefore = pendingRestoredProjections.projection(forPanel: panelID); let movedPending = pendingRestoredProjections.move(panelID: panelID, to: workspaceID); if movedPending, let oldWorkspace = pendingBefore?.workspaceID, oldWorkspace != workspaceID { reconcileCloudWorkspaceBinding(localWorkspaceID: oldWorkspace) }
+        let pendingBefore = pendingRestoredProjections.projection(forPanel: panelID)
+        let movedPending = pendingRestoredProjections.move(panelID: panelID, to: workspaceID)
         let moved = projections.filter { $0.panelID == panelID && $0.workspaceID != workspaceID }
         guard !moved.isEmpty || movedPending else { return }
         projections.subtract(moved)
         for var projection in moved {
             projection.workspaceID = workspaceID
             projections.insert(projection)
-        }
-        for projection in projections where projection.panelID == panelID {
         }
         for projection in moved { notifyChange(for: projection.resource.machine) }; if movedPending, let machine = pendingBefore?.resource.machine { notifyChange(for: machine) }
     }
@@ -763,7 +693,7 @@ final class SurfaceCatalog {
 
     // MARK: Restore
     /// Records persisted projections for panes the session restore recreated. The projection
-    /// becomes live as soon as the provider reports the resource again (a cloud terminal
+    /// becomes live as soon as the provider reports the resource again (a remote terminal
     /// after the link reconnects); local resources are re-registered by the local provider
     /// with the same panel-derived key, so they resolve immediately.
     ///

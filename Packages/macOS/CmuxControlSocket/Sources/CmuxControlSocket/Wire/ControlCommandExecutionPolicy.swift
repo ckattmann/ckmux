@@ -16,14 +16,14 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
     /// from the main thread.
     case socketWorker(mainThreadCallable: Bool)
 
-    /// Classifies a method: every `vm.`-, `remotes.`-, `aiAccounts.`-, and
+    /// Classifies a method: every `remotes.`-, `aiAccounts.`-, and
     /// `coderouter.`-prefixed method and the fixed socket-worker set run on the
     /// worker; everything else runs on the main actor.
     ///
     /// `remotes.*` (the `cmux remotes` device-registry verbs), `aiAccounts.*`
     /// (the team's subrouter AI-account verbs), and `coderouter.*` (the team's
     /// coderouter Claude upstream and per-machine usage) make blocking,
-    /// authenticated web API calls just like `vm.*`, so they must stay off the
+    /// authenticated web API calls, so they must stay off the
     /// main actor; prefix matches keep each verb family in lockstep without
     /// listing each method.
     ///
@@ -37,7 +37,7 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
             return
         }
 #endif
-        if method.hasPrefix("vm.") || method.hasPrefix("remotes.") || method.hasPrefix("aiAccounts.")
+        if method.hasPrefix("remotes.") || method.hasPrefix("aiAccounts.")
             || method.hasPrefix("coderouter.") || Self.socketWorkerMethods.contains(method) {
             self = .socketWorker(
                 mainThreadCallable: Self.mainThreadCallableSocketWorkerMethods.contains(method)
@@ -51,7 +51,7 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
     /// runs on the socket-worker thread; everything else runs on the main
     /// actor.
     ///
-    /// The v2 namespace prefix rules (`vm.`, `remotes.`) deliberately do not
+    /// The v2 namespace prefix rules (`remotes.`) deliberately do not
     /// apply here — they are v2 method namespaces, and a v1 token that happens
     /// to contain a dot must not be routed off the main lane by accident.
     ///
@@ -218,7 +218,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         "current.list",
         "surface.project",
         "surface.new_terminal",
-        "surface.new_display",
         // SSH-session attach resolves ownership and reads the remote PTY
         // registry before any surface mutation; keep the bounded remote query
         // off the main actor.
@@ -280,10 +279,7 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // Keep that wait off the main actor.
         "debug.mobile.transport.disconnect",
         "debug.mobile.transport.reconnect_loop",
-        // Presents the Cloud tree style gallery window: one v2MainSync hop for
-        // the presentation, like debug.window.screenshot's capture wait.
-        "debug.cloudtree.gallery",
-        // Reads hint mode's labels: one v2MainSync hop, like the gallery.
+        // Reads hint mode's labels: one v2MainSync hop.
         "debug.window_hints",
         // Browser automation methods that wait on page JavaScript, WebKit
         // cookies, or capture callbacks run on the socket worker: on the main

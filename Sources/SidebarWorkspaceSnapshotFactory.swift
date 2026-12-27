@@ -155,7 +155,6 @@ struct SidebarWorkspaceSnapshotFactory {
             // (nil when the flag is off) is the fallback.
             customColorHex: workspace.customColor ?? originColorHex,
             hasManualCustomColor: workspace.customColor != nil,
-            cloudWorkspaceLabel: nil,
             copyableSidebarSSHError: copyableSidebarSSHError,
             latestConversationMessage: workspace.latestConversationMessage,
             // `SidebarAgentUsageFormatter()` reads `Locale.current`, so it is

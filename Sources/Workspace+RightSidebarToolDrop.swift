@@ -2,8 +2,7 @@ import Bonsplit
 import Foundation
 
 extension Workspace {
-    /// Opens or repositions one tool at the actual drop location. No Cloud
-    /// resource is projected, moved, or created when the tool itself is opened.
+    /// Opens or repositions one tool at the actual drop location.
     func handleRightSidebarToolDrop(
         mode: RightSidebarMode,
         destination: BonsplitController.ExternalTabDropRequest.Destination

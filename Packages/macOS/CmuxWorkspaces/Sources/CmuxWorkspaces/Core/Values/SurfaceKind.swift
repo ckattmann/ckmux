@@ -41,14 +41,10 @@ public struct SurfaceKind: RawRepresentable, Hashable, Sendable {
     public static let coderouterGuide = SurfaceKind(rawValue: "coderouterGuide")
     /// A notifications pane.
     public static let notifications = SurfaceKind(rawValue: "notifications")
-    /// A transient Cloud VM loading pane.
-    public static let cloudVMLoading = SurfaceKind(rawValue: "cloudVMLoading")
     /// A transient iPhone pairing pane.
     public static let mobilePairing = SurfaceKind(rawValue: "mobilePairing")
     /// A transient Stack account sign-in pane.
     public static let accountSignIn = SurfaceKind(rawValue: "accountSignIn")
-    /// A transient Cloud VPN setup pane.
-    public static let cloudVPNSetup = SurfaceKind(rawValue: "cloudVPNSetup")
     /// A Chief conversation pane.
     public static let chief = SurfaceKind(rawValue: "chief")
 }

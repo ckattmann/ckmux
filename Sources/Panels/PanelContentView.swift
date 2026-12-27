@@ -53,7 +53,7 @@ struct PanelContentView: View {
     @ViewBuilder
     private var renderedPanel: some View {
         switch panel.panelType {
-        case .browser, .simulator, .cloudVMLoading:
+        case .browser, .simulator:
             EmptyView()
         case .terminal:
             if let terminalPanel = panel as? TerminalPanel {
@@ -174,8 +174,6 @@ struct PanelContentView: View {
             EmptyView()
         case .accountSignIn:
             EmptyView()
-        case .cloudVPNSetup:
-            EmptyView()
         case .chief:
             EmptyView()
 
@@ -196,7 +194,7 @@ struct PanelContentView: View {
     private var shouldInstallPaneDropTarget: Bool {
         guard isVisibleInUI else { return false }
         switch panel.panelType {
-        case .markdown, .filePreview, .rightSidebarTool, .customSidebar, .simulator, .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications, .cloudVMLoading, .mobilePairing, .accountSignIn, .cloudVPNSetup, .chief:
+        case .markdown, .filePreview, .rightSidebarTool, .customSidebar, .simulator, .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications, .mobilePairing, .accountSignIn, .chief:
             return true
         case .terminal, .browser:
             return false

@@ -9,7 +9,7 @@ extension SurfaceCatalog {
         pendingRestoredProjections.projection(forPanel: panelID) ?? projection(forPanel: panelID)
     }
 
-    /// Captures the authoritative identity, including Cloud resources still awaiting a provider.
+    /// Captures the authoritative identity, including remote resources still awaiting a provider.
     /// Pending remote identity takes precedence over a live local placeholder.
     func projectionRecord(forPanel panelID: UUID) -> SurfaceProjectionRecord? {
         guard let projection = projectionIncludingPendingRestore(forPanel: panelID) else { return nil }
@@ -21,7 +21,7 @@ extension SurfaceCatalog {
         )
     }
 
-    /// Only a provider's remote materialization supersedes a pending Cloud identity.
+    /// Only a provider's remote materialization supersedes a pending remote identity.
     /// The local shell/browser registered during restore is still its placeholder.
     func consumePendingProjectionIfMaterialized(_ projection: SurfaceProjection) {
         if !projection.resource.machine.isLocal {
@@ -75,20 +75,6 @@ extension SurfaceCatalog {
 
 }
 
-/// Local-only replacements for the cloud projection machinery.
-struct CloudTerminalPaneReservation {
-    let workspaceID: UUID
-    let panelID: UUID
-    let remoteWorkspaceID: String?
-}
-
-struct CloudMachineLoadingReservation {
-    let panelID: UUID
-    let workspaceID: UUID
-    let machineID: SurfaceMachineID
-    init?(_ id: SurfaceResourceID, at destination: SurfaceDestination, remoteView: SurfaceRemoteView?) { nil }
-}
-
 struct SurfaceTransferRejection: Error {
     let message: String
 }
@@ -114,7 +100,6 @@ extension Workspace {
         AppDelegate.shared?.tabManagerFor(tabId: id)?.tabs.first(where: { $0.id == id })
     }
     var surfaceOwnershipPolicy: SurfaceOwnershipPolicy { SurfaceOwnershipPolicy() }
-    func discardCloudMachineLoadingPanel(panelID: UUID, machineID: SurfaceMachineID) -> Bool { true }
 }
 
 @MainActor
@@ -133,13 +118,6 @@ extension SurfaceCatalog {
     func beginProjectionMutation(for resources: [SurfaceResourceID]) -> Int { 0 }
     func resourceForPresentation(_ resource: SurfaceResource) -> SurfaceResource { resource }
     func attachRemoteView(_ view: SurfaceRemoteView?, to projection: SurfaceProjection) -> SurfaceProjection { projection }
-    func reconcileCloudWorkspaceBinding(localWorkspaceID: UUID) {}
-    var displayCreationMachines: Set<SurfaceMachineID> { [] }
-    func cloudDisplayMemberships() -> [CloudVMDisplayMembership] { [] }
-    func requestPortDiscovery(for machine: SurfaceMachineID) {}
-    func createDisplay(on machine: SurfaceMachineID) async throws -> SurfaceResource {
-        throw SurfaceCatalogError.noProvider(machine)
-    }
     func ownershipRejection(for resources: [SurfaceResourceID], policy: SurfaceOwnershipPolicy) -> SurfaceTransferRejection? { nil }
     func remoteView(for resource: SurfaceResourceID, tabID: String?, workspaceID: String?) async throws -> SurfaceRemoteView? { nil }
 }

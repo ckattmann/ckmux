@@ -3,11 +3,6 @@ import Testing
 
 @Suite("ControlCommandExecutionPolicy")
 struct ControlCommandExecutionPolicyTests {
-    @Test func vmPrefixedMethodsRunOnTheSocketWorker() {
-        #expect(ControlCommandExecutionPolicy(forMethod: "vm.create") == .socketWorker(mainThreadCallable: false))
-        #expect(ControlCommandExecutionPolicy(forMethod: "vm.anything.else").runsOnSocketWorker)
-    }
-
     @Test func remotesPrefixedMethodsRunOnTheSocketWorker() {
         // `cmux remotes` verbs make blocking authenticated web API calls, so
         // they must run on the worker; otherwise the dispatcher never reaches
@@ -111,7 +106,7 @@ struct ControlCommandExecutionPolicyTests {
             // Artifact fetch needs the authenticated mobile execution context;
             // the local socket must answer method_not_found, not serve bytes.
             "mobile.panel.artifact.fetch",
-            "vmx.create", "",
+            "vm.create", "",
             // Focus-intent verbs stay on the main lane until the mutations
             // tranche decides them deliberately.
             "surface.focus", "surface.jump_to_last_prompt", "workspace.select", "pane.focus", "window.focus",
@@ -220,7 +215,6 @@ struct ControlCommandExecutionPolicyTests {
         #expect(ControlCommandExecutionPolicy(forMethod: "mobile.panel.artifact.stat") == .socketWorker(mainThreadCallable: false))
         #expect(ControlCommandExecutionPolicy(forMethod: "mobile.panel.artifact.fetch") == .mainActor)
         #expect(ControlCommandExecutionPolicy(forMethod: "mobile.panel.artifact.thumbnail") == .socketWorker(mainThreadCallable: false))
-        #expect(ControlCommandExecutionPolicy(forMethod: "vm.create") == .socketWorker(mainThreadCallable: false))
     }
 
     @Test func coderouterHandoffRunsOffMainAndIsNotMainThreadCallable() {
@@ -363,9 +357,9 @@ struct ControlCommandExecutionPolicyTests {
             "sidebar_state", "reset_sidebar", "list_panes", "new_pane",
             "new_workspace", "select_workspace", "close_workspace",
             "help", "",
-            // The v2 namespace prefix rules (vm./remotes.) and v2 worker
+            // The v2 namespace prefix rules (remotes.) and v2 worker
             // method names must not leak into v1 classification.
-            "vm.create", "remotes.list", "system.ping",
+            "remotes.list", "system.ping",
             "surface.report_pwd", "notification.create",
         ] {
             let policy = ControlCommandExecutionPolicy(forV1Command: command)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One cancellable observation of the current workspace's Cloud authority.
+/// One cancellable observation of the current workspace's root authority.
 /// Catalog churn can schedule only one re-observation; equal roots do no I/O.
 @MainActor
 final class FileExplorerWorkspaceObservation {

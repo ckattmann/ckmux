@@ -197,7 +197,7 @@ final class TerminalNotificationStore: ObservableObject {
     /// `@Published`) so its updates stay independent of the store's own
     /// `objectWillChange`.
     let sidebarUnread = SidebarUnreadModel()
-    /// Exact feed-record reads reach the Cloud hub synchronously. Target reads
+    /// Exact feed-record reads are reported synchronously. Target reads
     /// continue through `readTargetObserver`; this hook avoids waiting for the
     /// published notification-array diff for an individual read.
     var readNotificationObserver: (@MainActor ([TerminalNotification]) -> Void)?
@@ -1080,7 +1080,7 @@ final class TerminalNotificationStore: ObservableObject {
             "notification.store.add workspace=\(tabId.uuidString.prefix(8)) surface=\(surfaceId?.uuidString.prefix(8) ?? "nil") titleLen=\(title.count) subtitleLen=\(subtitle.count) bodyLen=\(body.count) cooldown=\(cooldownKey == nil ? 0 : 1) origin=\(origin.kind)"
         )
 #endif
-        // SECURITY: a remote origin (ssh relay, cloud machine) is untrusted text. It gets
+        // SECURITY: a remote origin (ssh relay) is untrusted text. It gets
         // display, sound, badge, hooks, and phone forwarding — never a reply affordance
         // that types into a pane, a click action that opens a local path, agent context
         // that hooks treat as trusted identity, or a sound override. Clamped here so no

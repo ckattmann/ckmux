@@ -831,7 +831,7 @@ class GhosttyApp {
             }
         }
         runtimeConfig.write_clipboard_cb = { userdata, location, content, len, _ in
-            // Manual-I/O surfaces are remote terminal projections (SSH/tmux/Cloud).
+            // Manual-I/O surfaces are remote terminal projections (SSH/tmux).
             // OSC 52 from them is remote-origin input and must never overwrite this
             // Mac's clipboard without a user gesture or confirmation.
             guard let callbackContext = GhosttyApp.callbackContext(from: userdata),
@@ -9349,7 +9349,7 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
 
     /// Middle-click follows a separate AppKit path from left/right clicks.
     /// Converge the workspace pane before the portal callback can lag, so a
-    /// Cloud manual mirror beside a local pane cannot accept the click while
+    /// manual mirror beside a local pane cannot accept the click while
     /// the local pane keeps the focus ring.
     func convergeFocusForMiddleMouseDown() {
         guard let terminalSurface else { return }

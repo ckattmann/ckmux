@@ -33,7 +33,7 @@ enum GlobalSearchDocuments {
         case .terminal:
             kind = .terminal
         case .filePreview, .rightSidebarTool, .customSidebar, .agentSession, .project,
-             .extensionBrowser, .simulator, .workspaceTodo, .coderouterGuide, .notifications, .cloudVMLoading, .mobilePairing, .accountSignIn, .cloudVPNSetup, .chief:
+             .extensionBrowser, .simulator, .workspaceTodo, .coderouterGuide, .notifications, .mobilePairing, .accountSignIn, .chief:
             kind = .title
         }
 

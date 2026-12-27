@@ -33,7 +33,7 @@ import Testing
         ))
         #expect(!filter.isExpectedCLIAppLifecycleError(
             code: "unavailable",
-            message: "Cloud VM action could not be started"
+            message: "Action could not be started"
         ))
         #expect(filter.isExpectedCLIProtocolOutcomeCode("invalid_params"))
         #expect(filter.isExpectedCLIProtocolOutcomeCode(" not_found "))
@@ -59,7 +59,7 @@ import Testing
         ))
         #expect(!filter.isExpectedCLISocketTransportFailure(
             stage: "socket_command",
-            message: "unavailable: Cloud VM action could not be started",
+            message: "unavailable: Action could not be started",
             cliErrorCode: "unavailable"
         ))
         #expect(filter.isExpectedCLISocketTransportFailure(

@@ -14,11 +14,3 @@ protocol TerminalLinkOpenContainer: AnyObject {
         fallback: @escaping @MainActor @Sendable () -> Void
     ) -> Bool
 }
-
-struct CloudTerminalLinkTarget: Sendable, Equatable {
-    let url: URL
-}
-
-extension TerminalLinkOpenContainer {
-    func cloudTerminalLinkTarget(url: URL, sourcePanelId: UUID) -> CloudTerminalLinkTarget? { nil }
-}

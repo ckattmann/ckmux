@@ -166,7 +166,7 @@ extension TextBoxInputContainer {
                 preparedAttachments: preparedAttachments,
                 preparationService: preparationService
             )
-        case .reject, .pasteCloudImages:
+        case .reject:
             _ = textView.removePendingAttachmentUploadPlaceholder(
                 id: placeholderID
             )

@@ -1,7 +1,7 @@
 import Foundation
 
 extension FileExplorerStore {
-    /// Shared by the right sidebar and tool panes; owns Cloud observation and retry.
+    /// Shared by the right sidebar and tool panes.
     func syncWorkspaceRoot(from workspace: Workspace) {
         if workspaceRootObservation?.workspace !== workspace {
             workspaceRootObservation?.stop()

@@ -2,7 +2,7 @@ import Foundation
 
 /// What the account's presence service says about another Mac's app instance,
 /// carried on ``SurfaceMachineInfo`` so the Devices tree, `surface.catalog`, and
-/// `cmux vm tree --json` all render the same liveness. Nil on local and cloud
+/// the CLI all render the same liveness. Nil on local and cloud
 /// machines, which have no presence record.
 public struct SurfaceDevicePresence: Hashable, Codable, Sendable {
     public enum State: String, Codable, Sendable {

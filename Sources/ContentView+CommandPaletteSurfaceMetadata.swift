@@ -30,14 +30,10 @@ extension ContentView {
             return String(localized: "notifications.title", defaultValue: "Notifications")
         case .chief:
             return "Chief"
-        case .cloudVMLoading:
-            return String(localized: "commandPalette.kind.cloudVMLoading", defaultValue: "Cloud VM")
         case .mobilePairing:
             return String(localized: "command.mobileConnect.subtitle", defaultValue: "Tailscale")
         case .accountSignIn:
             return String(localized: "settings.section.account", defaultValue: "Account")
-        case .cloudVPNSetup:
-            return String(localized: "cloud.vpn.setup.title", defaultValue: "Cloud VPN")
         }
     }
     func commandPaletteSurfaceKeywords(for panelType: PanelType) -> [String] {
@@ -67,14 +63,10 @@ extension ContentView {
             return ["coderouter", "guide", "help", "cloud", "accounts"]
         case .notifications:
             return ["notifications", "alerts", "feed"]
-        case .cloudVMLoading:
-            return ["cloud", "vm", "loading"]
         case .mobilePairing:
             return ContentView.commandPaletteMobileConnectKeywords
         case .accountSignIn:
             return ["account", "auth", "profile", "sign in"]
-        case .cloudVPNSetup:
-            return ["cloud", "vpn", "network", "private address"]
         case .chief:
             return ["chief", "home", "chat", "messages", "assistant", "agent"]
         }

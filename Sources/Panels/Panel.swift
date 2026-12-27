@@ -18,10 +18,8 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
     case workspaceTodo
     case coderouterGuide
     case notifications
-    case cloudVMLoading
     case mobilePairing
     case accountSignIn
-    case cloudVPNSetup
     case chief
 
     public init(from decoder: Decoder) throws {
@@ -59,20 +57,12 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
             self = .notifications
             return
         }
-        if rawValue.lowercased() == Self.cloudVMLoading.rawValue.lowercased() {
-            self = .cloudVMLoading
-            return
-        }
         if rawValue.lowercased() == Self.mobilePairing.rawValue.lowercased() {
             self = .mobilePairing
             return
         }
         if rawValue.lowercased() == Self.accountSignIn.rawValue.lowercased() {
             self = .accountSignIn
-            return
-        }
-        if rawValue.lowercased() == Self.cloudVPNSetup.rawValue.lowercased() {
-            self = .cloudVPNSetup
             return
         }
         if rawValue.lowercased() == Self.chief.rawValue.lowercased() {

@@ -414,7 +414,7 @@ struct LocalTmuxCommand: SharedLegacyFacadeCommand {
     // result either way. Without a default, ArgumentParser rejects an unknown verb
     // with "Unexpected argument" before the legacy parser can report its own
     // "Unknown local-tmux subcommand" error. `list` matches the read-only default
-    // that `vm`, `auth`, and `remotes` already use.
+    // that `auth` and `remotes` already use.
     static let configuration = CommandConfiguration(
         commandName: "local-tmux",
         subcommands: [
@@ -624,46 +624,6 @@ struct SSHPTYAttachCommand: SharedLegacyFacadeCommand {
     static let configuration = CommandConfiguration(commandName: "ssh-pty-attach", shouldDisplay: false, helpNames: [])
 }
 
-/// Internal plumbing entry point, not part of the documented usage() surface.
-struct VMPtyAttachCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("id"), completion: vmCompletion) var id: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "vm-pty-attach", shouldDisplay: false, helpNames: [])
-}
-
-/// Internal plumbing entry point, not part of the documented usage() surface.
-struct VMPtyConnectCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("id"), completion: vmCompletion) var id: String?
-    @Option(name: .customLong("config"), completion: .file()) var config: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "vm-pty-connect", shouldDisplay: false, helpNames: [])
-}
-
-/// Internal plumbing entry point, not part of the documented usage() surface.
-/// Runs inside the pane that `cmux vm tui` opens.
-struct VMTuiConnectCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("config"), completion: .file()) var config: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "vm-tui-connect", shouldDisplay: false, helpNames: [])
-}
-
-/// Internal plumbing entry point, not part of the documented usage() surface.
-/// Spawned detached by `vm-tui-connect` to approve the enrollment invitation.
-struct VMTuiApproveCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("id"), completion: vmCompletion) var id: String?
-    @Option(name: .customLong("invitation-id")) var invitationID: String?
-    @Option(name: .customLong("invite-file"), completion: .file()) var inviteFile: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "vm-tui-approve", shouldDisplay: false, helpNames: [])
-}
-
-/// Hidden compatibility alias for workspaces created before the split helper was nested under `cmux vm`.
-struct VMSSHAttachTopLevelCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("id"), completion: vmCompletion) var id: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "vm-ssh-attach", shouldDisplay: false, helpNames: [])
-}
-
 struct TodoCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
@@ -827,41 +787,6 @@ struct AutomationLogsCommand: SharedLegacyFacadeCommand {
 struct AutomationReloadCommand: SharedLegacyFacadeCommand {
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
     static let configuration = CommandConfiguration(commandName: "reload", helpNames: [])
-}
-
-struct VPNCommand: SharedLegacyFacadeCommand {
-    // See AuthCommand's comment: no catch-all argument alongside `subcommands`.
-    static let configuration = CommandConfiguration(
-        commandName: "vpn",
-        subcommands: [
-            VPNUpCommand.self,
-            VPNDownCommand.self,
-            VPNStatusCommand.self,
-            VPNRevokeCommand.self,
-        ],
-        defaultSubcommand: VPNStatusCommand.self,
-        helpNames: []
-    )
-}
-
-struct VPNUpCommand: SharedLegacyFacadeCommand {
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "up", helpNames: [], aliases: ["on"])
-}
-
-struct VPNDownCommand: SharedLegacyFacadeCommand {
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "down", helpNames: [], aliases: ["off"])
-}
-
-struct VPNStatusCommand: SharedLegacyFacadeCommand {
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "status", helpNames: [])
-}
-
-struct VPNRevokeCommand: SharedLegacyFacadeCommand {
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "revoke", helpNames: [])
 }
 
 struct BillingCommand: SharedLegacyFacadeCommand {
