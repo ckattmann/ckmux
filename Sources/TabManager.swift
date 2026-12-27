@@ -1000,16 +1000,12 @@ class TabManager: ObservableObject {
         workingDirectory: String?,
         portOrdinal: Int,
         configTemplate: CmuxSurfaceConfigTemplate?,
-        initialSurface: NewWorkspaceInitialSurface = .terminal,
         initialTerminalCommand: String?,
         initialTerminalIsRemote: Bool = false,
         initialTerminalInput: String? = nil,
         initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialTerminalStartsOnFirstVisit: Bool = false,
         initialTerminalEnvironment: [String: String],
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         workspaceEnvironment: [String: String] = [:],
         allowTextBoxFocusDefault: Bool = true
     ) -> Workspace {
@@ -1019,7 +1015,6 @@ class TabManager: ObservableObject {
             workingDirectory: workingDirectory,
             portOrdinal: portOrdinal,
             configTemplate: configTemplate,
-            initialSurface: initialSurface,
             initialTerminalCommand: initialTerminalCommand,
             initialTerminalIsRemote: initialTerminalIsRemote,
             initialTerminalInput: initialTerminalInput,
@@ -1027,9 +1022,6 @@ class TabManager: ObservableObject {
             initialTerminalStartupRestoreCommitOwner: .tabManagerTopology,
             initialTerminalStartsOnFirstVisit: initialTerminalStartsOnFirstVisit,
             initialTerminalEnvironment: initialTerminalEnvironment,
-            initialBrowserURL: initialBrowserURL,
-            initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-            initialBrowserTransparentBackground: initialBrowserTransparentBackground,
             workspaceEnvironment: workspaceEnvironment,
             allowTextBoxFocusDefault: allowTextBoxFocusDefault,
             tabDragTransferRegistry: tabDragTransferRegistry,
@@ -1179,15 +1171,11 @@ class TabManager: ObservableObject {
         title: String? = nil,
         titleSource: Workspace.CustomTitleSource = .user,
         workingDirectory overrideWorkingDirectory: String? = nil,
-        initialSurface: NewWorkspaceInitialSurface = .terminal,
         initialTerminalCommand: String? = nil,
         initialTerminalIsRemote: Bool = false,
         initialTerminalInput: String? = nil,
         initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialTerminalEnvironment: [String: String] = [:],
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         workspaceEnvironment: [String: String] = [:],
         inheritWorkingDirectory: Bool = true,
         select: Bool = true,
@@ -1252,7 +1240,7 @@ class TabManager: ObservableObject {
             // interactive shell integration, so it could not print the banner.
             let hasInitialTerminalCommand = !(initialTerminalCommand?
                 .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-            if autoWelcomeIfNeeded && select && initialSurface == .terminal
+            if autoWelcomeIfNeeded && select
                 && !hasInitialTerminalCommand
                 && !UserDefaults.standard.bool(forKey: AccountCatalogSection().welcomeShown.userDefaultsKey) {
                 let launch = WelcomeBannerDelivery.prepareLaunch(welcomeBannerDeliveryResolver())
@@ -1266,32 +1254,19 @@ class TabManager: ObservableObject {
             }
             let ordinal = Self.nextPortOrdinal
             Self.nextPortOrdinal += 1
-            let defaultTitle: String
-            switch initialSurface {
-            case .terminal:
-                defaultTitle = "Terminal \(nextTabCount)"
-            case .browser:
-                // Match the browser surface's blank new-tab title; the
-                // single-panel title sync keeps the workspace title following
-                // the page title once the user navigates.
-                defaultTitle = String(localized: "browser.newTab", defaultValue: "New tab")
-            }
+            let defaultTitle = "Terminal \(nextTabCount)"
             let newWorkspace = makeWorkspaceForCreation(
                 id: id,
                 title: title ?? defaultTitle,
                 workingDirectory: workingDirectory,
                 portOrdinal: ordinal,
                 configTemplate: inheritedConfig,
-                initialSurface: initialSurface,
                 initialTerminalCommand: initialTerminalCommand,
                 initialTerminalIsRemote: initialTerminalIsRemote,
                 initialTerminalInput: initialTerminalInput,
                 initialTerminalStartupRestoreAgent: initialTerminalStartupRestoreAgent,
                 initialTerminalStartsOnFirstVisit: initialTerminalStartsOnFirstVisit,
                 initialTerminalEnvironment: resolvedInitialTerminalEnvironment,
-                initialBrowserURL: initialBrowserURL,
-                initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-                initialBrowserTransparentBackground: initialBrowserTransparentBackground,
                 workspaceEnvironment: workspaceEnvironment,
                 allowTextBoxFocusDefault: select && allowTextBoxFocusDefault
             )
@@ -1496,14 +1471,10 @@ class TabManager: ObservableObject {
         title: String? = nil,
         titleSource: Workspace.CustomTitleSource = .user,
         workingDirectory overrideWorkingDirectory: String? = nil,
-        initialSurface: NewWorkspaceInitialSurface = .terminal,
         initialTerminalCommand: String? = nil,
         initialTerminalInput: String? = nil,
         initialTerminalStartupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialTerminalEnvironment: [String: String] = [:],
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         workspaceEnvironment: [String: String] = [:],
         inheritWorkingDirectory: Bool = true,
         select: Bool = true,
@@ -1520,14 +1491,10 @@ class TabManager: ObservableObject {
             title: title,
             titleSource: titleSource,
             workingDirectory: overrideWorkingDirectory,
-            initialSurface: initialSurface,
             initialTerminalCommand: initialTerminalCommand,
             initialTerminalInput: initialTerminalInput,
             initialTerminalStartupRestoreAgent: initialTerminalStartupRestoreAgent,
             initialTerminalEnvironment: initialTerminalEnvironment,
-            initialBrowserURL: initialBrowserURL,
-            initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-            initialBrowserTransparentBackground: initialBrowserTransparentBackground,
             workspaceEnvironment: workspaceEnvironment,
             inheritWorkingDirectory: inheritWorkingDirectory,
             select: select,
@@ -1974,11 +1941,7 @@ class TabManager: ObservableObject {
         placement explicitPlacement: WorkspaceGroupNewPlacement? = nil,
         referenceWorkspaceId: UUID? = nil,
         select: Bool = true,
-        initialSurface: NewWorkspaceInitialSurface = .terminal,
         title: String? = nil,
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         applyCreationTitleAsCustomTitle: Bool = true,
         inheritWorkingDirectory: Bool? = nil
     ) -> Workspace? {
@@ -1987,11 +1950,7 @@ class TabManager: ObservableObject {
             placement: explicitPlacement,
             referenceWorkspaceId: referenceWorkspaceId,
             select: select,
-            initialSurface: initialSurface,
             title: title,
-            initialBrowserURL: initialBrowserURL,
-            initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-            initialBrowserTransparentBackground: initialBrowserTransparentBackground,
             applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle,
             inheritWorkingDirectory: inheritWorkingDirectory
         )
@@ -2141,10 +2100,6 @@ class TabManager: ObservableObject {
     func createWorkspaceForGroup(
         title: String?,
         workingDirectory: String?,
-        initialSurface: NewWorkspaceInitialSurface,
-        initialBrowserURL: URL?,
-        initialBrowserOmnibarVisible: Bool,
-        initialBrowserTransparentBackground: Bool,
         inheritWorkingDirectory: Bool,
         select: Bool,
         applyCreationTitleAsCustomTitle: Bool
@@ -2152,10 +2107,6 @@ class TabManager: ObservableObject {
         addWorkspaceIfActive(
             title: title,
             workingDirectory: workingDirectory,
-            initialSurface: initialSurface,
-            initialBrowserURL: initialBrowserURL,
-            initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-            initialBrowserTransparentBackground: initialBrowserTransparentBackground,
             inheritWorkingDirectory: inheritWorkingDirectory,
             select: select,
             autoWelcomeIfNeeded: false,
@@ -3332,11 +3283,6 @@ class TabManager: ObservableObject {
     @discardableResult
     func resetZoomFocusedMarkdown() -> Bool {
         focusedMarkdownPanel?.resetZoom() ?? false
-    }
-
-    @discardableResult
-    func toggleReactGrabFromCurrentFocus() -> Bool {
-        false
     }
 
     /// Returns the exact focused surface, projecting a remote-tmux container
@@ -5952,16 +5898,12 @@ extension TabManager {
         workspace.retireFromOwningTabManager()
     }
     /// Restores all workspaces, panels, groups, and Dock state from a session snapshot.
-    ///
-    /// - Parameter deferBrowserPanels: Keeps restored browser tabs lightweight until
-    ///   their panes are visible, avoiding a launch-time WebKit construction burst.
     @discardableResult
     func restoreSessionSnapshot(
         _ snapshot: SessionTabManagerSnapshot,
         remapClosedPanelHistory: Bool = true,
         excludingStableIdentities: Set<UUID> = [],
         excludingWorkspaceIds: Set<UUID> = [],
-        deferBrowserPanels: Bool = false,
         workspaceCreateIdempotencyCache: TerminalController.WorkspaceCreateIdempotencyCache? = nil
     ) -> [[UUID: UUID]] {
         guard !isFinalizedForWindowClose else { return [] }
@@ -6027,8 +5969,7 @@ extension TabManager {
             let restoredPanelIds = workspace.restoreSessionSnapshot(
                 workspaceSnapshot,
                 excludingStableIdentities: excludingStableIdentities,
-                startupRestoreCommitOwner: .tabManagerTopology,
-                deferBrowserPanels: deferBrowserPanels
+                startupRestoreCommitOwner: .tabManagerTopology
             )
             reconcileWorkspaceCustomization(
                 afterRestoring: workspaceSnapshot,
@@ -6078,8 +6019,7 @@ extension TabManager {
         }
         restoreWorkspaceDockSessionSnapshots(
             from: snapshot,
-            excludingStableIdentities: excludingStableIdentities,
-            deferBrowserPanels: deferBrowserPanels
+            excludingStableIdentities: excludingStableIdentities
         )
         let restoredGroups: [WorkspaceGroup] = {
             guard let groupSnapshots = snapshot.workspaceGroups else { return [] }
@@ -6252,12 +6192,6 @@ extension Notification.Name {
     static let ghosttyDidFocusTab = Notification.Name("ghosttyDidFocusTab")
     static let ghosttyDidFocusSurface = Notification.Name("ghosttyDidFocusSurface")
     static let ghosttyDidBecomeFirstResponderSurface = Notification.Name("ghosttyDidBecomeFirstResponderSurface")
-    static let browserFocusAddressBar = Notification.Name("browserFocusAddressBar")
-    static let browserMoveOmnibarSelection = Notification.Name("browserMoveOmnibarSelection")
-    static let browserDidExitAddressBar = Notification.Name("browserDidExitAddressBar")
-    static let browserDidFocusAddressBar = Notification.Name("browserDidFocusAddressBar")
-    static let browserDidBlurAddressBar = Notification.Name("browserDidBlurAddressBar")
-    static let browserFocusModeStateDidChange = Notification.Name("cmux.browserFocusModeStateDidChange")
     static let terminalPortalVisibilityDidChange = Notification.Name("cmux.terminalPortalVisibilityDidChange")
     static let browserPortalRegistryDidChange = Notification.Name("cmux.browserPortalRegistryDidChange")
     static let workspaceOrderDidChange = Notification.Name("cmux.workspaceOrderDidChange")

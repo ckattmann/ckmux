@@ -66,7 +66,7 @@ extension ShortcutAction {
     }
 
     public static let removedFeatureActions: Set<ShortcutAction> = [
-        .newBrowserWorkspace, .focusLeft, .focusRight, .focusUp, .focusDown, .splitRight, .splitDown, .newPaneAutoLayout, .toggleSplitZoom, .equalizeSplits, .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown, .splitBrowserRight, .splitBrowserDown, .toggleCanvasLayout, .canvasRevealFocusedPane, .canvasOverview, .canvasZoomIn, .canvasZoomOut, .canvasZoomReset, .canvasTidy, .openBrowser, .focusBrowserAddressBar, .browserBack, .browserForward, .browserReload, .browserHardReload, .browserZoomIn, .browserZoomOut, .browserZoomReset, .toggleBrowserDeveloperTools, .showBrowserJavaScriptConsole, .toggleBrowserFocusMode, .toggleBrowserDesignMode, .toggleReactGrab, .simulatorHome, .simulatorRotateLeft, .simulatorRotateRight, .simulatorToggleAppearance, .simulatorToggleSoftwareKeyboard
+        .focusLeft, .focusRight, .focusUp, .focusDown, .splitRight, .splitDown, .newPaneAutoLayout, .toggleSplitZoom, .equalizeSplits, .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown, .toggleCanvasLayout, .canvasRevealFocusedPane, .canvasOverview, .canvasZoomIn, .canvasZoomOut, .canvasZoomReset, .canvasTidy, .browserZoomIn, .browserZoomOut, .browserZoomReset, .simulatorHome, .simulatorRotateLeft, .simulatorRotateRight, .simulatorToggleAppearance, .simulatorToggleSoftwareKeyboard
     ]
 
     private var builtInDefaultStroke: ShortcutStroke? {
@@ -86,7 +86,6 @@ extension ShortcutAction {
         case .showWindowHints: return ShortcutStroke(key: "j", command: true)
         case .newTab: return ShortcutStroke(key: "n", command: true)
         case .newLocalWorkspace: return ShortcutStroke(key: "n", command: true, option: true, control: true)
-        case .newBrowserWorkspace: return ShortcutStroke(key: "n", command: true, option: true)
         case .saveLayoutTemplate: return ShortcutStroke(key: "s", command: true, control: true)
         case .openFolder: return ShortcutStroke(key: "o", command: true)
         case .reopenPreviousSession: return ShortcutStroke(key: "o", command: true, shift: true)
@@ -155,8 +154,6 @@ extension ShortcutAction {
         case .resizePaneRight: return ShortcutStroke(key: "l", shift: true, control: true)
         case .resizePaneUp: return ShortcutStroke(key: "k", shift: true, control: true)
         case .resizePaneDown: return ShortcutStroke(key: "j", shift: true, control: true)
-        case .splitBrowserRight: return ShortcutStroke(key: "d", command: true, option: true)
-        case .splitBrowserDown: return ShortcutStroke(key: "d", command: true, shift: true, option: true)
         case .toggleCanvasLayout: return ShortcutStroke(key: "c", command: true, control: true)
         case .canvasRevealFocusedPane: return ShortcutStroke(key: "r", command: true, control: true)
         case .canvasOverview: return ShortcutStroke(key: "o", command: true, control: true)
@@ -205,12 +202,6 @@ extension ShortcutAction {
         case .openDiffViewer: return ShortcutStroke(key: "d", command: true, shift: true, control: true)
         case .saveFilePreview: return ShortcutStroke(key: "s", command: true)
         case .toggleFileEditorWordWrap: return ShortcutStroke(key: "z", option: true)
-        case .openBrowser: return ShortcutStroke(key: "l", command: true, shift: true)
-        case .focusBrowserAddressBar: return ShortcutStroke(key: "l", command: true)
-        case .browserBack: return ShortcutStroke(key: "[", command: true)
-        case .browserForward: return ShortcutStroke(key: "]", command: true)
-        case .browserReload: return ShortcutStroke(key: "r", command: true)
-        case .browserHardReload: return ShortcutStroke(key: "r", command: true, shift: true)
         case .browserZoomIn: return ShortcutStroke(key: "=", command: true)
         case .browserZoomOut: return ShortcutStroke(key: "-", command: true)
         case .browserZoomReset: return ShortcutStroke(key: "0", command: true)
@@ -223,11 +214,6 @@ extension ShortcutAction {
         case .findPrevious: return ShortcutStroke(key: "g", command: true, option: true)
         case .hideFind: return ShortcutStroke(key: "f", command: true, shift: true, option: true)
         case .useSelectionForFind: return ShortcutStroke(key: "e", command: true)
-        case .toggleBrowserDeveloperTools: return ShortcutStroke(key: "i", command: true, option: true)
-        case .showBrowserJavaScriptConsole: return ShortcutStroke(key: "c", command: true, option: true)
-        case .toggleBrowserFocusMode: return ShortcutStroke(key: "\r", command: true, option: true)
-        case .toggleBrowserDesignMode: return ShortcutStroke(key: "d", command: true, option: true, control: true)
-        case .toggleReactGrab: return ShortcutStroke(key: "g", command: true, shift: true)
         case .diffViewerScrollDown: return ShortcutStroke(key: "j")
         case .diffViewerScrollUp: return ShortcutStroke(key: "k")
         case .diffViewerScrollHalfPageDown: return ShortcutStroke(key: "d", control: true)

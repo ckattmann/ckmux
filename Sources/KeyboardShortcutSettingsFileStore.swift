@@ -85,11 +85,6 @@ final class CmuxSettingsFileStore {
         isUserDefaultsKeyForcedByProfile: @escaping (String) -> Bool = { key in
             let policy = ManagedDevicePolicy()
             if key == SocketControlSettings.appStorageKey && policy.isForced(.socketControlMode) { return true }
-            if key == BrowserURLAllowlistPolicy.userDefaultsKey {
-                return policy.isBrowserURLAllowlistLocked(
-                    userDefaultsKey: BrowserURLAllowlistPolicy.userDefaultsKey
-                )
-            }
             return policy.isKeyForcedInAppDomain(key)
         },
         onWatchedFileReload: @escaping @MainActor @Sendable (String) -> Void = { _ in },
@@ -474,8 +469,6 @@ final class CmuxSettingsFileStore {
             parseAutomationSection(automationSection, sourcePath: sourcePath, snapshot: &snapshot)
         }
         parseClassicCatalogSections(root, sourcePath: sourcePath, snapshot: &snapshot)
-        if let browserSection = root["browser"] as? [String: Any] {
-        }
         if let markdownSection = root["markdown"] as? [String: Any] {
             parseMarkdownSection(markdownSection, sourcePath: sourcePath, snapshot: &snapshot)
         }
@@ -1309,14 +1302,6 @@ final class CmuxSettingsFileStore {
             guard defaults.object(forKey: defaultsKey) != nil else { return .absent }
             return .double(defaults.double(forKey: defaultsKey))
         case .string, .nullableString:
-            // `browserExternalOpenPatterns` was persisted as an array by
-            // older releases. Preserve the raw array in the backup instead
-            // of routing it through the bounded runtime matcher; the catalog
-            // still decodes that array as a newline string when it is active.
-            if defaultsKey == BrowserExternalURLPolicy.userDefaultsKey,
-               let legacyArray = defaults.array(forKey: defaultsKey) as? [String] {
-                return .stringArray(legacyArray)
-            }
             guard let value = defaults.string(forKey: defaultsKey) else { return .absent }
             return .string(value)
         case .stringArray:

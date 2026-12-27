@@ -58,11 +58,8 @@ extension KeyboardShortcutSettings.Action {
              .splitRight, .splitDown, .newPaneAutoLayout, .toggleSplitZoom,
              .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown,
              .equalizeSplits,
-             .splitBrowserRight, .splitBrowserDown,
-             .openBrowser, .focusBrowserAddressBar,
              .find, .findNext, .findPrevious, .hideFind,
-             .useSelectionForFind,
-             .toggleReactGrab:
+             .useSelectionForFind:
             .dockScoped
 
         case .commandPaletteNext, .commandPalettePrevious,
@@ -72,14 +69,8 @@ extension KeyboardShortcutSettings.Action {
              .fileExplorerOpenSelectionFinderAlias,
              .saveFilePreview,
              .toggleFileEditorWordWrap,
-             .browserBack, .browserForward,
-             .browserReload, .browserHardReload,
              .browserZoomIn, .browserZoomOut, .browserZoomReset,
              .markdownZoomIn, .markdownZoomOut, .markdownZoomReset,
-             .toggleBrowserDeveloperTools,
-             .showBrowserJavaScriptConsole,
-             .toggleBrowserFocusMode,
-             .toggleBrowserDesignMode,
              .diffViewerScrollDown, .diffViewerScrollUp,
              .diffViewerScrollHalfPageDown,
              .diffViewerScrollHalfPageUp,
@@ -93,7 +84,7 @@ extension KeyboardShortcutSettings.Action {
         case .openSettings, .openTeamPicker, .reloadConfiguration,
              .showHideAllWindows, .globalSearch,
              .newWindow, .closeWindow, .toggleFullScreen, .quit,
-             .toggleSidebar, .focusSidebar, .showWindowHints, .newTab, .newLocalWorkspace, .newBrowserWorkspace,
+             .toggleSidebar, .focusSidebar, .showWindowHints, .newTab, .newLocalWorkspace, 
              .saveLayoutTemplate, .openFolder,
              .reopenPreviousSession, .goToWorkspace,
              .commandPalette, .agentInbox, .showAllTerminals, .sendFeedback,
@@ -138,7 +129,7 @@ extension KeyboardShortcutSettings.Action {
     }
 }
 
-/// Routes "create a surface" keyboard shortcuts (New Browser, New Terminal,
+/// Routes "create a surface" keyboard shortcuts (New Terminal,
 /// Split Right/Down) into the Dock when the Dock currently owns keyboard focus.
 ///
 /// Without this, every creation shortcut targets the main content `tabManager`,
@@ -199,7 +190,7 @@ extension AppDelegate {
             .focusFocusedTerminalTextBoxInputOrTerminal() ?? false
     }
 
-    /// Creates a New Terminal / New Browser surface in the focused Dock pane.
+    /// Creates a New Terminal surface in the focused Dock pane.
     /// Returns the created Dock panel id when handled, or `nil` to fall through to
     /// the main-area creation path.
     @discardableResult

@@ -22,7 +22,7 @@ extension DockSplitStore {
         }
 
         switch action {
-        case .duplicate, .reload, .toggleAudioMute:
+        case .toggleAudioMute:
             break
         case .rename:
             _ = requestPaletteRenameDockSurface(
@@ -89,12 +89,6 @@ extension DockSplitStore {
         case .newTerminalToRight:
             createDockContextSurfaceToRight(
                 kind: .terminal,
-                anchorTabId: tab.id,
-                paneId: pane
-            )
-        case .newBrowserToRight:
-            createDockContextSurfaceToRight(
-                kind: .browser,
                 anchorTabId: tab.id,
                 paneId: pane
             )

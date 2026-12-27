@@ -102,18 +102,6 @@ public struct SidebarCatalogSection: SettingCatalogSection {
         userDefaultsKey: "sidebarMakePullRequestClickable"
     )
 
-    public let openPullRequestLinksInCmuxBrowser = DefaultsKey<Bool>(
-        id: "sidebar.openPullRequestLinksInCmuxBrowser",
-        defaultValue: true,
-        userDefaultsKey: "browserOpenSidebarPullRequestLinksInCmuxBrowser"
-    )
-
-    public let openPortLinksInCmuxBrowser = DefaultsKey<Bool>(
-        id: "sidebar.openPortLinksInCmuxBrowser",
-        defaultValue: true,
-        userDefaultsKey: "browserOpenSidebarPortLinksInCmuxBrowser"
-    )
-
     public let showSSH = DefaultsKey<Bool>(
         id: "sidebar.showSSH",
         defaultValue: true,

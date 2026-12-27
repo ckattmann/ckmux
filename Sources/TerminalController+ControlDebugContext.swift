@@ -286,12 +286,6 @@ extension TerminalController: ControlDebugContext {
         return CommandPaletteSettingsStore(defaults: .standard).renameSelectsAllOnFocus
     }
 
-    // MARK: - debug.browser.*
-
-    func controlDebugFocusedBrowserAddressBarSurfaceID() -> UUID? {
-        AppDelegate.shared?.focusedBrowserAddressBarPanelId()
-    }
-
 
     // MARK: - debug.right_sidebar.focus / debug.sidebar.visible
 
@@ -382,10 +376,8 @@ extension TerminalController: ControlDebugContext {
 }
 
 extension TerminalController {
-    func controlDebugBrowserDiscard(arguments: String) -> String { "ERROR: unavailable" }
     func controlDebugRemoteTmuxSizingSettled() -> JSONValue? { nil }
     func controlDebugShowCanvasCommandScrollHint(routing: ControlRoutingSelectors) -> ControlCanvasActionResolution { .workspaceNotFound }
     func controlDebugShowNativePricing() {}
     func controlDebugShowProWelcomeChecklist() {}
-    func controlDebugBrowserFavicon(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
 }

@@ -39,7 +39,6 @@ enum DockShortcutCommand {
     case findPrevious
     case hideFind
     case useSelectionForFind
-    case toggleReactGrab
     case reopenClosedPanel
 
     var isFocusHistoryNavigation: Bool {
@@ -159,8 +158,6 @@ extension DockSplitStore {
             return hideDockFind()
         case .useSelectionForFind:
             return useDockSelectionForFind()
-        case .toggleReactGrab:
-            return false
         case .reopenClosedPanel:
             return reopenMostRecentlyClosedPanel()
         }
@@ -495,21 +492,6 @@ extension DockSplitStore {
         )
         _ = terminal.performBindingAction("search_selection")
         return true
-    }
-
-
-    /// Cancels pending Dock React Grab work when a newer command supersedes it
-    /// or its owning browser is torn down.
-    func cancelDockReactGrabTask(
-        targetingPanelId panelId: UUID? = nil
-    ) {
-        if let panelId, reactGrabTaskPanelId != panelId {
-            return
-        }
-        reactGrabTask?.cancel()
-        reactGrabTask = nil
-        reactGrabTaskID = nil
-        reactGrabTaskPanelId = nil
     }
 }
 

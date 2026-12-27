@@ -203,7 +203,6 @@ extension TerminalController {
                 paneID: paneByPanelID[panel.id],
                 indexInPane: indexInPaneByPanelID[panel.id],
                 selectedInPane: selectedInPaneByPanelID[panel.id],
-                developerToolsVisible: nil,
                 requestedWorkingDirectory: terminalPanel.flatMap {
                     v2NonEmptyString($0.requestedWorkingDirectory)
                 },

@@ -1,5 +1,4 @@
 import AppKit
-import CmuxExtensionSidebarExamples
 import CmuxFoundation
 import CmuxSettings
 import CmuxSettingsUI
@@ -41,7 +40,7 @@ enum CmuxExtensionSidebarSelection {
     }
 
     static var providers: [any CmuxSidebarProvider] {
-        SidebarExamples.providers
+        []
     }
 
     // MARK: - Custom sidebars (beta)
@@ -170,11 +169,7 @@ enum CmuxExtensionSidebarSelection {
         )
     }
 
-    /// The always-available built-in views: the default workspaces sidebar plus
-    /// the bundled preset providers (Project Worktrees, Attention Queue, Dev
-    /// Servers, Last Prompt, Super Compact, Browser Stack). These ship
-    /// independently of the experimental Extensions feature, so they stay in
-    /// the switcher menu regardless of the beta flag.
+    /// The always-available built-in views.
     static var builtInDescriptors: [CmuxSidebarProviderDescriptor] {
         [.defaultWorkspaces] + providers.map { $0.descriptor }
     }
@@ -249,8 +244,7 @@ enum CmuxExtensionSidebarSelection {
             // otherwise the descriptor lookup falls back to the default sidebar.
             return customSidebarFileURL(forProviderId: id) == nil
         }
-        // Bundled preset providers are always registered regardless of any beta
-        // flag; an unknown/stale id has no provider and falls back to default.
+        // An unknown/stale id has no provider and falls back to default.
         return provider(for: id) == nil
     }
 

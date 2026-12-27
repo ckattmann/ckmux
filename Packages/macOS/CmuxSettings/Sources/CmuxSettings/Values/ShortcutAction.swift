@@ -26,7 +26,6 @@ public enum ShortcutAction: String, CaseIterable, Sendable, Hashable, SettingCod
     case showWindowHints
     case newTab
     case newLocalWorkspace
-    case newBrowserWorkspace
     case saveLayoutTemplate
     case openFolder
     case reopenPreviousSession
@@ -153,8 +152,6 @@ public enum ShortcutAction: String, CaseIterable, Sendable, Hashable, SettingCod
     case resizePaneUp = "resize-pane-up"
     /// Moves the focused pane's controlling divider down by one resize step.
     case resizePaneDown = "resize-pane-down"
-    case splitBrowserRight
-    case splitBrowserDown
     case toggleRightSidebar = "toggleFileExplorer"
     /// Opens the selected File Explorer item from File Explorer focus.
     case fileExplorerOpenSelection
@@ -183,13 +180,6 @@ public enum ShortcutAction: String, CaseIterable, Sendable, Hashable, SettingCod
     case saveFilePreview
     /// Toggles soft wrapping while a file-editor text view owns focus.
     case toggleFileEditorWordWrap
-    case openBrowser
-    case focusBrowserAddressBar
-    case browserBack
-    case browserForward
-    case browserReload
-    /// Hard refreshes the focused browser pane, bypassing WebKit's cache.
-    case browserHardReload
     case browserZoomIn
     case browserZoomOut
     case browserZoomReset
@@ -202,12 +192,6 @@ public enum ShortcutAction: String, CaseIterable, Sendable, Hashable, SettingCod
     case findPrevious
     case hideFind
     case useSelectionForFind
-    case toggleBrowserDeveloperTools
-    case showBrowserJavaScriptConsole
-    case toggleBrowserFocusMode
-    /// Toggles design-mode editing for the focused browser.
-    case toggleBrowserDesignMode
-    case toggleReactGrab
     /// Scrolls the focused diff viewer down one step.
     case diffViewerScrollDown
     /// Scrolls the focused diff viewer up one step.
@@ -329,9 +313,7 @@ extension ShortcutAction {
             return .and(.not(.atom(.browserFocus)), .not(.atom(.sidebarFocus)))
         case .focusHistoryBack, .focusHistoryForward:
             return .not(.atom(.browserFocus))
-        case .browserBack, .browserForward, .browserReload, .browserHardReload,
-             .toggleBrowserDeveloperTools, .showBrowserJavaScriptConsole, .toggleBrowserFocusMode,
-             .toggleBrowserDesignMode, .diffViewerOpenFileSearch, .diffViewerNextFile,
+        case .diffViewerOpenFileSearch, .diffViewerNextFile,
              .diffViewerPreviousFile, .diffViewerNextHunk, .diffViewerPreviousHunk,
              .diffViewerToggleViewed:
             return .atom(.browserFocus)
@@ -340,9 +322,7 @@ extension ShortcutAction {
              .diffViewerScrollDownEmacs, .diffViewerScrollUpEmacs, .diffViewerScrollToBottom,
              .diffViewerScrollToTop:
             return .or(.atom(.browserFocus), .atom(.markdownFocus))
-        case .browserZoomIn, .browserZoomOut, .browserZoomReset:
-            return .or(.atom(.browserFocus), .atom(.filePreviewTextEditorFocus))
-        case .toggleFileEditorWordWrap:
+        case .browserZoomIn, .browserZoomOut, .browserZoomReset, .toggleFileEditorWordWrap:
             return .atom(.filePreviewTextEditorFocus)
         case .markdownZoomIn, .markdownZoomOut, .markdownZoomReset:
             return .atom(.markdownFocus)

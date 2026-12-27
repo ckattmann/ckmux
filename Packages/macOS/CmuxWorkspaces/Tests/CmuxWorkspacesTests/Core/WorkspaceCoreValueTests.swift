@@ -6,7 +6,6 @@ import Testing
     /// against bonsplit tab kinds; the values are a frozen wire format.
     @Test func kindStringsAreFrozenWireValues() {
         #expect(SurfaceKind.terminal.rawValue == "terminal")
-        #expect(SurfaceKind.browser.rawValue == "browser")
         #expect(SurfaceKind.markdown.rawValue == "markdown")
         #expect(SurfaceKind.filePreview.rawValue == "filePreview")
         #expect(SurfaceKind.rightSidebarTool.rawValue == "rightSidebarTool")

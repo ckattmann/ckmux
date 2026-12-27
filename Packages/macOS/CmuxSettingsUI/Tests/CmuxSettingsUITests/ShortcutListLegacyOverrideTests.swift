@@ -143,12 +143,12 @@ import Testing
         #expect(model.effective(for: .reopenClosedBrowserPanel) == nil)
     }
 
-    /// Cmd+Shift+B used to open the browser. Someone who bound Open Browser
-    /// back to it keeps that stroke; the newer Jump to Last Prompt default yields.
+    /// Someone who bound another action to Cmd+Shift+B keeps that stroke;
+    /// the Jump to Last Prompt default yields.
     @Test func legacyBindingOnCommandShiftBDisplacesJumpToLastPromptDefault() throws {
         let commandShiftB = try #require(ShortcutAction.jumpToLastPrompt.defaultShortcut)
         let (defaultsStore, suiteName) = try makeDefaultsStore(
-            legacyBindings: [.openBrowser: commandShiftB]
+            legacyBindings: [.toggleSidebar: commandShiftB]
         )
         defer { UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
         let model = ShortcutListModel(
@@ -158,7 +158,7 @@ import Testing
             errorLog: SettingsErrorLog()
         )
 
-        #expect(model.effective(for: .openBrowser) == commandShiftB)
+        #expect(model.effective(for: .toggleSidebar) == commandShiftB)
         #expect(model.effective(for: .jumpToLastPrompt) == nil)
     }
 
@@ -188,7 +188,7 @@ import Testing
         let commandShiftB = try #require(ShortcutAction.jumpToLastPrompt.defaultShortcut)
         let commandShiftL = StoredShortcut(first: ShortcutStroke(key: "l", command: true, shift: true))
         let (defaultsStore, suiteName) = try makeDefaultsStore(
-            legacyBindings: [.openBrowser: .unbound, .toggleSidebar: commandShiftL]
+            legacyBindings: [.toggleSidebar: commandShiftL]
         )
         defer { UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
         let model = ShortcutListModel(
@@ -204,7 +204,7 @@ import Testing
     @Test func explicitJumpToLastPromptBindingKeepsCommandShiftB() throws {
         let commandShiftB = try #require(ShortcutAction.jumpToLastPrompt.defaultShortcut)
         let (defaultsStore, suiteName) = try makeDefaultsStore(
-            legacyBindings: [.openBrowser: commandShiftB, .jumpToLastPrompt: commandShiftB]
+            legacyBindings: [.toggleSidebar: commandShiftB, .jumpToLastPrompt: commandShiftB]
         )
         defer { UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
         let model = ShortcutListModel(

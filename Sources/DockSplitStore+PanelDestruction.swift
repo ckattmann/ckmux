@@ -15,7 +15,6 @@ extension DockSplitStore {
         if panels[panelId] != nil {
             journalClosedAgentSessions(panelId: panelId)
         }
-        cancelDockReactGrabTask(targetingPanelId: panelId)
         panelCancellables[panelId]?.cancel()
         panelCancellables.removeValue(forKey: panelId)
         resolvedNotificationStore()?.clearNotifications(

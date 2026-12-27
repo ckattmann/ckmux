@@ -95,7 +95,6 @@ enum KeyboardShortcutSettings {
         case showWindowHints
         case newTab
         case newLocalWorkspace
-        case newBrowserWorkspace
         case saveLayoutTemplate
         case openFolder
         case reopenPreviousSession
@@ -174,8 +173,6 @@ enum KeyboardShortcutSettings {
         case resizePaneRight = "resize-pane-right"
         case resizePaneUp = "resize-pane-up"
         case resizePaneDown = "resize-pane-down"
-        case splitBrowserRight
-        case splitBrowserDown
 
         // Canvas layout
         case toggleCanvasLayout
@@ -201,10 +198,6 @@ enum KeyboardShortcutSettings {
 
         // Panels
         case saveFilePreview, toggleFileEditorWordWrap
-        case openBrowser
-        case focusBrowserAddressBar
-        case browserBack, browserForward, browserReload
-        case browserHardReload
         case browserZoomIn
         case browserZoomOut
         case browserZoomReset
@@ -217,11 +210,6 @@ enum KeyboardShortcutSettings {
         case findPrevious
         case hideFind
         case useSelectionForFind
-        case toggleBrowserDeveloperTools
-        case showBrowserJavaScriptConsole
-        case toggleBrowserFocusMode
-        case toggleBrowserDesignMode
-        case toggleReactGrab
         case openDiffViewer
         case diffViewerScrollDown
         case diffViewerScrollUp
@@ -249,7 +237,6 @@ enum KeyboardShortcutSettings {
             case .showWindowHints: return String(localized: "shortcut.showWindowHints.label", defaultValue: "Click by Hint")
             case .newTab: return String(localized: "shortcut.newWorkspace.label", defaultValue: "New Workspace")
             case .newLocalWorkspace: return String(localized: "shortcut.newLocalWorkspace.label", defaultValue: "New Local Workspace")
-            case .newBrowserWorkspace: return String(localized: "shortcut.newBrowserWorkspace.label", defaultValue: "New Browser Workspace")
             case .saveLayoutTemplate: return String(localized: "shortcut.saveLayoutTemplate.label", defaultValue: "Save Layout as Template…")
             case .openFolder: return String(localized: "shortcut.openFolder.label", defaultValue: "Open Folder")
             case .reopenPreviousSession: return String(localized: "shortcut.reopenPreviousSession.label", defaultValue: "Restore Previous App Launch")
@@ -352,8 +339,6 @@ enum KeyboardShortcutSettings {
             case .resizePaneRight: return String(localized: "shortcut.resizePaneRight.label", defaultValue: "Resize Pane Right")
             case .resizePaneUp: return String(localized: "shortcut.resizePaneUp.label", defaultValue: "Resize Pane Up")
             case .resizePaneDown: return String(localized: "shortcut.resizePaneDown.label", defaultValue: "Resize Pane Down")
-            case .splitBrowserRight: return String(localized: "shortcut.splitBrowserRight.label", defaultValue: "Split Browser Right")
-            case .splitBrowserDown: return String(localized: "shortcut.splitBrowserDown.label", defaultValue: "Split Browser Down")
             case .toggleCanvasLayout: return String(localized: "shortcut.toggleCanvasLayout.label", defaultValue: "Toggle Canvas Layout")
             case .canvasRevealFocusedPane: return String(localized: "shortcut.canvasRevealFocusedPane.label", defaultValue: "Canvas: Reveal Focused Pane")
             case .canvasOverview: return String(localized: "shortcut.canvasOverview.label", defaultValue: "Canvas: Toggle Overview")
@@ -374,12 +359,6 @@ enum KeyboardShortcutSettings {
             case .fileExplorerOpenSelectionFinderAlias: return String(localized: "shortcut.fileExplorerOpenSelectionFinderAlias.label", defaultValue: "File Explorer: Open Selection (Finder Alias)")
             case .saveFilePreview: return String(localized: "shortcut.saveFilePreview.label", defaultValue: "Save File Preview")
             case .toggleFileEditorWordWrap: return String(localized: "shortcut.toggleFileEditorWordWrap.label", defaultValue: "Toggle File Editor Word Wrap")
-            case .openBrowser: return String(localized: "shortcut.openBrowser.label", defaultValue: "Open Browser")
-            case .focusBrowserAddressBar: return String(localized: "command.browserFocusAddressBar.title", defaultValue: "Focus Address Bar")
-            case .browserBack: return String(localized: "menu.view.back", defaultValue: "Back")
-            case .browserForward: return String(localized: "menu.view.forward", defaultValue: "Forward")
-            case .browserReload: return String(localized: "menu.view.reloadPage", defaultValue: "Reload Page")
-            case .browserHardReload: return String(localized: "menu.view.hardRefresh", defaultValue: "Hard Refresh")
             case .browserZoomIn: return String(localized: "menu.view.zoomIn", defaultValue: "Zoom In")
             case .browserZoomOut: return String(localized: "menu.view.zoomOut", defaultValue: "Zoom Out")
             case .browserZoomReset: return String(localized: "menu.view.actualSize", defaultValue: "Actual Size")
@@ -392,11 +371,6 @@ enum KeyboardShortcutSettings {
             case .findPrevious: return String(localized: "menu.find.findPrevious", defaultValue: "Find Previous")
             case .hideFind: return String(localized: "menu.find.hideFindBar", defaultValue: "Hide Find Bar")
             case .useSelectionForFind: return String(localized: "menu.find.useSelectionForFind", defaultValue: "Use Selection for Find")
-            case .toggleBrowserDeveloperTools: return String(localized: "shortcut.toggleBrowserDevTools.label", defaultValue: "Toggle Browser Developer Tools")
-            case .showBrowserJavaScriptConsole: return String(localized: "shortcut.showBrowserJSConsole.label", defaultValue: "Show Browser JavaScript Console")
-            case .toggleBrowserFocusMode: return String(localized: "shortcut.toggleBrowserFocusMode.label", defaultValue: "Enter Browser Focus Mode")
-            case .toggleBrowserDesignMode: return String(localized: "shortcut.toggleBrowserDesignMode.label", defaultValue: "Toggle Browser Design Mode")
-            case .toggleReactGrab: return String(localized: "shortcut.toggleReactGrab.label", defaultValue: "Toggle React Grab")
             case .openDiffViewer: return String(localized: "shortcut.openDiffViewer.label", defaultValue: "Open Diff Viewer")
             case .diffViewerScrollDown: return String(localized: "shortcut.diffViewerScrollDown.label", defaultValue: "Viewers: Scroll Down")
             case .diffViewerScrollUp: return String(localized: "shortcut.diffViewerScrollUp.label", defaultValue: "Viewers: Scroll Up")
@@ -446,16 +420,8 @@ enum KeyboardShortcutSettings {
             case .newTab:
                 return StoredShortcut(key: "n", command: true, shift: false, option: false, control: false)
             case .newLocalWorkspace:
-                // Control+Option+Cmd+N: the local-workspace escape hatch, next to
-                // New Workspace (Cmd+N), New Window (Cmd+Shift+N), and New Browser
-                // Workspace (Option+Cmd+N). Control+Cmd+N belongs to New Pane (Auto
-                // Layout); this one is unused by cmux defaults and is not an
-                // AppKit-reserved keystroke.
+                // Control+Cmd+N belongs to New Pane (Auto Layout).
                 return StoredShortcut(key: "n", command: true, shift: false, option: true, control: true)
-            case .newBrowserWorkspace:
-                // Option+Cmd+N: sits next to New Workspace (Cmd+N) and New Window (Cmd+Shift+N)
-                // without colliding with any cmux default or an AppKit-reserved keystroke.
-                return StoredShortcut(key: "n", command: true, shift: false, option: true, control: false)
             case .saveLayoutTemplate:
                 return StoredShortcut(key: "s", command: true, shift: false, option: false, control: true)
             case .openFolder:
@@ -542,9 +508,6 @@ enum KeyboardShortcutSettings {
             case .newWorkspaceGroup:
                 return StoredShortcut(key: "g", command: true, shift: false, option: false, control: true)
             case .groupSelectedWorkspaces:
-                // Cmd+Shift+G is the user-natural mnemonic. It collides with toggleReactGrab's default,
-                // but handleGroupSelectedWorkspacesShortcut returns false (lets the event propagate) whenever
-                // there are no eligible workspaces to group — so React Grab still fires in browser/terminal contexts where this shortcut wouldn't have done anything anyway.
                 return StoredShortcut(key: "g", command: true, shift: true, option: false, control: false)
             case .toggleFocusedWorkspaceGroupCollapsed:
                 // Ctrl+Cmd+period — matches the Ctrl+Cmd modifier family used by other group ops,
@@ -585,10 +548,6 @@ enum KeyboardShortcutSettings {
             case .resizePaneRight: return StoredShortcut(key: "l", command: false, shift: true, option: false, control: true)
             case .resizePaneUp: return StoredShortcut(key: "k", command: false, shift: true, option: false, control: true)
             case .resizePaneDown: return StoredShortcut(key: "j", command: false, shift: true, option: false, control: true)
-            case .splitBrowserRight:
-                return StoredShortcut(key: "d", command: true, shift: false, option: true, control: false)
-            case .splitBrowserDown:
-                return StoredShortcut(key: "d", command: true, shift: true, option: true, control: false)
             case .toggleCanvasLayout:
                 return StoredShortcut(key: "c", command: true, shift: false, option: false, control: true)
             case .canvasRevealFocusedPane:
@@ -672,18 +631,6 @@ enum KeyboardShortcutSettings {
             case .saveFilePreview:
                 return StoredShortcut(key: "s", command: true, shift: false, option: false, control: false)
             case .toggleFileEditorWordWrap: return StoredShortcut(key: "z", command: false, shift: false, option: true, control: false)
-            case .openBrowser:
-                return StoredShortcut(key: "l", command: true, shift: true, option: false, control: false)
-            case .focusBrowserAddressBar:
-                return StoredShortcut(key: "l", command: true, shift: false, option: false, control: false)
-            case .browserBack:
-                return StoredShortcut(key: "[", command: true, shift: false, option: false, control: false)
-            case .browserForward:
-                return StoredShortcut(key: "]", command: true, shift: false, option: false, control: false)
-            case .browserReload:
-                return StoredShortcut(key: "r", command: true, shift: false, option: false, control: false)
-            case .browserHardReload:
-                return StoredShortcut(key: "r", command: true, shift: true, option: false, control: false)
             case .browserZoomIn:
                 return StoredShortcut(key: "=", command: true, shift: false, option: false, control: false)
             case .browserZoomOut:
@@ -710,22 +657,6 @@ enum KeyboardShortcutSettings {
                 return StoredShortcut(key: "f", command: true, shift: true, option: true, control: false)
             case .useSelectionForFind:
                 return StoredShortcut(key: "e", command: true, shift: false, option: false, control: false)
-            case .toggleBrowserDeveloperTools:
-                // Safari default: Show Web Inspector.
-                return StoredShortcut(key: "i", command: true, shift: false, option: true, control: false)
-            case .showBrowserJavaScriptConsole:
-                // Safari default: Show JavaScript Console.
-                return StoredShortcut(key: "c", command: true, shift: false, option: true, control: false)
-            case .toggleBrowserFocusMode:
-                // Option+Cmd+Return: "enter" focus mode mnemonic. Option+Cmd is a modifier tier web
-                // pages rarely bind, so it stays out of the page's way while focus mode is off and
-                // cmux owns the shortcut, and it avoids the Ctrl+Cmd+Return global hotkey some
-                // screen recorders use. Exit stays double-Escape; rebind in Settings or cmux.json.
-                return StoredShortcut(key: "\r", command: true, shift: false, option: true, control: false)
-            case .toggleBrowserDesignMode:
-                return StoredShortcut(key: "d", command: true, shift: false, option: true, control: true)
-            case .toggleReactGrab:
-                return StoredShortcut(key: "g", command: true, shift: true, option: false, control: false)
             case .openDiffViewer:
                 // Cmd+Ctrl+Shift+D. The plain Cmd+Ctrl+D chord is reserved by macOS for "Look Up &
                 // data detectors" — the OS swallows it before it reaches the app's key monitor — and

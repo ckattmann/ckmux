@@ -6882,8 +6882,6 @@ struct CMUXCLI {
             let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowId)
             let type = optionValue(commandArgs, name: "--type")
             let direction = optionValue(commandArgs, name: "--direction") ?? "right"
-            let url = optionValue(commandArgs, name: "--url")
-            let profile: String? = nil
             let placement = optionValue(commandArgs, name: "--placement")
             let focusOpt = optionValue(commandArgs, name: "--focus")
             let commandOpt = try parseTerminalCreationCommandOption(
@@ -6901,16 +6899,6 @@ struct CMUXCLI {
             let wsId = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: winId)
             if let wsId { params["workspace_id"] = wsId }
             if let type { params["type"] = type }
-            if let url { params["url"] = url }
-            if let profile {
-                guard type?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "browser" else {
-                    throw CLIError(message: String(
-                        localized: "browser.profile.automation.error.profileRequiresBrowserPane",
-                        defaultValue: "Browser profiles can only be used when creating a browser pane"
-                    ))
-                }
-                params["profile"] = profile
-            }
             if let placement { params["placement"] = placement }
             applyTerminalCreationCommandOption(commandOpt, to: &params)
             try applyFocusOption(focusOpt, defaultValue: false, to: &params)
@@ -6920,8 +6908,6 @@ struct CMUXCLI {
             let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowId)
             let type = optionValue(commandArgs, name: "--type")
             let paneRaw = optionValue(commandArgs, name: "--pane")
-            let url = optionValue(commandArgs, name: "--url")
-            let profile: String? = nil
             let provider = optionValue(commandArgs, name: "--provider") ?? optionValue(commandArgs, name: "--provider-id")
             let renderer = optionValue(commandArgs, name: "--renderer") ?? optionValue(commandArgs, name: "--renderer-kind")
             let workingDirectory = optionValue(commandArgs, name: "--working-directory") ?? optionValue(commandArgs, name: "--cwd")
@@ -6945,16 +6931,6 @@ struct CMUXCLI {
             let paneId = (placement?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "dock" && dockPaneId.map(isUUID) == true) ? dockPaneId : try normalizePaneHandle(paneRaw, client: client, workspaceHandle: wsId, windowHandle: winId)
             if let paneId { params["pane_id"] = paneId }
             if let type { params["type"] = type }
-            if let url { params["url"] = url }
-            if let profile {
-                guard type?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "browser" else {
-                    throw CLIError(message: String(
-                        localized: "browser.profile.automation.error.profileRequiresBrowserPane",
-                        defaultValue: "Browser profiles can only be used when creating a browser pane"
-                    ))
-                }
-                params["profile"] = profile
-            }
             if let placement { params["placement"] = placement }
             if let provider { params["provider_id"] = provider }
             if let renderer { params["renderer_kind"] = renderer }
@@ -7932,11 +7908,9 @@ struct CMUXCLI {
         case "help":
             print(helpOutput(commandArgs: commandArgs))
 
-        // Browser commands
         case "project":
             try runProjectCommand(commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat)
 
-        // Legacy aliases shimmed onto the v2 browser command surface.
         case "markdown":
             try runMarkdownCommand(commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat)
 
@@ -8180,15 +8154,6 @@ struct CMUXCLI {
             // `feed tui` is the socket-backed exception; help, clear, and
             // malformed subcommands are all local argument/config paths.
             return commandArgs.first?.lowercased() != "tui"
-        case "disable-browser", "enable-browser", "browser-status":
-            return true
-        case "browser":
-            let availabilityAction = commandArgs
-                .filter { $0 != "--json" }
-                .first?
-                .lowercased()
-            guard let availabilityAction else { return false }
-            return ["disable", "enable", "status"].contains(availabilityAction)
         case "claude-teams":
             return claudeTeamsIsNonLaunchInvocation(commandArgs: commandArgs)
         case "codex-teams":
@@ -10279,8 +10244,7 @@ struct CMUXCLI {
         let (surfaceOpt, rem2) = parseOption(rem1, name: "--surface")
         let (actionOpt, rem3) = parseOption(rem2, name: "--action")
         let (titleOpt, rem4) = parseOption(rem3, name: "--title")
-        let (urlOpt, rem5) = parseOption(rem4, name: "--url")
-        let (focusOpt, rem6) = parseOption(rem5, name: "--focus")
+        let (focusOpt, rem6) = parseOption(rem4, name: "--focus")
         let (windowOpt, rem7) = parseOption(rem6, name: "--window")
 
         var positional = rem7.filter { $0 != "--force" }
@@ -10349,9 +10313,6 @@ struct CMUXCLI {
         }
         if let title, !title.isEmpty {
             params["title"] = title
-        }
-        if let urlOpt, !urlOpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            params["url"] = urlOpt.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         params["force"] = commandArgs.contains("--force")
         try applyTabActionFocusOption(focusOpt, to: &params)
@@ -12023,7 +11984,7 @@ struct CMUXCLI {
               set-viewport --x <n> --y <n> [--zoom <n>]
                                             Center the viewport on a canvas point
                                             (optionally set magnification)
-              new-pane [--type terminal|browser|simulator|chief]
+              new-pane [--type terminal|simulator|chief]
                                             Create a new free-floating canvas pane
               join <surface> <target>       Move a surface into the pane hosting target (tab)
               break <surface>               Tear a surface out of its multi-tab pane
@@ -12121,25 +12082,6 @@ struct CMUXCLI {
             Usage: cmux shortcuts
 
             Open the Settings window to Keyboard Shortcuts.
-            """
-        case "disable-browser":
-            return """
-            Usage: cmux disable-browser [--json]
-
-            Disable cmux browser creation and link interception. This overrides
-            browser settings from cmux.json until re-enabled.
-            """
-        case "enable-browser":
-            return """
-            Usage: cmux enable-browser [--json]
-
-            Re-enable cmux browser creation and link interception.
-            """
-        case "browser-status":
-            return """
-            Usage: cmux browser-status [--json]
-
-            Print whether cmux browser creation and link interception are enabled.
             """
         case "socket-status":
             return String(localized: "cli.socketControlStatus.help", defaultValue: "Usage: cmux socket-status [--json]")
@@ -12700,9 +12642,8 @@ struct CMUXCLI {
             Actions:
               rename | clear-name
               close-left | close-right | close-others
-              new-terminal-right | new-browser-right
+              new-terminal-right
               move-to-new-workspace
-              reload | duplicate
               pin | unpin | mark-unread | toggle-full-width-tab
 
             Flags:
@@ -12712,7 +12653,6 @@ struct CMUXCLI {
               --workspace <id|ref|index>   Workspace context (default: current/$CMUX_WORKSPACE_ID)
               --window <id|ref|index>      Window context for workspace/tab refs and indexes
               --title <text>               Title for rename (or pass trailing title text)
-              --url <url>                  Optional URL for new-browser-right
               --focus <true|false>         Focus the destination when supported (default: false for move-to-new-workspace)
               --force                      Close even when a live process would be killed
 
@@ -12998,7 +12938,6 @@ struct CMUXCLI {
               - workspace [selected]
               - pane [focused]
               - surface [selected]
-              Browser surfaces also include their current URL.
 
             Example:
               cmux tree
@@ -13011,13 +12950,13 @@ struct CMUXCLI {
             return """
             Usage: cmux top [flags]
 
-            Print CPU and RAM usage by cmux window, workspace, pane, surface, status tag, and browser webview.
+            Print CPU and RAM usage by cmux window, workspace, pane, surface, and status tag.
 
             Flags:
               --all                         Include all windows (default: current window only)
               --workspace <id|ref|index>   Show only one workspace
               --window <id|ref|index>      Show one window
-              --processes                  Include process trees under windows, surfaces, webviews, and tags
+              --processes                  Include process trees under windows, surfaces, and tags
               --sort <cpu|mem|proc>         Sort sibling rows by CPU, memory, or process count
               --flat                        Print independent rows for shell sorting
               --format <tree|tsv>           Text output format (tsv implies --flat)
@@ -13026,7 +12965,6 @@ struct CMUXCLI {
             Output:
               CPU comes from macOS process accounting and can exceed 100% across cores.
               Memory is summed from macOS physical footprint across the unique process IDs attributed to each tree node.
-              Browser webviews are attributed through their WebKit content process PID.
               TSV columns are: cpu_percent, memory_bytes, process_count, kind, ref, parent_ref, title.
 
             Example:
@@ -13083,24 +13021,20 @@ struct CMUXCLI {
             Create a new pane in the workspace.
 
             Flags:
-              --type <terminal|browser|simulator|chief>
+              --type <terminal|simulator|chief>
                                                   Pane type (default: terminal)
               --direction <left|right|up|down>    Split direction (default: right)
               --placement <workspace|dock>        Target container (default: workspace).
                                                   dock splits the right-sidebar Dock.
               --workspace <id|ref|index>          Target workspace (default: $CMUX_WORKSPACE_ID)
               --window <id|ref|index>             Window context for workspace refs and indexes
-              --url <url>                         URL for browser panes
-              \(String(localized: "cli.newPane.help.profileDescription", defaultValue: "--profile <name|uuid>                Browser profile name or UUID"))
               --command <text>                     \(initialCommandDescription)
               --focus <true|false>                Focus the new pane (default: false)
 
             Example:
               cmux new-pane
-              cmux new-pane --type browser --direction down --url https://example.com
               cmux new-pane --type simulator --direction right
               cmux new-pane --type chief --direction right
-              cmux new-pane --type browser --placement dock --url https://example.com
             """
         case "new-surface":
             return """
@@ -13109,16 +13043,14 @@ struct CMUXCLI {
             Create a new surface (tab) in a pane.
 
             Flags:
-              --type <terminal|browser|simulator|agent-session|chief>
+              --type <terminal|simulator|agent-session|chief>
                                           Surface type (default: terminal)
               --pane <id|ref|index>       Target pane
               --placement <workspace|dock>  Target container (default: workspace).
                                            dock adds the surface to the right-sidebar Dock
-                                           (terminal and browser only).
+                                           (terminal only).
               --workspace <id|ref|index>  Target workspace (default: $CMUX_WORKSPACE_ID)
               --window <id|ref|index>     Window context for workspace/pane refs and indexes
-              --url <url>                 URL for browser surfaces
-              \(String(localized: "cli.newSurface.help.profileDescription", defaultValue: "--profile <name|uuid>       Browser profile name or UUID"))
               --provider <codex|claude|opencode>
                                            Provider for agent-session surfaces (default: codex)
               --renderer <react|solid>    Renderer for agent-session surfaces (default: react)
@@ -13128,11 +13060,8 @@ struct CMUXCLI {
 
             Example:
               cmux new-surface
-              cmux new-surface --type browser --pane pane:1 --url https://example.com
-              cmux new-surface --type browser --pane pane:1 --url https://example.com --profile work
               cmux new-surface --type simulator --pane pane:1 --focus true
               cmux new-surface --type agent-session --provider claude --renderer solid --focus true
-              cmux new-surface --type browser --placement dock --url https://example.com
             """
         case "close-surface":
             return """
@@ -13228,7 +13157,7 @@ struct CMUXCLI {
                    cmux surface resume get [--json] [flags]
                    cmux surface resume clear [flags]
 
-            ls / open / new-terminal: the surface catalog. Terminals and browsers
+            ls / open / new-terminal: the surface catalog. Terminals
             on This Mac are resources (`<machine>/<kind>/<key>`,
             e.g. local/terminal/<uuid>); panes project them. `open` reuses the pane already
             showing a resource unless --new; --pane with a side splits that pane on that side,
@@ -13953,22 +13882,6 @@ struct CMUXCLI {
               install-hooks     Install cmux hooks into ~/.codex/hooks.json
               uninstall-hooks   Remove cmux hooks from ~/.codex/hooks.json
             """
-        case "open-browser":
-            return "Legacy alias for 'cmux browser open'. Run 'cmux browser --help' for details."
-        case "navigate":
-            return "Legacy alias for 'cmux browser navigate'. Run 'cmux browser --help' for details."
-        case "browser-back":
-            return "Legacy alias for 'cmux browser back'. Run 'cmux browser --help' for details."
-        case "browser-forward":
-            return "Legacy alias for 'cmux browser forward'. Run 'cmux browser --help' for details."
-        case "browser-reload":
-            return "Legacy alias for 'cmux browser reload'. Run 'cmux browser --help' for details."
-        case "get-url":
-            return "Legacy alias for 'cmux browser get-url'. Run 'cmux browser --help' for details."
-        case "focus-webview":
-            return "Legacy alias for 'cmux browser focus-webview'. Run 'cmux browser --help' for details."
-        case "is-webview-focused":
-            return "Legacy alias for 'cmux browser is-webview-focused'. Run 'cmux browser --help' for details."
         case "open": return openSubcommandUsage()
         case "markdown":
             return """
@@ -15375,11 +15288,6 @@ struct CMUXCLI {
         let surfaces = (surfacePayload["surfaces"] as? [[String: Any]] ?? []).filter {
             includeGlobalDock || ($0["dock_scope"] as? String) != "global"
         }
-        let browserURLsByHandle = fetchTreeBrowserURLs(
-            workspaceHandle: workspaceHandle,
-            surfaces: surfaces,
-            client: client
-        )
 
         var surfacesByPane: [String: [[String: Any]]] = [:]
         for surface in surfaces {
@@ -15388,15 +15296,6 @@ struct CMUXCLI {
                 surfaceNode["selected"] = (surfaceNode["selected_in_pane"] as? Bool) == true
             }
             surfaceNode["active"] = treeItemMatchesHandle(surfaceNode, handle: activePath.surfaceHandle)
-
-            let surfaceType = ((surfaceNode["type"] as? String) ?? "").lowercased()
-            if surfaceType == "browser",
-               let url = treeBrowserURL(surface: surfaceNode, urlsByHandle: browserURLsByHandle),
-               !url.isEmpty {
-                surfaceNode["url"] = url
-            } else {
-                surfaceNode["url"] = NSNull()
-            }
 
             guard let paneHandle = treeRelatedHandle(surfaceNode, refKey: "pane_ref", idKey: "pane_id") else {
                 continue
@@ -15528,71 +15427,6 @@ struct CMUXCLI {
         }
     }
 
-    private func fetchTreeBrowserURLs(
-        workspaceHandle: String,
-        surfaces: [[String: Any]],
-        client: SocketClient
-    ) -> [String: String] {
-        let hasBrowserSurfaces = surfaces.contains {
-            (($0["type"] as? String) ?? "").lowercased() == "browser"
-        }
-        guard hasBrowserSurfaces else { return [:] }
-
-        if let payload = try? client.sendV2(
-            method: "browser.tab.list",
-            params: ["workspace_id": workspaceHandle]
-        ) {
-            let tabs = payload["tabs"] as? [[String: Any]] ?? []
-            var urlByHandle: [String: String] = [:]
-            for tab in tabs {
-                guard let url = tab["url"] as? String, !url.isEmpty else { continue }
-                if let id = tab["id"] as? String, !id.isEmpty {
-                    urlByHandle[id] = url
-                }
-                if let ref = tab["ref"] as? String, !ref.isEmpty {
-                    urlByHandle[ref] = url
-                }
-            }
-            return urlByHandle
-        }
-
-        // Fallback for older servers that may not support browser.tab.list.
-        var fallbackURLs: [String: String] = [:]
-        for surface in surfaces {
-            guard ((surface["type"] as? String) ?? "").lowercased() == "browser" else { continue }
-            guard let surfaceHandle = treeItemHandle(surface) else { continue }
-            guard let payload = try? client.sendV2(
-                method: "browser.url.get",
-                params: ["workspace_id": workspaceHandle, "surface_id": surfaceHandle]
-            ),
-            let url = payload["url"] as? String,
-            !url.isEmpty else {
-                continue
-            }
-            fallbackURLs[surfaceHandle] = url
-            if let id = surface["id"] as? String, !id.isEmpty {
-                fallbackURLs[id] = url
-            }
-            if let ref = surface["ref"] as? String, !ref.isEmpty {
-                fallbackURLs[ref] = url
-            }
-        }
-        return fallbackURLs
-    }
-
-    private func treeBrowserURL(surface: [String: Any], urlsByHandle: [String: String]) -> String? {
-        if let id = surface["id"] as? String, let url = urlsByHandle[id] {
-            return url
-        }
-        if let ref = surface["ref"] as? String, let url = urlsByHandle[ref] {
-            return url
-        }
-        if let handle = treeItemHandle(surface), let url = urlsByHandle[handle] {
-            return url
-        }
-        return nil
-    }
-
     private func treeItemMatchesHandle(_ item: [String: Any], handle: String?) -> Bool {
         guard let handle = handle?.trimmingCharacters(in: .whitespacesAndNewlines), !handle.isEmpty else {
             return false
@@ -15699,11 +15533,6 @@ struct CMUXCLI {
         }
         if let health = surface["render_health"] as? String,
            health == "awaiting_frame" || health == "not_rendering" || health == "shell_exited" { parts.append("[\(health)]") }
-        if surfaceType.lowercased() == "browser",
-           let url = surface["url"] as? String,
-           !url.isEmpty {
-            parts.append(url)
-        }
         return parts.joined(separator: " ")
     }
 
@@ -16261,13 +16090,6 @@ struct CMUXCLI {
         let tty = topLabelText(surface["tty"] as? String)
         if !tty.isEmpty {
             parts.append("tty=\(tty)")
-        }
-        if let pid = topInt(surface["browser_web_content_pid"]) {
-            parts.append("webpid=\(pid)")
-        }
-        let url = topLabelText(surface["url"] as? String)
-        if surfaceType.lowercased() == "browser", !url.isEmpty {
-            parts.append(url)
         }
         return parts.joined(separator: " ")
     }

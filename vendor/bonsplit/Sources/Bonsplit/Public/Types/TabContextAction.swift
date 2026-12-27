@@ -21,9 +21,6 @@ public enum TabContextAction: String, CaseIterable, Sendable {
     case moveToLeftPane
     case moveToRightPane
     case newTerminalToRight
-    case newBrowserToRight
-    case reload
-    case duplicate
     case toggleAudioMute
     case togglePin
     case markAsRead

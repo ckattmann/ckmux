@@ -1710,16 +1710,6 @@ enum CmuxEmbeddedConfigSchema {
           "default": true,
           "description": "Allow sidebar pull request metadata to open links when clicked."
         },
-        "openPullRequestLinksInCmuxBrowser": {
-          "type": "boolean",
-          "default": true,
-          "description": "Open sidebar pull request links in the embedded cmux browser."
-        },
-        "openPortLinksInCmuxBrowser": {
-          "type": "boolean",
-          "default": true,
-          "description": "Open sidebar port links in the embedded cmux browser."
-        },
         "showSSH": {
           "type": "boolean",
           "default": true,
@@ -2188,162 +2178,6 @@ enum CmuxEmbeddedConfigSchema {
         }
       }
     },
-    "browser": {
-      "x-cmux-scopes": ["global"],
-      "title": "browser",
-      "description": "Embedded browser settings from Settings > Browser.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "defaultSearchEngine": {
-          "type": "string",
-          "enum": ["google", "duckduckgo", "bing", "kagi", "startpage", "brave", "perplexity", "exa", "yahoo", "ecosia", "qwant", "mojeek", "wikipedia", "github", "baidu", "yandex", "custom"],
-          "default": "google",
-          "descriptionKey": "schemaDescriptions.browser.defaultSearchEngine",
-          "description": "Default search engine for non-URL browser address bar queries. Use custom with customSearchEngineURLTemplate for arbitrary providers."
-        },
-        "customSearchEngineName": {
-          "type": "string",
-          "default": "",
-          "descriptionKey": "schemaDescriptions.browser.customSearchEngineName",
-          "description": "Display name used when defaultSearchEngine is custom."
-        },
-        "customSearchEngineURLTemplate": {
-          "type": "string",
-          "default": "https://www.google.com/search?q={query}",
-          "descriptionKey": "schemaDescriptions.browser.customSearchEngineURLTemplate",
-          "description": "Search URL used when defaultSearchEngine is custom. Include {query} or %s for the encoded query. If omitted, cmux appends q= to the URL."
-        },
-        "showSearchSuggestions": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show omnibar search suggestions."
-        },
-        "theme": {
-          "type": "string",
-          "enum": ["system", "light", "dark"],
-          "default": "system",
-          "description": "Embedded browser theme."
-        },
-        "defaultZoomLevel": {
-          "type": "number",
-          "minimum": 0.25,
-          "maximum": 5,
-          "default": 1,
-          "descriptionKey": "schemaDescriptions.browser.defaultZoomLevel",
-          "description": "Default page zoom factor applied to newly opened browser pages (1 = 100%). Zoom In, Zoom Out, and Actual Size still adjust each page."
-        },
-        "discardHiddenWebViews": {
-          "type": "boolean",
-          "default": true,
-          "description": "Allow hidden browser tabs to release page memory. Scroll position, supported form input, and history are restored when recoverable."
-        },
-        "hiddenWebViewDiscardMode": {
-          "type": "string",
-          "enum": ["budget", "timer"],
-          "default": "budget",
-          "description": "How cmux picks hidden browser tabs to free. budget frees the tabs hidden longest once hidden tabs use more than hiddenWebViewMemoryBudgetMB; timer frees every tab hidden longer than hiddenWebViewDiscardDelaySeconds."
-        },
-        "hiddenWebViewMemoryBudgetMB": {
-          "type": "integer",
-          "minimum": 256,
-          "maximum": 65536,
-          "default": 2048,
-          "description": "Megabytes of memory hidden browser tabs may use before cmux frees the tabs hidden longest. Applies when hiddenWebViewDiscardMode is budget."
-        },
-        "hiddenWebViewDiscardDelaySeconds": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 3600,
-          "default": 300,
-          "description": "Seconds a browser tab must stay hidden before cmux may free its page memory. In timer mode, every tab hidden this long is freed."
-        },
-        "autoRestoreUnloadedPages": {
-          "type": "boolean",
-          "default": true,
-          "description": "Restore a browser page unloaded to save memory, or whose web process ended while hidden, as soon as its tab is shown. When false, the tab shows the page's last snapshot until you click Restore."
-        },
-        "askWhereToSaveDownloads": {
-          "type": "boolean",
-          "default": false,
-          "descriptionKey": "schemaDescriptions.browser.askWhereToSaveDownloads",
-          "description": "Show a save panel for browser downloads instead of saving directly to Downloads."
-        },
-        "showLinkHoverURL": {
-          "type": "boolean",
-          "default": true,
-          "descriptionKey": "schemaDescriptions.browser.showLinkHoverURL",
-          "description": "Show a link's destination at the bottom-left of a browser pane while the pointer is over the link or the link has keyboard focus."
-        },
-        "openTerminalLinksInCmuxBrowser": {
-          "type": "boolean",
-          "default": true,
-          "description": "Open clicked terminal links in the embedded browser."
-        },
-        "interceptTerminalOpenCommandInCmuxBrowser": {
-          "type": "boolean",
-          "default": true,
-          "description": "Intercept terminal open http(s) commands and route them through the embedded browser."
-        },
-        "hostsToOpenInEmbeddedBrowser": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "description": "Allowlist of hosts that should stay inside the embedded browser."
-        },
-        "urlsToAlwaysOpenExternally": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "description": "Rules that always open matching URLs in the system browser."
-        },
-        "insecureHttpHostsAllowedInEmbeddedBrowser": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "localhost",
-            "*.localhost",
-            "127.0.0.1",
-            "::1",
-            "0.0.0.0",
-            "*.localtest.me"
-          ],
-          "description": "HTTP hosts allowed in the embedded browser without a warning prompt."
-        },
-        "urlAllowlist": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "descriptionKey": "schemaDescriptions.browser.urlAllowlist",
-          "default": [
-            "localhost",
-            "*.localhost",
-            "127.0.0.1",
-            "::1",
-            "0.0.0.0",
-            "*.localtest.me"
-          ],
-          "description": "Host or URL patterns that restrict embedded-browser navigation. The Settings UI suggests local development origins; saving a list opts into the optional restriction. Remove entries to block them, or leave the user value empty to disable it when no managed policy applies."
-        },
-        "showImportHintOnBlankTabs": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show the browser import hint on blank tabs."
-        },
-        "reactGrabVersion": {
-          "type": "string",
-          "default": "0.1.29",
-          "description": "Pinned react-grab version for the browser toolbar helper."
-        }
-      }
-    },
     "markdown": {
       "x-cmux-scopes": ["global"],
       "title": "markdown",
@@ -2531,7 +2365,6 @@ enum CmuxEmbeddedConfigSchema {
               "toggleSidebar",
               "newTab",
               "newLocalWorkspace",
-              "newBrowserWorkspace",
               "saveLayoutTemplate",
               "openFolder",
               "reopenPreviousSession",
@@ -2626,8 +2459,6 @@ enum CmuxEmbeddedConfigSchema {
               "resize-pane-right",
               "resize-pane-up",
               "resize-pane-down",
-              "splitBrowserRight",
-              "splitBrowserDown",
               "toggleCanvasLayout",
               "canvasRevealFocusedPane",
               "canvasOverview",
@@ -2648,12 +2479,6 @@ enum CmuxEmbeddedConfigSchema {
               "fileExplorerOpenSelectionFinderAlias",
               "saveFilePreview",
               "toggleFileEditorWordWrap",
-              "openBrowser",
-              "focusBrowserAddressBar",
-              "browserBack",
-              "browserForward",
-              "browserReload",
-              "browserHardReload",
               "browserZoomIn",
               "browserZoomOut",
               "browserZoomReset",
@@ -2666,11 +2491,6 @@ enum CmuxEmbeddedConfigSchema {
               "findPrevious",
               "hideFind",
               "useSelectionForFind",
-              "toggleBrowserDeveloperTools",
-              "showBrowserJavaScriptConsole",
-              "toggleBrowserFocusMode",
-              "toggleBrowserDesignMode",
-              "toggleReactGrab",
               "openDiffViewer",
               "diffViewerScrollDown",
               "diffViewerScrollUp",

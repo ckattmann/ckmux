@@ -14,7 +14,6 @@ import CmuxSidebarInterpreterClient
 import CmuxTerminal
 @_spi(CmuxHostTransport) import CmuxExtensionKit
 import CmuxSidebarProviderKit
-import CmuxExtensionSidebarExamples
 import CmuxSettingsUI
 import CmuxSidebar
 import CmuxSurfaceCatalogModel
@@ -6893,14 +6892,6 @@ struct ContentView: View {
             return "⌘⇧W"
         case "palette.openSettings":
             return "⌘,"
-        case "palette.browserBack":
-            return "⌘["
-        case "palette.browserForward":
-            return "⌘]"
-        case "palette.browserReload":
-            return "⌘R"
-        case "palette.browserFocusAddressBar":
-            return "⌘L"
         case "palette.browserZoomIn":
             return "⌘="
         case "palette.browserZoomOut":
@@ -6998,7 +6989,6 @@ struct ContentView: View {
             let panelIsRemoteTerminal = false
             snapshot.setBool(CommandPaletteContextKeys.hasFocusedPanel, true)
             snapshot.setString(CommandPaletteContextKeys.panelName, panelDisplayName(workspace: workspace, panelId: panelId, fallback: panelContext.panel.displayTitle))
-            snapshot.setBool(CommandPaletteContextKeys.panelIsBrowser, panelContext.panel.panelType == .browser)
             snapshot.setBool(CommandPaletteContextKeys.panelIsSimulator, panelContext.panel.panelType == .simulator)
             // Markdown zoom only affects the rendered preview, so don't surface
             // the zoom commands when the panel is in raw text-edit mode.
@@ -7063,16 +7053,6 @@ struct ContentView: View {
     /// Builds command-palette contributions from synchronous context and cached async availability.
     /// Builds the complete Cmd-Shift-P contribution list before filtering.
     private static let removedFeaturePaletteCommandIds: Set<String> = [
-        "palette.browserBack",
-        "palette.browserConsole",
-        "palette.browserFocusAddressBar",
-        "palette.browserForward",
-        "palette.browserHardReload",
-        "palette.browserReactGrab",
-        "palette.browserReload",
-        "palette.browserSplitDown",
-        "palette.browserSplitRight",
-        "palette.browserToggleDevTools",
         "palette.browserZoomIn",
         "palette.browserZoomOut",
         "palette.browserZoomReset",
@@ -7091,8 +7071,6 @@ struct ContentView: View {
         "palette.moveSurfaceToPaneRight",
         "palette.moveSurfaceToPaneUp",
         "palette.moveSurfaceToPreviousPane",
-        "palette.newBrowserTab",
-        "palette.newBrowserWorkspace",
         "palette.newPaneAutoLayout",
         "palette.newSimulatorPane",
         "palette.openFilesPane",
@@ -7104,8 +7082,6 @@ struct ContentView: View {
         "palette.resizePaneLeft",
         "palette.resizePaneRight",
         "palette.resizePaneUp",
-        "palette.terminalSplitBrowserDown",
-        "palette.terminalSplitBrowserRight",
         "palette.terminalSplitDown",
         "palette.terminalSplitRight",
         "palette.toggleSplitZoom"
@@ -7124,11 +7100,6 @@ struct ContentView: View {
         func panelSubtitle(_ context: CommandPaletteContextSnapshot) -> String {
             let name = context.string(CommandPaletteContextKeys.panelName) ?? String(localized: "commandPalette.subtitle.tabFallback", defaultValue: "Tab")
             return String(format: String(localized: "commandPalette.subtitle.tabWithName", defaultValue: "Tab • %@"), name)
-        }
-
-        func browserPanelSubtitle(_ context: CommandPaletteContextSnapshot) -> String {
-            let name = context.string(CommandPaletteContextKeys.panelName) ?? String(localized: "commandPalette.subtitle.tabFallback", defaultValue: "Tab")
-            return String(format: String(localized: "commandPalette.subtitle.browserWithName", defaultValue: "Browser • %@"), name)
         }
 
         func terminalPanelSubtitle(_ context: CommandPaletteContextSnapshot) -> String {
@@ -7234,16 +7205,6 @@ struct ContentView: View {
                 subtitle: constant(String(localized: "command.newTerminalTab.subtitle", defaultValue: "Tab")),
                 shortcutHint: "⌘T",
                 keywords: ["new", "terminal", "tab"]
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.newBrowserTab",
-                title: constant(String(localized: "command.newBrowserTab.title", defaultValue: "New Tab (Browser)")),
-                subtitle: constant(String(localized: "command.newBrowserTab.subtitle", defaultValue: "Tab")),
-                shortcutHint: "⌘⇧L",
-                keywords: ["new", "browser", "tab", "web"],
-                when: { !$0.bool(CommandPaletteContextKeys.browserDisabled) }
             )
         )
         if CmuxFeatureFlags.shared.isSimulatorEnabled {
@@ -7732,8 +7693,7 @@ struct ContentView: View {
                 subtitle: workspaceSubtitle,
                 keywords: ["diff", "changes", "git", "review", "branch", "unstaged", "codeview", "agent", "codex", "claude"],
                 when: {
-                    $0.bool(CommandPaletteContextKeys.hasWorkspace) &&
-                    !$0.bool(CommandPaletteContextKeys.browserDisabled)
+                    $0.bool(CommandPaletteContextKeys.hasWorkspace)
                 }
             )
         )
@@ -7744,12 +7704,10 @@ struct ContentView: View {
                 subtitle: workspaceSubtitle,
                 keywords: ["diff", "changes", "git", "review", "branch", "unstaged", "codeview", "directory", "cwd", "folder"],
                 when: {
-                    $0.bool(CommandPaletteContextKeys.hasWorkspace) &&
-                    !$0.bool(CommandPaletteContextKeys.browserDisabled)
+                    $0.bool(CommandPaletteContextKeys.hasWorkspace)
                 }
             )
         )
-        Self.appendBrowserKeepPageActiveCommandContribution(to: &contributions, panelSubtitle: browserPanelSubtitle)
         Self.appendViewZoomCommandContributions(to: &contributions, panelSubtitle: panelSubtitle)
         contributions.append(
             CommandPaletteCommandContribution(
@@ -8072,30 +8030,6 @@ struct ContentView: View {
         }
         contributions.append(
             CommandPaletteCommandContribution(
-                commandId: "palette.terminalSplitBrowserRight",
-                title: constant(String(localized: "command.terminalSplitBrowserRight.title", defaultValue: "Split Browser Right")),
-                subtitle: constant(String(localized: "command.terminalSplitBrowserRight.subtitle", defaultValue: "Terminal Layout")),
-                keywords: ["terminal", "split", "browser", "right"],
-                when: {
-                    $0.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    !$0.bool(CommandPaletteContextKeys.browserDisabled)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.terminalSplitBrowserDown",
-                title: constant(String(localized: "command.terminalSplitBrowserDown.title", defaultValue: "Split Browser Down")),
-                subtitle: constant(String(localized: "command.terminalSplitBrowserDown.subtitle", defaultValue: "Terminal Layout")),
-                keywords: ["terminal", "split", "browser", "down"],
-                when: {
-                    $0.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    !$0.bool(CommandPaletteContextKeys.browserDisabled)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
                 commandId: "palette.toggleSplitZoom",
                 title: constant(String(localized: "command.toggleSplitZoom.title", defaultValue: "Toggle Pane Zoom")),
                 subtitle: constant(String(localized: "command.toggleSplitZoom.subtitle", defaultValue: "Terminal Layout")),
@@ -8122,8 +8056,7 @@ struct ContentView: View {
         contributions.append(
             contentsOf: Self.commandPaletteShortcutParityContributions(
                 workspaceSubtitle: workspaceSubtitle,
-                terminalSubtitle: terminalPanelSubtitle,
-                browserSubtitle: browserPanelSubtitle
+                terminalSubtitle: terminalPanelSubtitle
             )
         )
 
@@ -8256,8 +8189,6 @@ struct ContentView: View {
 
     /// Registers runnable handlers for every built-in command-palette contribution.
     private func registerCommandPaletteHandlers(_ registry: inout CommandPaletteHandlerRegistry) {
-        let dockBrowserStore: DockSplitStore? = nil
-        let browserTarget: DockBrowserPaletteTarget? = nil
         registry.register(commandId: "palette.browseSidebarTemplates") {
             CmuxExtensionSidebarSelection.browseTemplates()
         }
@@ -8296,69 +8227,11 @@ struct ContentView: View {
             AppDelegate.shared?.uninstallCmuxCLIInPath(nil)
         }
         registry.register(commandId: "palette.newTerminalTab") {
-            if let dockBrowserStore, let browserTarget {
-                guard let paneId = dockBrowserStore.paneId(
-                    forPanelId: browserTarget.panelId
-                ), let panelId = dockBrowserStore.newSurface(
-                    kind: .terminal,
-                    inPane: paneId,
-                    sourcePanelId: browserTarget.panelId,
-                    focus: false
-                ) else {
-                    NSSound.beep()
-                    return
-                }
-                dockBrowserStore.focusPanelFromDockInteraction(
-                    panelId,
-                    window: AppDelegate.shared?.mainWindow(for: windowId)
-                )
-                return
-            }
             if !executeConfiguredAction(id: CmuxSurfaceTabBarBuiltInAction.newTerminal.configID) {
                 tabManager.newSurface()
             }
         }
-        registry.register(commandId: "palette.newBrowserTab") {
-            if let dockBrowserStore, let browserTarget {
-                Task { @MainActor in
-                    await Task.yield()
-                    guard let paneId = dockBrowserStore.paneId(
-                        forPanelId: browserTarget.panelId
-                    ),
-                    let panelId = dockBrowserStore.newSurface(
-                        kind: .browser,
-                        inPane: paneId,
-                        sourcePanelId: browserTarget.panelId,
-                        focus: false
-                    ) else {
-                        NSSound.beep()
-                        return
-                    }
-                    dockBrowserStore.focusPanelFromDockInteraction(
-                        panelId,
-                        window: AppDelegate.shared?.mainWindow(for: windowId)
-                    )
-                }
-                return
-            }
-            if executeConfiguredAction(id: CmuxSurfaceTabBarBuiltInAction.newBrowser.configID) {
-                return
-            }
-        }
         registry.register(commandId: "palette.closeTab") {
-            if let dockBrowserStore, let browserTarget {
-                guard dockBrowserStore.containsPanel(
-                    browserTarget.panelId
-                ) else {
-                    NSSound.beep()
-                    return
-                }
-                _ = dockBrowserStore.closePanel(
-                    browserTarget.panelId,
-                    force: false
-                )
-                return
-            }
             tabManager.closeCurrentPanelWithConfirmation()
         }
         registry.register(commandId: "palette.closeWorkspace") {
@@ -8383,14 +8256,6 @@ struct ContentView: View {
             window.toggleFullScreen(nil)
         }
         registry.register(commandId: "palette.reopenClosedBrowserTab") {
-            if let dockBrowserStore {
-                if !dockBrowserStore.performShortcutCommand(
-                    .reopenClosedPanel
-                ) {
-                    NSSound.beep()
-                }
-                return
-            }
             if let appDelegate = AppDelegate.shared {
                 _ = appDelegate.reopenMostRecentlyClosedItem(preferredTabManager: tabManager)
             } else {
@@ -8601,15 +8466,6 @@ struct ContentView: View {
             beginRenameTabFlow()
         }
         registry.register(commandId: "palette.clearTabName") {
-            if let dockBrowserStore, let browserTarget {
-                if !dockBrowserStore.setDockPanelCustomTitle(
-                    panelId: browserTarget.panelId,
-                    title: nil
-                ) {
-                    NSSound.beep()
-                }
-                return
-            }
             guard let panelContext = focusedPanelContext else {
                 NSSound.beep()
                 return
@@ -8620,23 +8476,6 @@ struct ContentView: View {
             guard moveFocusedPanelToNewWorkspace() else { NSSound.beep(); return }
         }
         registry.register(commandId: "palette.toggleTabPin") {
-            if let dockBrowserStore, let browserTarget {
-                guard let tabId = dockBrowserStore.surfaceId(
-                    forPanelId: browserTarget.panelId
-                ), let tab = dockBrowserStore.bonsplitController.tab(
-                    tabId
-                ) else {
-                    NSSound.beep()
-                    return
-                }
-                if !dockBrowserStore.setDockPanelPinned(
-                    panelId: browserTarget.panelId,
-                    pinned: !tab.isPinned
-                ) {
-                    NSSound.beep()
-                }
-                return
-            }
             guard let panelContext = focusedPanelContext else {
                 NSSound.beep()
                 return
@@ -8647,14 +8486,6 @@ struct ContentView: View {
             )
         }
         registry.register(commandId: "palette.toggleTabUnread") {
-            if let dockBrowserStore, let browserTarget {
-                if !dockBrowserStore.togglePanelUnread(
-                    browserTarget.panelId
-                ) {
-                    NSSound.beep()
-                }
-                return
-            }
             guard let panelContext = focusedPanelContext else {
                 NSSound.beep()
                 return
@@ -8667,7 +8498,7 @@ struct ContentView: View {
         }
         registerSurfaceNavigationCommandHandlers(
             &registry,
-            dock: dockBrowserStore
+            dock: nil
         ) { observedWindow }
         registry.register(commandId: "palette.openWorkspacePullRequests") {
             DispatchQueue.main.async {
@@ -8825,42 +8656,17 @@ struct ContentView: View {
                 }
             }
         }
-        registry.register(commandId: "palette.terminalSplitBrowserRight") {
-        }
-        registry.register(commandId: "palette.terminalSplitBrowserDown") {
-        }
         registry.register(commandId: "palette.toggleSplitZoom") {
             if !tabManager.toggleFocusedSplitZoom() {
                 NSSound.beep()
             }
         }
         registry.register(commandId: "palette.toggleFullWidthTab") {
-            if let dockBrowserStore, let browserTarget {
-                if !dockBrowserStore.toggleDockFullWidthTab(
-                    panelId: browserTarget.panelId
-                ) {
-                    NSSound.beep()
-                }
-                return
-            }
             if !tabManager.toggleFocusedFullWidthTab() {
                 NSSound.beep()
             }
         }
         registry.register(commandId: "palette.equalizeSplits") {
-            if let dockBrowserStore {
-                if !dockBrowserStore.performShortcutCommand(
-                    .equalizeSplits
-                ) {
-#if DEBUG
-                    cmuxDebugLog(
-                        "palette.equalizeSplits result=noSplitOrFailed " +
-                            "dock=\(dockBrowserStore.workspaceId)"
-                    )
-#endif
-                }
-                return
-            }
             if let workspace = tabManager.selectedWorkspace, !tabManager.equalizeSplits(tabId: workspace.id) {
 #if DEBUG
                 cmuxDebugLog("palette.equalizeSplits result=noSplitOrFailed workspaceId=\(workspace.id)")
@@ -11724,9 +11530,6 @@ struct VerticalTabsSidebar: View, Equatable {
             setSelectionToTabs: { selection = .tabs },
             snapshotProvider: { [snapshot = input.workspace] in snapshot }
         )
-        let openInBrowser: @MainActor (URL, Bool) -> Void = { [weak tabManager, workspaceId = tab.id] url, preferBrowser in
-            NSWorkspace.shared.open(url)
-        }
         let rowActions = SidebarAppKitRowActions(
             commands: commands,
             onOpenStatusURL: { url in
@@ -11735,12 +11538,12 @@ struct VerticalTabsSidebar: View, Equatable {
             onOpenWorkspaceDescriptionURL: { url in
                 NSWorkspace.shared.open(url)
             },
-            onOpenPullRequest: { [prefer = input.settings.openPullRequestLinksInCmuxBrowser] url in
-                openInBrowser(url, prefer)
+            onOpenPullRequest: { url in
+                NSWorkspace.shared.open(url)
             },
-            onOpenPort: { [prefer = input.settings.openPortLinksInCmuxBrowser] port in
+            onOpenPort: { port in
                 guard let url = URL(string: "http://localhost:\(port)") else { return }
-                openInBrowser(url, prefer)
+                NSWorkspace.shared.open(url)
             },
             onToggleChecklistExpansion: { [tabId = tab.id] in
                 if expandedChecklistWorkspaceIds.contains(tabId) {
@@ -12055,12 +11858,6 @@ struct VerticalTabsSidebar: View, Equatable {
                 refreshExtensionSidebarSnapshot()
             }
             .onReceive(extensionSidebarDebouncedObservationPublisher) { _ in
-                refreshExtensionSidebarSnapshot()
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: BrowserStackSidebar.stateDidLoadNotification)
-                    .receive(on: RunLoop.main)
-            ) { _ in
                 refreshExtensionSidebarSnapshot()
             }
         }
@@ -13944,15 +13741,6 @@ struct VerticalTabsSidebar: View, Equatable {
         syncWorkspaceRowSelectionAfterMutation()
     }
 
-    private func openWorkspaceRowPort(
-        _ port: Int,
-        workspace: Workspace,
-        index: Int,
-        opensInCmuxBrowser: Bool
-    ) {
-        guard let url = URL(string: "http://localhost:\(port)") else { return }
-    }
-
     private func workspaceRowInput(
         _ tab: Workspace,
         renderContext: WorkspaceListRenderContext,
@@ -14281,16 +14069,11 @@ struct VerticalTabsSidebar: View, Equatable {
                 )
             },
             openPullRequest: { url in
-                guard let tab = workspace() else { return }
+                NSWorkspace.shared.open(url)
             },
             openPort: { port in
-                guard let tab = workspace() else { return }
-                openWorkspaceRowPort(
-                    port,
-                    workspace: tab,
-                    index: index,
-                    opensInCmuxBrowser: settings.openPortLinksInCmuxBrowser
-                )
+                guard let url = URL(string: "http://localhost:\(port)") else { return }
+                NSWorkspace.shared.open(url)
             },
             checklist: checklistActions,
             onToggleChecklistExpansion: {
@@ -16995,8 +16778,4 @@ enum SidebarSelection {
     case notifications
     /// Chief Home fills the content area; workspaces stay mounted but hidden and input-inactive.
     case home
-}
-
-private struct DockBrowserPaletteTarget {
-    let panelId: UUID
 }

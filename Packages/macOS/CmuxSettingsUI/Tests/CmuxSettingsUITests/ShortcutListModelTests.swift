@@ -367,7 +367,7 @@ import CmuxSettings
         // WHY: shortcuts.when edits can make a rejected shortcut non-conflicting
         // without changing any binding, so the when observer must prune banners too.
         let (store, catalog, errorLog) = makeStore()
-        let conflictAction = ShortcutAction.browserBack
+        let conflictAction = ShortcutAction.diffViewerNextFile
         let targetAction = ShortcutAction.openSettings
         let stroke = ShortcutStroke(key: "y", command: true, shift: true, option: true, control: true)
 
@@ -466,17 +466,15 @@ import CmuxSettings
         #expect(model.whenOverrideRawStrings[action.rawValue] == "sidebarFocus")
     }
 
-    @Test func scopeCaptionDescribesBrowserOrFilePreviewTextEditorFocus() {
-        // WHY: browser zoom shortcuts also route to focused text file previews;
-        // the settings row should not describe them as browser-only.
+    @Test func scopeCaptionDescribesFilePreviewTextEditorFocus() {
         let (store, catalog, errorLog) = makeStore()
         let model = ShortcutListModel(jsonStore: store, catalog: catalog, errorLog: errorLog)
 
         #expect(
             model.scopeCaption(for: .browserZoomIn)
                 == String(
-                    localized: "shortcut.when.caption.browserOrFilePreviewTextEditorFocus",
-                    defaultValue: "Only while a browser pane or text file preview is focused"
+                    localized: "shortcut.when.caption.filePreviewTextEditorFocus",
+                    defaultValue: "Only while a text file preview is focused"
                 )
         )
     }

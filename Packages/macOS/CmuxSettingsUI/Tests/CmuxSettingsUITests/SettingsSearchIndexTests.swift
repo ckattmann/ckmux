@@ -124,25 +124,6 @@ struct SettingsSearchIndexTests {
         #expect(result.contains { $0.id == "setting:terminal:session-persistence" })
     }
 
-    /// Every Browser Memory Saver row is searchable. A main merge once took
-    /// main's curated entries and dropped the mode, budget and auto-restore
-    /// rows, so search pointed only at the old toggle and delay.
-    @Test(arguments: [
-        ("Browser Memory Saver", "setting:browser:hidden-webview-discard"),
-        ("Memory Saver Mode", "setting:browser:hidden-webview-discard-mode"),
-        ("Hidden Tab Memory Budget", "setting:browser:hidden-webview-memory-budget"),
-        ("Memory Saver Delay", "setting:browser:hidden-webview-discard-delay"),
-        ("Restore Unloaded Pages", "setting:browser:unloaded-page-auto-restore"),
-    ])
-    func browserMemorySaverRowsAreSearchable(query: String, expectedID: String) {
-        let index = SettingsSearchIndex(catalog: SettingCatalog())
-        let result = index.match(query)
-        #expect(
-            result.contains { $0.id == expectedID },
-            "Expected settings search for '\(query)' to include \(expectedID), got \(result.map(\.id))"
-        )
-    }
-
     @Test(arguments: [
         ("naming", "setting:automation:workspace-auto-naming"),
         ("nmaing", "setting:automation:workspace-auto-naming"),
@@ -168,12 +149,6 @@ struct SettingsSearchIndexTests {
     }
 
     @Test(arguments: [
-        ("browser settings", [
-            "setting:browser:search-engine",
-            "setting:browser:terminal-links",
-            "setting:browser:http-allowlist",
-            "setting:browser:url-allowlist",
-        ]),
         ("notification settings", [
             "setting:app:dock-badge",
             "setting:app:desktop-notifications",
@@ -182,9 +157,6 @@ struct SettingsSearchIndexTests {
         ]),
         ("shortcut split right", [
             "setting:keyboardShortcuts:shortcuts",
-        ]),
-        ("browzer lniks", [
-            "setting:browser:terminal-links",
         ]),
         ("canvas", [
             "setting:app:canvas-pane-gap",

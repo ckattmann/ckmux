@@ -93,9 +93,7 @@ final class HostSettingsActions: SettingsHostActions {
         }
     }
 
-    func clearBrowserHistory() {}
 
-    func openBrowserImportFlow() {}
 
     func sleepyModePreview() {
         SleepyModeController.shared.preview()

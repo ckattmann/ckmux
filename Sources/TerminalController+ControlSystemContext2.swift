@@ -29,7 +29,6 @@ extension TerminalController {
         routing: ControlRoutingSelectors,
         actionKey: String?,
         title: String?,
-        rawURL: String?,
         surfaceID: UUID?,
         requestedFocus: Bool,
         force: Bool = false,
@@ -226,23 +225,6 @@ extension TerminalController {
                 return .createFailed
             }
 
-        case "new_browser_right", "new_browser_to_right", "new_browser_tab_to_right":
-            guard let anchorTabId = workspace.surfaceIdFromPanelId(panelId),
-                  let paneId = workspace.paneId(forPanelId: panelId) else {
-                return .tabPaneNotFound
-            }
-
-            let url = rawURL.flatMap { URL(string: $0) }
-            if let rawURL, url == nil {
-                return .invalidURL(rawURL: rawURL)
-            }
-            _ = anchorTabId; _ = paneId; _ = url
-            return .browserDisabled(tabActionBrowserDisabledOutcome(
-                rawURL: rawURL,
-                url: url,
-                tabManager: tabManager
-            ))
-
         case "close_left", "close_to_left":
             guard let anchorTabId = workspace.surfaceIdFromPanelId(panelId),
                   let paneId = workspace.paneId(forPanelId: panelId) else {
@@ -301,25 +283,5 @@ extension TerminalController {
         }
         guard let wsId = tabManager.selectedTabId else { return nil }
         return tabManager.tabs.first(where: { $0.id == wsId })
-    }
-
-    /// The byte-faithful twin of `v2BrowserDisabledExternalOpenResult`, mapped
-    /// onto the shared ``ControlSurfaceBrowserDisabledOutcome``.
-    private func tabActionBrowserDisabledOutcome(
-        rawURL: String?,
-        url: URL?,
-        tabManager: TabManager?
-    ) -> ControlSurfaceBrowserDisabledOutcome {
-        if let rawURL, url == nil {
-            return .invalidURL(rawURL: rawURL)
-        }
-        guard let url else {
-            return .noURL
-        }
-        guard NSWorkspace.shared.open(url) else {
-            return .externalOpenFailed(url: url.absoluteString)
-        }
-        let windowId = v2ResolveWindowId(tabManager: tabManager)
-        return .openedExternally(windowID: windowId, url: url.absoluteString)
     }
 }

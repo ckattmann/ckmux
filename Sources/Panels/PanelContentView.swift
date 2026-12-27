@@ -39,8 +39,6 @@ struct PanelContentView: View {
     let onResumeAgentHibernation: () -> Void
     let onAutoResumeAgentHibernation: () -> Void
     let onTriggerFlash: () -> Void
-    /// Owner action used to materialize a deferred browser after its host reports visibility.
-    let onRequestDeferredBrowserMaterialization: () -> Void
 
     var body: some View {
         renderedPanel
@@ -53,7 +51,7 @@ struct PanelContentView: View {
     @ViewBuilder
     private var renderedPanel: some View {
         switch panel.panelType {
-        case .browser, .simulator:
+        case .simulator:
             EmptyView()
         case .terminal:
             if let terminalPanel = panel as? TerminalPanel {
@@ -194,7 +192,7 @@ struct PanelContentView: View {
         switch panel.panelType {
         case .markdown, .filePreview, .rightSidebarTool, .customSidebar, .simulator, .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications, .accountSignIn, .chief:
             return true
-        case .terminal, .browser:
+        case .terminal:
             return false
         }
     }

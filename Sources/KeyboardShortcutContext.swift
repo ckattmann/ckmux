@@ -75,10 +75,6 @@ struct ShortcutEventAlternateScreenCache {
     let isActive: Bool
 }
 
-extension Notification.Name {
-    static let debugBrowserReloadShortcutInvoked = Notification.Name("cmux.debugBrowserReloadShortcutInvoked")
-    static let debugBrowserHardReloadShortcutInvoked = Notification.Name("cmux.debugBrowserHardReloadShortcutInvoked")
-}
 
 extension AppDelegate {
     func shortcutEventMarkdownPanel(_ event: NSEvent) -> MarkdownPanel? {

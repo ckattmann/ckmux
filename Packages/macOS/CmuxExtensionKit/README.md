@@ -21,8 +21,7 @@ They are separate from the public extension-author SDK.
 
 Sidebar extensions are ExtensionKit app extensions. `CmuxExtensionKit` and the reference projects target macOS 14+, matching CMUX.
 
-Use [`Examples/SampleSidebarExtensionApp`](../../../Examples/SampleSidebarExtensionApp)
-as the reference project:
+Use upstream cmux's `Examples/SampleSidebarExtensionApp` as the reference project:
 
 1. Open `SampleSidebarExtensionApp.xcodeproj`.
 2. Change the app and extension bundle identifiers to your own reverse-DNS prefix.

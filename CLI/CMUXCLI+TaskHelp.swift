@@ -13,7 +13,6 @@ extension CMUXCLI {
         case inspect
         case customize
         case automation
-        case browser
         case remote
         case diagnostics
 
@@ -25,7 +24,6 @@ extension CMUXCLI {
             case .inspect: return "inspect"
             case .customize: return "customize"
             case .automation: return "automation"
-            case .browser: return "browser"
             case .remote: return "remote"
             case .diagnostics: return "diagnostics"
             }
@@ -39,7 +37,6 @@ extension CMUXCLI {
             case .inspect: return String(localized: "cli.help.topic.inspect", defaultValue: "Inspect")
             case .customize: return String(localized: "cli.help.topic.customize", defaultValue: "Customize")
             case .automation: return String(localized: "cli.help.topic.automation", defaultValue: "Automation")
-            case .browser: return String(localized: "cli.help.topic.browser", defaultValue: "Browser")
             case .remote: return String(localized: "cli.help.topic.remote", defaultValue: "Remote")
             case .diagnostics: return String(localized: "cli.help.topic.diagnostics", defaultValue: "Diagnostics / Advanced")
             }
@@ -53,7 +50,6 @@ extension CMUXCLI {
             case .inspect: return ["inspect", "inspection"]
             case .customize: return ["customize", "customise", "customization"]
             case .automation: return ["automation", "automate"]
-            case .browser: return ["browser", "web"]
             case .remote: return ["remote", "remotes"]
             case .diagnostics: return ["diagnostics", "diagnostic", "advanced", "diagnostics-advanced"]
             }
@@ -127,7 +123,6 @@ extension CMUXCLI {
         case .inspect: block = inspectCommandsHelp
         case .customize: block = customizeCommandsHelp
         case .automation: block = automationCommandsHelp
-        case .browser: block = browserCommandsHelp
         case .remote: block = remoteCommandsHelp
         case .diagnostics: block = diagnosticsCommandsHelp
         }
@@ -243,8 +238,8 @@ extension CMUXCLI {
         move-tab-to-new-workspace [--tab <id|ref|index>] [--surface <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--title <text>] [--focus <true|false>]
         new-split <left|right|up|down> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--panel <id|ref|index>] [--window <id|ref|index>] [--command <text>] [--focus <true|false>]
         focus-pane --pane <id|ref|index> [--workspace <id|ref|index>] [--window <id|ref|index>]
-        new-pane [--type <terminal|browser|simulator|chief>] [--direction <left|right|up|down>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--url <url>] \(String(localized: "cli.browser.profile.option", defaultValue: "[--profile <name|uuid>]")) [--command <text>] [--focus <true|false>]
-        new-surface [--type <terminal|browser|simulator|agent-session|chief>] [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--url <url>] [--provider <codex|claude|opencode>] [--renderer <react|solid>] [--command <text>] [--focus <true|false>]
+        new-pane [--type <terminal|simulator|chief>] [--direction <left|right|up|down>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--command <text>] [--focus <true|false>]
+        new-surface [--type <terminal|simulator|agent-session|chief>] [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--provider <codex|claude|opencode>] [--renderer <react|solid>] [--command <text>] [--focus <true|false>]
         close-surface [--surface <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>]
         move-surface --surface <id|ref|index> [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--before <id|ref|index>] [--after <id|ref|index>] [--index <n>] [--focus <true|false>]
         split-off --surface <id|ref|index> <left|right|up|down> [--workspace <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>]
@@ -301,7 +296,7 @@ extension CMUXCLI {
         return """
         guide | --skill
         welcome
-        docs [settings|shortcuts|api|browser|capture|agents|dock|sidebars]
+        docs [settings|shortcuts|api|capture|agents|dock|sidebars]
         settings [open [target]|path|docs|<target>]
         config <doctor|check|validate|path|paths|docs|documentation|reload>
         shortcuts
@@ -348,56 +343,6 @@ extension CMUXCLI {
         log [--level <level>] [--source <name>] [--workspace <id|ref|index>] [--window <id|ref|index>] <message>
         clear-log [--workspace <id|ref|index>] [--window <id|ref|index>]
         list-log [--workspace <id|ref|index>] [--window <id|ref|index>] [--limit <n>]
-        """
-    }
-
-    private var browserCommandsHelp: String {
-        return """
-        disable-browser | enable-browser | browser-status
-        browser [--surface <id|ref|index> | <surface>] <subcommand> ...
-        browser disable | enable | status
-        browser open [url] \(String(localized: "cli.browser.profile.option", defaultValue: "[--profile <name|uuid>]")) [--focus <true|false>] (create browser split in caller's workspace; if surface supplied, behaves like navigate)
-        browser open-split [url] \(String(localized: "cli.browser.profile.option", defaultValue: "[--profile <name|uuid>]"))
-        browser goto|navigate <url> [--snapshot-after]
-        browser back|forward|reload [--snapshot-after]
-        browser react-grab toggle [--surface <id>] [--return-to <terminal-surface>]
-        browser devtools toggle|console [--surface <id>]
-        browser focus-mode enter|exit|toggle [--surface <id>]
-        \(String(localized: "cli.browser.designMode.help", defaultValue: "browser design-mode enable|disable|toggle|status [--surface <id>]"))
-        browser zoom in|out|reset|<factor> [--surface <id>]   (factor sets an absolute zoom, e.g. 0.8 = 80%)
-        browser history clear --force   (clears the default profile's history; mirrors the View menu)
-        browser url|get-url
-        browser snapshot [--interactive|-i] [--cursor] [--compact] [--max-depth <n>] [--selector <css>]
-        browser eval <script>
-        browser repl [--session <name>] [--workspace <id|ref>] [--eval <code>|-] [<code>]   (see: browser repl guide)
-        browser wait [--selector <css>] [--text <text>] [--url-contains <text>] [--load-state <interactive|complete>] [--function <js>] [--timeout-ms <ms>]
-        browser click|dblclick|hover|focus|check|uncheck|scroll-into-view <selector> [--snapshot-after]
-        browser type <selector> <text> [--snapshot-after]
-        browser fill <selector> [text] [--snapshot-after]   (empty text clears input)
-        browser press|keydown|keyup <key> [--snapshot-after]
-        browser select <selector> <value> [--snapshot-after]
-        browser scroll [--selector <css>] [--dx <n>] [--dy <n>] [--snapshot-after]
-        browser screenshot [--out <path>] [--json]
-        browser get <url|title|text|html|value|attr|count|box|styles> [...]
-        browser is <visible|enabled|checked> <selector>
-        browser find <role|text|label|placeholder|alt|title|testid|first|last|nth> ...
-        browser frame <selector|main>
-        browser dialog <accept|dismiss> [text]
-        browser download list [--limit <1...25>] [--json] | download [wait] [--path <path>] [--timeout-ms <ms>]
-        browser profiles <list|add|rename|clear|delete> [...]
-        browser profiles clear <profile|--all> [--force]
-        browser import [...]
-        \(String(localized: "cli.browser.cookies.usage", defaultValue: "browser cookies <get|set|clear> [set: --http-only] [...]"))
-        browser storage <local|session> <get|set|clear> [...]
-        browser tab <new|list|switch|close|<index>> [...]
-        browser console <list|clear>
-        browser errors <list|clear>
-        browser highlight <selector>
-        browser state <save|load> <path>
-        browser addinitscript <script>
-        browser addscript <script>
-        browser addstyle <css>
-        browser identify [--surface <id|ref|index>]
         """
     }
 

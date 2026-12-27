@@ -152,14 +152,9 @@ extension TerminalController: ControlPaneContext {
         if case .invalid(let raw) = placement {
             return .invalidPlacement(rawValue: raw)
         }
-        let url = inputs.urlRaw.flatMap { URL(string: $0) }
         if case .dock = placement, let invalid = validateDockPaneCreateRouting(routing: routing, tabManager: tabManager, panelType: panelType) {
             return invalid
         }
-        let hasProfileParam = inputs.profileRaw != nil
-            || inputs.hasInvalidProfileParam
-            || inputs.hasMultipleProfileParams
-
         let orientation = direction.orientation
         let insertFirst = direction.insertFirst
 
@@ -176,11 +171,9 @@ extension TerminalController: ControlPaneContext {
                 routing: routing,
                 tabManager: tabManager,
                 panelType: panelType,
-                url: url,
                 orientation: orientation,
                 insertFirst: insertFirst,
                 initialDividerPosition: initialDividerPosition.map { CGFloat($0) },
-                preferredProfileID: nil,
                 inputs: inputs
             )
         }
@@ -208,7 +201,7 @@ extension TerminalController: ControlPaneContext {
         }
         let newPanelId: UUID?
         let focus = v2FocusAllowed(requested: inputs.requestedFocus)
-        if panelType == .browser {
+        if panelType == .terminal {
             switch ws.newTerminalSplitOutcome(
                 from: sourcePanelId,
                 orientation: orientation,

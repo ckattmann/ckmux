@@ -22,8 +22,6 @@ extension ShortcutAction {
         case .newTab: return "New Workspace"
         case .newLocalWorkspace:
             return String(localized: "shortcut.newLocalWorkspace.label", defaultValue: "New Local Workspace")
-        case .newBrowserWorkspace:
-            return String(localized: "shortcut.newBrowserWorkspace.label", defaultValue: "New Browser Workspace")
         case .saveLayoutTemplate:
             return String(localized: "shortcut.saveLayoutTemplate.label", defaultValue: "Save Layout as Template…")
         case .openFolder: return "Open Folder"
@@ -150,8 +148,6 @@ extension ShortcutAction {
         case .resizePaneRight: return String(localized: "shortcut.resizePaneRight.label", defaultValue: "Resize Pane Right")
         case .resizePaneUp: return String(localized: "shortcut.resizePaneUp.label", defaultValue: "Resize Pane Up")
         case .resizePaneDown: return String(localized: "shortcut.resizePaneDown.label", defaultValue: "Resize Pane Down")
-        case .splitBrowserRight: return "Split Browser Right"
-        case .splitBrowserDown: return "Split Browser Down"
         case .toggleRightSidebar: return "Toggle Right Sidebar"
         case .fileExplorerOpenSelection:
             return String(localized: "shortcut.fileExplorerOpenSelection.label", defaultValue: "File Explorer: Open Selection")
@@ -191,12 +187,6 @@ extension ShortcutAction {
         case .saveFilePreview: return "Save File Preview"
         case .toggleFileEditorWordWrap:
             return String(localized: "shortcut.toggleFileEditorWordWrap.label", defaultValue: "Toggle File Editor Word Wrap")
-        case .openBrowser: return "Open Browser"
-        case .focusBrowserAddressBar: return "Focus Address Bar"
-        case .browserBack: return "Back"
-        case .browserForward: return "Forward"
-        case .browserReload: return "Reload Page"
-        case .browserHardReload: return String(localized: "menu.view.hardRefresh", defaultValue: "Hard Refresh")
         case .browserZoomIn: return "Zoom In"
         case .browserZoomOut: return "Zoom Out"
         case .browserZoomReset: return "Actual Size"
@@ -209,11 +199,6 @@ extension ShortcutAction {
         case .findPrevious: return "Find Previous"
         case .hideFind: return "Hide Find Bar"
         case .useSelectionForFind: return "Use Selection for Find"
-        case .toggleBrowserDeveloperTools: return "Toggle Browser Developer Tools"
-        case .showBrowserJavaScriptConsole: return "Show Browser JavaScript Console"
-        case .toggleBrowserFocusMode: return "Enter Browser Focus Mode"
-        case .toggleBrowserDesignMode: return String(localized: "shortcut.toggleBrowserDesignMode.label", defaultValue: "Toggle Browser Design Mode")
-        case .toggleReactGrab: return "Toggle React Grab"
         case .diffViewerScrollDown:
             return String(localized: "shortcut.diffViewerScrollDown.label", defaultValue: "Viewers: Scroll Down")
         case .diffViewerScrollUp:

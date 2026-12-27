@@ -7,8 +7,7 @@ import SwiftUI
 /// offset. Opening a section therefore scrolls to ``topAnchorID``, a
 /// zero-height marker above the content's top padding, which is the pane's
 /// natural resting position. Anchors inside a pane keep their own targets:
-/// a subsection (Browser Import) pins its header to the top and a setting
-/// row is centered.
+/// a setting row is centered.
 struct SettingsDetailScrollPlacement: Equatable {
     /// The marker at the very top of the detail scroll content.
     static let topAnchorID = "settings.detail.top"

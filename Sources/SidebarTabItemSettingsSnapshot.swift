@@ -23,8 +23,6 @@ struct SidebarTabItemSettingsSnapshot: Equatable {
     let details: SidebarWorkspaceDetailSettings
     let showsGitBranchIcon: Bool
     let makesPullRequestsClickable: Bool
-    let openPullRequestLinksInCmuxBrowser: Bool
-    let openPortLinksInCmuxBrowser: Bool
     let showsNotificationMessage: Bool
     let notificationMessageLineLimit: Int
     let activeTabIndicatorStyle: WorkspaceIndicatorStyle
@@ -63,8 +61,6 @@ struct SidebarTabItemSettingsSnapshot: Equatable {
         showsGitBranch = Self.bool(defaults: defaults, key: "sidebarShowGitBranch", defaultValue: true)
         showsGitBranchIcon = Self.bool(defaults: defaults, key: "sidebarShowGitBranchIcon", defaultValue: false)
         makesPullRequestsClickable = settings.value(for: sidebar.makePullRequestsClickable)
-        openPullRequestLinksInCmuxBrowser = false
-        openPortLinksInCmuxBrowser = false
         hidesAllDetails = settings.value(for: sidebar.hideAllDetails)
         wrapsWorkspaceTitles = settings.value(for: sidebar.wrapWorkspaceTitles)
         compactsAgentStatus = settings.value(for: sidebar.compactAgentStatus)

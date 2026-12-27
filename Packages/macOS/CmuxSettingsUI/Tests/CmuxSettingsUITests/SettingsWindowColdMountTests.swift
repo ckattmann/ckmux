@@ -169,41 +169,41 @@ import Testing
 
     /// A targeted open with no anchor or the section's own anchor lands at the
     /// top of that pane and selects its sidebar row.
-    @Test(arguments: [nil, "section:browser"] as [String?])
+    @Test(arguments: [nil, "section:automation"] as [String?])
     func sectionNavigationOpensThePaneAtItsTop(anchor: String?) async {
         let fixture = Self.makeFixture()
         let model = Self.makeMountModel()
         let window = Self.host(SettingsWindowRoot(runtime: fixture.runtime, mountModel: model), in: fixture)
         defer { window.orderOut(nil) }
 
-        var userInfo: [String: Any] = ["target": SettingsSectionID.browser.rawValue, "highlight": true]
+        var userInfo: [String: Any] = ["target": SettingsSectionID.automation.rawValue, "highlight": true]
         if let anchor { userInfo["anchor"] = anchor }
         NotificationCenter.default.post(name: SettingsWindowRoot.navigationRequestName, object: nil, userInfo: userInfo)
 
         await Self.wait(for: model) { model.pinnedScroll.map { $0.section != .app } ?? false }
-        #expect(model.pinnedScroll?.section == .browser)
+        #expect(model.pinnedScroll?.section == .automation)
         #expect(model.pinnedScroll?.anchorID == SettingsDetailScrollPlacement.topAnchorID)
         #expect(model.pinnedScroll?.anchor == .top)
-        #expect(model.mounted.contains(.browser))
-        #expect(fixture.defaults.string(forKey: SettingsWindowRoot.selectedSectionDefaultsKey) == "browser")
+        #expect(model.mounted.contains(.automation))
+        #expect(fixture.defaults.string(forKey: SettingsWindowRoot.selectedSectionDefaultsKey) == "automation")
     }
 
     @Test func targetedOpenDoesNotRestoreTheLastViewedSection() {
         let fixture = Self.makeFixture()
         // The user last looked at Keyboard Shortcuts; this open targets
-        // Browser Import. The appear-time restore navigation must follow the
+        // Automation. The appear-time restore navigation must follow the
         // target, or the previous pane gets built in the first pass anyway.
         fixture.defaults.set(SettingsSectionID.keyboardShortcuts.rawValue, forKey: SettingsWindowRoot.selectedSectionDefaultsKey)
         fixture.defaults.set("section:\(SettingsSectionID.keyboardShortcuts.rawValue)", forKey: "selectedSettingsSidebarEntry")
-        let model = Self.makeMountModel(initial: .browserImport)
+        let model = Self.makeMountModel(initial: .automation)
         let window = Self.host(
-            SettingsWindowRoot(runtime: fixture.runtime, initialSection: .browserImport, mountModel: model),
+            SettingsWindowRoot(runtime: fixture.runtime, initialSection: .automation, mountModel: model),
             in: fixture
         )
         defer { window.orderOut(nil) }
 
-        #expect(model.mounted == [.browser], "first pass mounted \(model.mounted)")
-        #expect(model.pinnedScroll?.section == .browserImport)
+        #expect(model.mounted == [.automation], "first pass mounted \(model.mounted)")
+        #expect(model.pinnedScroll?.section == .automation)
     }
 
     @Test func reopeningAfterASearchHitRestoresTheSectionNotTheRow() async {
@@ -230,13 +230,13 @@ import Testing
         defer { resetWindow.orderOut(nil) }
         let resetControls = Self.controlCount(in: resetWindow.contentView)
 
-        // `browserImport` is an anchor inside the Browser section, whose
-        // rows carry far more controls than the Reset section.
-        let browserWindow = Self.host(SettingsWindowRoot(runtime: fixture.runtime, initialSection: .browserImport), in: fixture)
-        defer { browserWindow.orderOut(nil) }
-        let browserControls = Self.controlCount(in: browserWindow.contentView)
+        // The Automation section's rows carry far more controls than the
+        // Reset section.
+        let automationWindow = Self.host(SettingsWindowRoot(runtime: fixture.runtime, initialSection: .automation), in: fixture)
+        defer { automationWindow.orderOut(nil) }
+        let automationControls = Self.controlCount(in: automationWindow.contentView)
 
-        #expect(browserControls > resetControls + 10, "browser: \(browserControls), reset: \(resetControls)")
+        #expect(automationControls > resetControls + 10, "automation: \(automationControls), reset: \(resetControls)")
     }
 
     @Test func constrainedWindowKeepsHostedContentInsideViewport() {

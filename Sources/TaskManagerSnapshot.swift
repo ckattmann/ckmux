@@ -432,7 +432,7 @@ struct CmuxTaskManagerSnapshot {
         }
         rows.append(row(
             surface,
-            kind: type == "browser" ? .browserSurface : .terminalSurface,
+            kind: .terminalSurface,
             level: 3,
             title: title,
             detail: detailParts.joined(separator: " / "),
@@ -449,7 +449,7 @@ struct CmuxTaskManagerSnapshot {
             }
         }
         let processes = surface["processes"] as? [[String: Any]] ?? []
-        let context = rowID(surface, kind: type == "browser" ? .browserSurface : .terminalSurface)
+        let context = rowID(surface, kind: .terminalSurface)
         for process in processes {
             appendProcess(
                 process,
@@ -627,8 +627,6 @@ struct CmuxTaskManagerSnapshot {
 
     private static func surfaceTypeLabel(_ type: String) -> String {
         switch type {
-        case "browser":
-            return String(localized: "taskManager.row.surfaceType.browser", defaultValue: "Browser")
         case "terminal":
             return String(localized: "taskManager.row.surfaceType.terminal", defaultValue: "Terminal")
         case "unknown", "":

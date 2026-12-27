@@ -138,17 +138,6 @@ extension TerminalController: ControlWindowContext {
 }
 
 extension TerminalController {
-    func controlBrowserPanelAvailabilityEnabled() -> Bool { false }
-    func controlBrowserPanelCurrentURLString(panelID: UUID) -> String? { nil }
-    func controlBrowserPanelFocusWebView(panelID: UUID) -> ControlBrowserPanelFocusWebViewResolution { .panelNotFound }
-    func controlBrowserPanelGoBack(panelID: UUID) -> Bool { false }
-    func controlBrowserPanelGoForward(panelID: UUID) -> Bool { false }
-    func controlBrowserPanelIsWebViewFocused(panelID: UUID) -> ControlBrowserPanelWebViewFocusState { .panelNotFound }
-    func controlBrowserPanelNavigate(panelID: UUID, urlString: String) -> Bool { false }
-    func controlBrowserPanelOpen(url: URL?) -> UUID? { nil }
-    func controlBrowserPanelOpenURLExternally(_ url: URL) -> Bool { false }
-    func controlBrowserPanelReload(panelID: UUID) -> Bool { false }
-    func controlBrowserPanelTabManagerAvailable() -> Bool { false }
     func controlCanvasAlign( routing: ControlRoutingSelectors, command: ControlCanvasAlignCommand ) -> ControlCanvasActionResolution { .workspaceNotFound }
     func controlCanvasBreak( routing: ControlRoutingSelectors, surfaceID: UUID ) -> ControlCanvasActionResolution { .workspaceNotFound }
     func controlCanvasInfo(routing: ControlRoutingSelectors) -> ControlCanvasInfoSnapshot? { nil }

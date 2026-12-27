@@ -35,28 +35,26 @@ private struct StubHostNormalizer: BrowserHostNormalizing {
 @Suite struct TerminalLinkContextMenuPolicyTests {
     private static func makePolicy(
         rejectsEveryHost: Bool = false,
-        embeddedBrowserIsAvailable: Bool = true,
         existingFiles: Set<String> = []
     ) -> TerminalLinkContextMenuPolicy {
         TerminalLinkContextMenuPolicy(
             router: TerminalLinkRouter(
                 hostNormalizer: StubHostNormalizer(rejectsEveryHost: rejectsEveryHost)
             ),
-            embeddedBrowserIsAvailable: embeddedBrowserIsAvailable,
             pathResolver: TerminalPathResolver { existingFiles.contains($0) }
         )
     }
 
     private let policy = makePolicy()
 
-    @Test func aWebLinkOffersBothBrowsersAndCopy() throws {
+    @Test func aWebLinkOffersTheDefaultBrowserAndCopy() throws {
         let offer = try #require(
             policy.offer(
                 forCandidate: "https://github.com/manaflow-ai/cmux/issues/847",
                 fileResolution: .localFilesystem(cwd: "/tmp")
             )
         )
-        #expect(offer.items == [.openInCmuxBrowser, .openInDefaultBrowser, .copyLink])
+        #expect(offer.items == [.openInDefaultBrowser, .copyLink])
         #expect(offer.url.absoluteString == "https://github.com/manaflow-ai/cmux/issues/847")
         #expect(offer.rawValue == "https://github.com/manaflow-ai/cmux/issues/847")
     }
@@ -65,7 +63,7 @@ private struct StubHostNormalizer: BrowserHostNormalizing {
         let offer = try #require(
             policy.offer(forCandidate: "example.com/docs", fileResolution: .localFilesystem(cwd: nil))
         )
-        #expect(offer.items == [.openInCmuxBrowser, .openInDefaultBrowser, .copyLink])
+        #expect(offer.items == [.openInDefaultBrowser, .copyLink])
         #expect(offer.url.absoluteString == "https://example.com/docs")
     }
 
@@ -120,26 +118,13 @@ private struct StubHostNormalizer: BrowserHostNormalizing {
         let offer = try #require(
             policy.offer(forCandidate: "localhost:8000/health", fileResolution: .remoteHost)
         )
-        #expect(offer.items == [.openInCmuxBrowser, .openInDefaultBrowser, .copyLink])
-    }
-
-    @Test func aWebLinkTheEmbeddedBrowserCannotLoadDropsThatItemOnly() throws {
-        let rejecting = Self.makePolicy(rejectsEveryHost: true)
-        let offer = try #require(
-            rejecting.offer(
-                forCandidate: "https://example.com/path",
-                fileResolution: .localFilesystem(cwd: nil)
-            )
-        )
         #expect(offer.items == [.openInDefaultBrowser, .copyLink])
     }
 
-    @Test func aDisabledEmbeddedBrowserDropsThatItemOnly() throws {
-        // Switched off by the user or by an MDM profile. Showing the item and
-        // silently opening the system browser would make the label a lie.
-        let disabled = Self.makePolicy(embeddedBrowserIsAvailable: false)
+    @Test func aWebLinkWithARejectedHostKeepsItsOffer() throws {
+        let rejecting = Self.makePolicy(rejectsEveryHost: true)
         let offer = try #require(
-            disabled.offer(
+            rejecting.offer(
                 forCandidate: "https://example.com/path",
                 fileResolution: .localFilesystem(cwd: nil)
             )
@@ -177,6 +162,6 @@ private struct StubHostNormalizer: BrowserHostNormalizing {
             )
         )
         #expect(offer.url.absoluteString == "https://example.com/a")
-        #expect(offer.items == [.openInCmuxBrowser, .openInDefaultBrowser, .copyLink])
+        #expect(offer.items == [.openInDefaultBrowser, .copyLink])
     }
 }

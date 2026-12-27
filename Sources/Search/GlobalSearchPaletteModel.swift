@@ -195,8 +195,6 @@ struct GlobalSearchResultRow: Identifiable, Equatable {
         switch hit.kind {
         case .agentSession:
             return "sparkles"
-        case .browser:
-            return "globe"
         case .markdown:
             return "doc.richtext"
         case .terminal:

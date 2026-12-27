@@ -2,13 +2,11 @@ import ArgumentParser
 import Foundation
 
 struct NewPaneCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("type"), completion: .list(["terminal", "browser", "simulator"])) var type: String?
+    @Option(name: .customLong("type"), completion: .list(["terminal", "simulator"])) var type: String?
     @Option(name: .customLong("direction"), completion: .list(["left", "right", "up", "down"])) var direction: String?
     @Option(name: .customLong("placement"), completion: .list(["workspace", "dock"])) var placement: String?
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("url")) var url: String?
-    @Option(name: .customLong("profile")) var profile: String?
     @Option(name: .customLong("focus")) var focus: String?
     @Option(name: .customLong("command")) var command: String?
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
@@ -28,12 +26,11 @@ struct NewSplitCommand: SharedLegacyFacadeCommand {
 }
 
 struct NewSurfaceCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("type"), completion: .list(["terminal", "browser", "simulator", "agent-session"])) var type: String?
+    @Option(name: .customLong("type"), completion: .list(["terminal", "simulator", "agent-session"])) var type: String?
     @Option(name: .customLong("pane"), completion: paneCompletion) var paneID: String?
     @Option(name: .customLong("placement"), completion: .list(["workspace", "dock"])) var placement: String?
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("url")) var url: String?
     @Option(name: [.customLong("provider"), .customLong("provider-id")]) var provider: String?
     @Option(name: [.customLong("renderer"), .customLong("renderer-kind")]) var renderer: String?
     @Option(name: [.customLong("working-directory"), .customLong("cwd")], completion: .directory) var workingDirectory: String?
@@ -313,7 +310,7 @@ struct SurfaceResumeCommand: SharedLegacyFacadeCommand {
 }
 
 struct DetachTabCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("tab"), completion: .custom(CompletionCandidates.tabs)) var tab: String?
+    @Option(name: .customLong("tab"), completion: surfaceCompletion) var tab: String?
     @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
@@ -325,12 +322,11 @@ struct DetachTabCommand: SharedLegacyFacadeCommand {
 
 struct TabActionCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("action")) var action: String?
-    @Option(name: .customLong("tab"), completion: .custom(CompletionCandidates.tabs)) var tab: String?
+    @Option(name: .customLong("tab"), completion: surfaceCompletion) var tab: String?
     @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
     @Option(name: .customLong("title")) var title: String?
-    @Option(name: .customLong("url")) var url: String?
     @Option(name: .customLong("focus")) var focus: String?
     @Flag(name: .customLong("force")) var force = false
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
@@ -339,7 +335,7 @@ struct TabActionCommand: SharedLegacyFacadeCommand {
 
 struct RenameTabCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("tab"), completion: .custom(CompletionCandidates.tabs)) var tab: String?
+    @Option(name: .customLong("tab"), completion: surfaceCompletion) var tab: String?
     @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
     @Option(name: .customLong("title")) var title: String?

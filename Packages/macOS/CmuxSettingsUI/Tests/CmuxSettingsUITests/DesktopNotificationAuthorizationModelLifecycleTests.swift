@@ -98,13 +98,11 @@ private final class CountingDesktopNotificationHostActions: SettingsHostActions 
         desktopRefreshes += 1
     }
 
-    func clearBrowserHistory() {}
     func openConfigInExternalEditor() {}
     func sendFeedback() {}
     func sendTestNotification() {}
     func openSystemNotificationSettings() {}
     func restartApp() {}
-    func openBrowserImportFlow() {}
     func requestNotificationAuthorization() {}
     func openTerminalConfigWindow() {}
     func previewNotificationSound(value: String, customFilePath: String) {}

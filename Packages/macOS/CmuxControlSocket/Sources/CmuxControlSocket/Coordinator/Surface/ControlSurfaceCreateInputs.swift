@@ -3,8 +3,8 @@ public import Foundation
 /// The pre-parsed inputs for `surface.create`, lifted from the legacy
 /// `v2SurfaceCreate` body's param parsing.
 ///
-/// The coordinator parses the raw tokens; the app maps `typeRaw` → `PanelType`,
-/// `urlRaw` → `URL`, and (for agent sessions) the raw provider/renderer tokens →
+/// The coordinator parses the raw tokens; the app maps `typeRaw` → `PanelType`
+/// and (for agent sessions) the raw provider/renderer tokens →
 /// the app enums, returning the matching invalid resolution on a bad token. The
 /// agent-session option parsing happens only when the type is `agent-session`,
 /// exactly as the legacy body.
@@ -15,17 +15,6 @@ public struct ControlSurfaceCreateInputs: Sendable, Equatable {
     public let providerRaw: String?
     /// The raw `renderer_kind`/`renderer` token, or `nil` (defaults to react).
     public let rendererRaw: String?
-    /// The raw `url` string, or `nil`.
-    public let urlRaw: String?
-    /// The trimmed browser profile selector from `profile`, `profile_id`, or
-    /// `profile_name`, if present.
-    public let profileRaw: String?
-    /// Whether any non-null browser profile selector had a non-string or empty
-    /// value and must be rejected instead of treated as an omitted selector.
-    public let hasInvalidProfileParam: Bool
-    /// Whether more than one non-null browser profile selector alias was
-    /// supplied.
-    public let hasMultipleProfileParams: Bool
     /// The trimmed-non-empty `working_directory`, or `nil`.
     public let workingDirectory: String?
     /// The trimmed-non-empty `initial_command`, or `nil`.
@@ -54,10 +43,6 @@ public struct ControlSurfaceCreateInputs: Sendable, Equatable {
         typeRaw: String?,
         providerRaw: String?,
         rendererRaw: String?,
-        urlRaw: String?,
-        profileRaw: String? = nil,
-        hasInvalidProfileParam: Bool = false,
-        hasMultipleProfileParams: Bool = false,
         workingDirectory: String?,
         initialCommand: String?,
         initialInput: String? = nil,
@@ -72,10 +57,6 @@ public struct ControlSurfaceCreateInputs: Sendable, Equatable {
         self.typeRaw = typeRaw
         self.providerRaw = providerRaw
         self.rendererRaw = rendererRaw
-        self.urlRaw = urlRaw
-        self.profileRaw = profileRaw
-        self.hasInvalidProfileParam = hasInvalidProfileParam
-        self.hasMultipleProfileParams = hasMultipleProfileParams
         self.workingDirectory = workingDirectory
         self.initialCommand = initialCommand
         self.initialInput = initialInput

@@ -239,7 +239,7 @@ extension PaneDropContainer {
                 return nil
             }
             return .editor
-        case .browser, .markdown, .rightSidebarTool, .customSidebar, .simulator,
+        case .markdown, .rightSidebarTool, .customSidebar, .simulator,
              .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide,
              .notifications, .accountSignIn, .chief:
             return nil

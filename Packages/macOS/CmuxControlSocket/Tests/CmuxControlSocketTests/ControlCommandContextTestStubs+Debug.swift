@@ -27,7 +27,6 @@ extension ControlDebugContext {
     func controlDebugResetEmptyPanelCount() -> String { "ERROR: not implemented" }
     func controlDebugFocusNotification(arguments: String) -> String { "ERROR: not implemented" }
     func controlDebugFlashCount(surfaceArgument: String) -> String { "ERROR: not implemented" }
-    func controlDebugBrowserDiscard(arguments: String) -> String { "ERROR: not implemented" }
     func controlDebugResetFlashCounts() -> String { "ERROR: not implemented" }
     func controlDebugPanelSnapshot(arguments: String) -> String { "ERROR: not implemented" }
     func controlDebugPanelSnapshotReset(surfaceArgument: String) -> String { "ERROR: not implemented" }
@@ -51,10 +50,6 @@ extension ControlDebugContext {
         windowID: UUID
     ) -> ControlDebugRenameInputSelectionResolution { .windowNotFound }
     func controlDebugCommandPaletteRenameSelectAll(updating enabled: Bool?) -> Bool { false }
-    func controlDebugFocusedBrowserAddressBarSurfaceID() -> UUID? { nil }
-    func controlDebugBrowserFavicon(params: [String: JSONValue]) -> ControlCallResult {
-        .err(code: "unavailable", message: "not implemented", data: nil)
-    }
     func controlDebugRightSidebarFocus(
         modeName: String?,
         windowID: UUID?,

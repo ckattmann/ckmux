@@ -202,8 +202,7 @@ extension Workspace {
     func restoreSessionSnapshot(
         _ snapshot: SessionWorkspaceSnapshot,
         excludingStableIdentities: Set<UUID> = [],
-        startupRestoreCommitOwner: WorkspaceTerminalStartupRestoreCommitOwner = .workspaceTopology,
-        deferBrowserPanels: Bool = false
+        startupRestoreCommitOwner: WorkspaceTerminalStartupRestoreCommitOwner = .workspaceTopology
     ) -> [UUID: UUID] {
         guard acceptsRestoredSession(snapshot) else { return [:] }
         let finishWork = beginTerminalGeometryTransition(.restore)
@@ -221,9 +220,6 @@ extension Workspace {
                 )
             }
         }
-        let previousDeferBrowserPanels = deferBrowserPanelsDuringSessionRestore
-        deferBrowserPanelsDuringSessionRestore = deferBrowserPanels
-        defer { deferBrowserPanelsDuringSessionRestore = previousDeferBrowserPanels }
         let previousSuppressClosedPanelHistory = suppressClosedPanelHistory
         suppressClosedPanelHistory = true
         defer { suppressClosedPanelHistory = previousSuppressClosedPanelHistory }
@@ -530,7 +526,6 @@ extension Workspace {
         let listeningPorts = (surfaceListeningPorts[panelId] ?? []).sorted()
         let ttyName = surfaceTTYNames[panelId]
         let terminalSnapshot: SessionTerminalPanelSnapshot?
-        var browserSnapshot: Int? = nil
         let markdownSnapshot: SessionMarkdownPanelSnapshot?
         let filePreviewSnapshot: SessionFilePreviewPanelSnapshot?
         let rightSidebarToolSnapshot: SessionRightSidebarToolPanelSnapshot?; var customSidebarSnapshot: SessionCustomSidebarPanelSnapshot? = nil
@@ -642,14 +637,6 @@ extension Workspace {
                     : nil,
                 restoreRecovery: terminalPanel.restoreRecovery.sessionSnapshot
             )
-            browserSnapshot = nil
-            markdownSnapshot = nil
-            filePreviewSnapshot = nil
-            rightSidebarToolSnapshot = nil
-            agentSessionSnapshot = nil
-            projectSnapshot = nil
-        case .browser:
-            terminalSnapshot = nil
             markdownSnapshot = nil
             filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil
@@ -658,7 +645,6 @@ extension Workspace {
         case .markdown:
             guard let markdownPanel = panel as? MarkdownPanel else { return nil }
             terminalSnapshot = nil
-            browserSnapshot = nil
             markdownSnapshot = SessionMarkdownPanelSnapshot(filePath: markdownPanel.filePath)
             filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil
@@ -667,7 +653,6 @@ extension Workspace {
         case .rightSidebarTool:
             guard let toolPanel = panel as? RightSidebarToolPanel else { return nil }
             terminalSnapshot = nil
-            browserSnapshot = nil
             markdownSnapshot = nil
             filePreviewSnapshot = nil
             rightSidebarToolSnapshot = SessionRightSidebarToolPanelSnapshot(mode: toolPanel.mode)
@@ -675,12 +660,11 @@ extension Workspace {
             projectSnapshot = nil
         case .customSidebar:
             guard let snapshot = customSidebarSessionSnapshot(for: panel) else { return nil }
-            terminalSnapshot = nil; browserSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil; rightSidebarToolSnapshot = nil
+            terminalSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil; rightSidebarToolSnapshot = nil
             customSidebarSnapshot = snapshot; agentSessionSnapshot = nil; projectSnapshot = nil
         case .agentSession:
             guard let agentPanel = panel as? AgentSessionPanel else { return nil }
             terminalSnapshot = nil
-            browserSnapshot = nil
             markdownSnapshot = nil
             filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil
@@ -693,7 +677,6 @@ extension Workspace {
         case .project:
             guard let projectPanel = panel as? ProjectPanel else { return nil }
             terminalSnapshot = nil
-            browserSnapshot = nil
             markdownSnapshot = nil
             filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil
@@ -706,15 +689,15 @@ extension Workspace {
             )
             agentSessionSnapshot = nil
         case .workspaceTodo:
-            terminalSnapshot = nil; browserSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil
+            terminalSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil; agentSessionSnapshot = nil; projectSnapshot = nil
             workspaceTodoSnapshot = SessionWorkspaceTodoPanelSnapshot()
         case .coderouterGuide:
-            terminalSnapshot = nil; browserSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil
+            terminalSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil; agentSessionSnapshot = nil; projectSnapshot = nil
             coderouterGuideSnapshot = SessionCoderouterGuidePanelSnapshot()
         case .notifications:
-            terminalSnapshot = nil; browserSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil
+            terminalSnapshot = nil; markdownSnapshot = nil; filePreviewSnapshot = nil
             rightSidebarToolSnapshot = nil; agentSessionSnapshot = nil; projectSnapshot = nil
             notificationsPanelSnapshot = SessionNotificationsPanelSnapshot()
         case .extensionBrowser:
@@ -2342,17 +2325,6 @@ extension Workspace {
 /// Each workspace contains one BonsplitController that manages split panes and nested surfaces.
 final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHost {
     @MainActor var terminalGeometryTransition: TerminalWorkContext.Transition = .unknown
-    enum BrowserPanelCreationPolicy {
-        case userInitiated
-        case automationPreload
-        case restoration
-        /// Config-driven layout application (`cmux.json` layouts, saved
-        /// layouts, `cmux layout`). Unlike `.restoration`, applying a layout
-        /// is a creation request, not the return of a pane the user already
-        /// had, so it honors the browser-disabled gate.
-        case layoutApplication
-    }
-
     static let terminalScrollBarHiddenDidChangeNotification = Notification.Name(
         "cmux.workspaceTerminalScrollBarHiddenDidChange"
     )
@@ -2553,7 +2525,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     private var surfaceTabBarButtonGlobalConfigPath: String?
     private var surfaceTabBarButtonConfiguration: SurfaceTabBarButtonConfiguration?
     private var featureFlagsObserver: NSObjectProtocol?
-    private var browserAvailabilityObserver: NSObjectProtocol?
 
     /// The pane-tree sub-model (CmuxPanes): owns the panel registry, the
     /// surface-id mapping, and the pane-layout bookkeeping. The legacy
@@ -2931,9 +2902,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     }
     private var pendingTerminalInputObserversByPanelId: [UUID: [WorkspacePendingTerminalInputObserver]] = [:]
     private let sessionRestorePolicy: WorkspaceSessionRestorePolicyService<SurfaceResumeBindingSnapshot>
-    /// Keeps WebKit out of launch-time topology assembly; deferred browser panels materialize
-    /// from ``WorkspaceContentView`` when their pane becomes visible.
-    private var deferBrowserPanelsDuringSessionRestore = false
     /// Coalesces portal/focus follow-up requests emitted while Bonsplit is being rebuilt.
     private var sessionRestoreLayoutSuppressionDepth = 0
     private var sessionRestoreLayoutFollowUpRequested = false
@@ -3113,7 +3081,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     static func currentSplitButtonTooltips() -> BonsplitConfiguration.SplitButtonTooltips {
         BonsplitConfiguration.SplitButtonTooltips(
             newTerminal: KeyboardShortcutSettings.Action.newSurface.tooltip("New Terminal"),
-            newBrowser: KeyboardShortcutSettings.Action.openBrowser.tooltip("New Browser"),
             splitRight: KeyboardShortcutSettings.Action.splitRight.tooltip("Split Right"),
             splitDown: KeyboardShortcutSettings.Action.splitDown.tooltip("Split Down")
         )
@@ -3430,7 +3397,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         workingDirectory: String? = nil,
         portOrdinal: Int = 0,
         configTemplate: CmuxSurfaceConfigTemplate? = nil,
-        initialSurface: NewWorkspaceInitialSurface = .terminal,
         initialTerminalCommand: String? = nil,
         initialTerminalIsRemote: Bool = false,
         initialTerminalInput: String? = nil,
@@ -3438,9 +3404,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         initialTerminalStartupRestoreCommitOwner: WorkspaceTerminalStartupRestoreCommitOwner = .workspaceTopology,
         initialTerminalStartsOnFirstVisit: Bool = false,
         initialTerminalEnvironment: [String: String] = [:],
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         workspaceEnvironment: [String: String] = [:],
         allowTextBoxFocusDefault: Bool = true,
         tabDragTransferRegistry: TabDragTransferRegistry? = nil,
@@ -3547,14 +3510,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
 
         var initialTabId: TabID?
-        if initialDetachedSurface == nil,
-           initialSurface == .browser,
-           let externalFallbackURL = initialBrowserURL {
-            // Browser disabled (user setting or MDM policy): a URL-carrying
-            // request must still reach the user's default browser. Only the
-            // blank browser pane silently degrades to the terminal below.
-            NSWorkspace.shared.open(externalFallbackURL)
-        }
         if let initialDetachedSurface {
             if let initialPaneId = bonsplitController.allPaneIds.first,
                attachDetachedSurface(initialDetachedSurface, inPane: initialPaneId, focus: false) != nil {
@@ -3735,10 +3690,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
                 self.reapplySurfaceTabBarButtonsForFeatureFlags()
             }
         }
-        // `BrowserAvailabilityMonitor` owns watching the gate's several
-        // entrypoints and broadcasts only a real transition, so the tab bar
-        // rebuilds on an actual availability change rather than on every
-        // unrelated defaults write.
     }
 
     private var sharedLiveAgentIndexObserver: NSObjectProtocol?
@@ -3756,9 +3707,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
         if let featureFlagsObserver {
             NotificationCenter.default.removeObserver(featureFlagsObserver)
-        }
-        if let browserAvailabilityObserver {
-            NotificationCenter.default.removeObserver(browserAvailabilityObserver)
         }
         deferredAgentResumeIndexTask?.cancel()
         PortScanner.shared.scheduleAgentWorkspaceUnregistration(workspaceId: id)
@@ -3806,17 +3754,13 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     }
 
     /// Whether a built-in tab bar button should be drawn at all.
-    ///
-    /// The globe button creates a browser surface, so it resolves against the
-    /// same availability gate its action already consults: a disabled browser
-    /// left the button drawn and only beeping (#10866). Named and static so
-    /// the gate is testable without standing up a workspace.
     static func surfaceTabBarBuiltInActionIsAvailable(
         _ action: CmuxSurfaceTabBarBuiltInAction
     ) -> Bool {
         switch action {
         case .newAgentChat: return CmuxFeatureFlags.shared.isAgentChatUIEnabled
         case .newSimulator: return CmuxFeatureFlags.shared.isSimulatorEnabled
+        case .newBrowser: return false
         default: return true
         }
     }
@@ -4015,8 +3959,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     private let geometryNotificationScheduler = MainActorDeferredActionScheduler()
     private var layoutFollowUpReason: String?
     private var layoutFollowUpTerminalFocusPanelId: UUID?
-    private var layoutFollowUpBrowserPanelId: UUID?
-    private var layoutFollowUpBrowserExitFocusPanelId: UUID?
     private var layoutFollowUpNeedsGeometryPass = false
     private var layoutFollowUpAttemptScheduled = false
     private var layoutFollowUpAttemptVersion: Int = 0
@@ -7064,10 +7006,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             NotificationCenter.default.removeObserver(featureFlagsObserver)
             self.featureFlagsObserver = nil
         }
-        if let browserAvailabilityObserver {
-            NotificationCenter.default.removeObserver(browserAvailabilityObserver)
-            self.browserAvailabilityObserver = nil
-        }
         teardownAllPanels(retireDock: true)
         owningTabManager = nil
     }
@@ -7901,14 +7839,12 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     @discardableResult
     func toggleSplitZoom(panelId: UUID) -> Bool {
-        let wasSplitZoomed = bonsplitController.isSplitZoomed
         guard let paneId = paneId(forPanelId: panelId) else { return false }
         guard bonsplitController.togglePaneZoom(inPane: paneId) else { return false }
         focusPanel(panelId)
         reconcileTerminalPortalVisibilityForCurrentRenderedLayout()
         beginEventDrivenLayoutFollowUp(
             reason: "workspace.toggleSplitZoom",
-            browserExitFocusPanelId: (wasSplitZoomed && !bonsplitController.isSplitZoomed) ? panelId : nil,
             includeGeometry: true
         )
         return true
@@ -8126,8 +8062,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     private func beginEventDrivenLayoutFollowUp(
         reason: String,
-        browserPanelId: UUID? = nil,
-        browserExitFocusPanelId: UUID? = nil,
         terminalFocusPanelId: UUID? = nil,
         includeGeometry: Bool = false
     ) {
@@ -8140,12 +8074,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
         guard portalRenderingEnabled else { return }
         layoutFollowUpReason = reason
-        if let browserPanelId {
-            layoutFollowUpBrowserPanelId = browserPanelId
-        }
-        if let browserExitFocusPanelId {
-            layoutFollowUpBrowserExitFocusPanelId = browserExitFocusPanelId
-        }
         if let terminalFocusPanelId {
             layoutFollowUpTerminalFocusPanelId = terminalFocusPanelId
         }
@@ -8298,8 +8226,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         layoutFollowUpPanelsCancellable = nil
         layoutFollowUpReason = nil
         layoutFollowUpTerminalFocusPanelId = nil
-        layoutFollowUpBrowserPanelId = nil
-        layoutFollowUpBrowserExitFocusPanelId = nil
         layoutFollowUpNeedsGeometryPass = false
         layoutFollowUpAttemptVersion &+= 1
         layoutFollowUpAttemptScheduled = false
@@ -8404,20 +8330,14 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
         let geometryPendingBefore = layoutFollowUpNeedsGeometryPass
         let terminalPortalPendingBefore = terminalPortalVisibilityNeedsFollowUp()
-        let browserVisibilityPendingBefore = browserPortalVisibilityNeedsFollowUp()
         let terminalFocusPendingBefore = terminalFocusNeedsFollowUp()
-        let browserPanelPendingBefore = browserPanelNeedsFollowUp()
-        let browserExitPendingBefore = layoutFollowUpBrowserExitFocusPanelId != nil
         let reparentFocusPendingBefore = !pendingReparentFocusSuppressionViews.isEmpty
 
         // `reconcileTerminalGeometryPass` performs its own flush immediately
         // before reading terminal bounds. Avoid doing that same layout pass a
-        // second time here. Browser-only follow-ups still need one pass to
-        // materialize their portal anchor before readiness is checked.
+        // second time here.
         if !layoutFollowUpNeedsGeometryPass,
-           (layoutFollowUpBrowserPanelId != nil ||
-            layoutFollowUpTerminalFocusPanelId != nil ||
-            browserVisibilityPendingBefore) {
+           layoutFollowUpTerminalFocusPanelId != nil {
             flushWorkspaceWindowLayouts()
         }
 
@@ -8443,27 +8363,11 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         let reparentFocusPending = !pendingReparentFocusSuppressionViews.isEmpty
 
         let reason = layoutFollowUpReason ?? "workspace.layout"
-        let browserVisibilityPending = browserPortalVisibilityNeedsFollowUp()
-
-        if let browserPanelId = layoutFollowUpBrowserPanelId {
-        }
-
-        if let browserExitFocusPanelId = layoutFollowUpBrowserExitFocusPanelId {
-            if browserSplitZoomExitFocusNeedsFollowUp(panelId: browserExitFocusPanelId) {
-                layoutFollowUpBrowserExitFocusPanelId = nil
-            }
-        }
-
         let terminalFocusPending = terminalFocusNeedsFollowUp()
-        let browserPanelPending = browserPanelNeedsFollowUp()
-        let browserExitPending = layoutFollowUpBrowserExitFocusPanelId != nil
         let needsMoreWork =
             layoutFollowUpNeedsGeometryPass ||
             terminalPortalPending ||
-            browserVisibilityPending ||
             terminalFocusPending ||
-            browserPanelPending ||
-            browserExitPending ||
             reparentFocusPending
 
         if !needsMoreWork {
@@ -8474,10 +8378,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         let didMakeProgress =
             (geometryPendingBefore && !layoutFollowUpNeedsGeometryPass) ||
             (terminalPortalPendingBefore && !terminalPortalPending) ||
-            (browserVisibilityPendingBefore && !browserVisibilityPending) ||
             (terminalFocusPendingBefore && !terminalFocusPending) ||
-            (browserPanelPendingBefore && !browserPanelPending) ||
-            (browserExitPendingBefore && !browserExitPending) ||
             (reparentFocusPendingBefore && !reparentFocusPending)
 
         if didMakeProgress {
@@ -10463,8 +10364,8 @@ extension Workspace: BonsplitDelegate {
             _ = moveSurface(panelId: panelId, to: .right)
         case .newTerminalToRight:
             createTerminalToRight(of: tab.id, inPane: pane)
-        case .duplicate, .newBrowserToRight, .reload, .toggleAudioMute:
-            guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
+        case .toggleAudioMute:
+            break
         case .togglePin:
             guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
             let shouldPin = !pinnedPanelIds.contains(panelId)

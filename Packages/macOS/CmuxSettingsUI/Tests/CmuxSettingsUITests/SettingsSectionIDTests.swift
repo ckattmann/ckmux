@@ -24,8 +24,8 @@ struct SettingsSectionIDTests {
 
     @Test(arguments: [
         (SettingsSectionID.keyboardShortcuts, "setting:keyboardShortcuts:shortcuts"),
-        (.browser, "setting:browser:history"),
-        (.browser, "section:browser")
+        (.automation, "setting:automation:workspace-auto-naming"),
+        (.automation, "section:automation")
     ])
     func rowAnchorsArePreserved(section: SettingsSectionID, anchor: String) {
         let destination = section.navigationDestination(providedAnchor: anchor)
@@ -34,12 +34,12 @@ struct SettingsSectionIDTests {
     }
 
     @Test func notificationUserInfoResolvesTargetAndAnchor() throws {
-        let destination = try #require(SettingsSectionID.navigationDestination(userInfo: ["target": "browser", "anchor": "setting:browser:history"]))
-        #expect(destination.section == .browser)
-        #expect(destination.anchorID == "setting:browser:history")
-        let headerOnly = try #require(SettingsSectionID.navigationDestination(userInfo: ["target": "browser"]))
-        #expect(headerOnly.section == .browser)
-        #expect(headerOnly.anchorID == "section:browser")
+        let destination = try #require(SettingsSectionID.navigationDestination(userInfo: ["target": "automation", "anchor": "setting:automation:workspace-auto-naming"]))
+        #expect(destination.section == .automation)
+        #expect(destination.anchorID == "setting:automation:workspace-auto-naming")
+        let headerOnly = try #require(SettingsSectionID.navigationDestination(userInfo: ["target": "automation"]))
+        #expect(headerOnly.section == .automation)
+        #expect(headerOnly.anchorID == "section:automation")
         #expect(SettingsSectionID.navigationDestination(userInfo: ["target": "notASection"]) == nil)
         #expect(SettingsSectionID.navigationDestination(userInfo: nil) == nil)
     }

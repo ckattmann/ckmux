@@ -57,23 +57,9 @@ extension TerminalController {
         String(localized: "socket.surface.error.surfaceNotFound", defaultValue: "Surface not found")
     }
     // MARK: - split
-    /// Protocol-shaped entry point used by the socket coordinator. Browser
-    /// creation policy is an app-local seam used by layout/browser callers.
     func controlSurfaceSplit(
         routing: ControlRoutingSelectors,
         inputs: ControlSurfaceSplitInputs
-    ) -> ControlSurfaceSplitResolution {
-        controlSurfaceSplit(
-            routing: routing,
-            inputs: inputs,
-            browserCreationPolicy: .automationPreload
-        )
-    }
-
-    func controlSurfaceSplit(
-        routing: ControlRoutingSelectors,
-        inputs: ControlSurfaceSplitInputs,
-        browserCreationPolicy: Workspace.BrowserPanelCreationPolicy = .automationPreload
     ) -> ControlSurfaceSplitResolution {
         guard let tabManager = resolveTabManager(routing: routing) else {
             return .tabManagerUnavailable
@@ -87,8 +73,6 @@ extension TerminalController {
         if panelType == .agentSession {
             return .agentSessionRejected(typeRawValue: panelType.rawValue)
         }
-        let url = inputs.urlRaw.flatMap { URL(string: $0) }
-
         guard let ws = resolveSurfaceWorkspace(routing: routing, tabManager: tabManager) else {
             return .workspaceNotFound
         }
@@ -261,18 +245,6 @@ extension TerminalController {
         routing: ControlRoutingSelectors,
         inputs: ControlSurfaceCreateInputs
     ) -> ControlSurfaceCreateResolution {
-        controlSurfaceCreate(
-            routing: routing,
-            inputs: inputs,
-            browserCreationPolicy: .automationPreload
-        )
-    }
-
-    func controlSurfaceCreate(
-        routing: ControlRoutingSelectors,
-        inputs: ControlSurfaceCreateInputs,
-        browserCreationPolicy: Workspace.BrowserPanelCreationPolicy = .automationPreload
-    ) -> ControlSurfaceCreateResolution {
         guard let tabManager = resolveTabManager(routing: routing) else {
             return .tabManagerUnavailable
         }
@@ -302,22 +274,15 @@ extension TerminalController {
         if case .invalid(let raw) = placement {
             return .invalidPlacement(rawValue: raw)
         }
-        let url = inputs.urlRaw.flatMap { URL(string: $0) }
         if case .dock = placement,
            let invalid = validateDockSurfaceCreateRouting(routing: routing, tabManager: tabManager, panelType: panelType) {
             return invalid
         }
-        let hasProfileParam = inputs.profileRaw != nil
-            || inputs.hasInvalidProfileParam
-            || inputs.hasMultipleProfileParams
-
         if case .dock = placement {
             return dockSurfaceCreate(
                 routing: routing,
                 tabManager: tabManager,
                 panelType: panelType,
-                url: url,
-                preferredProfileID: nil,
                 inputs: inputs
             )
         }
@@ -342,7 +307,7 @@ extension TerminalController {
 
         let focus = v2FocusAllowed(requested: inputs.requestedFocus)
         let newPanelId: UUID?
-        if panelType == .browser {
+        if panelType == .agentSession {
             newPanelId = ws.newAgentSessionSurface(
                 inPane: paneId,
                 providerID: providerID,

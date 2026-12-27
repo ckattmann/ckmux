@@ -739,7 +739,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var ghosttyGotoSplitDownShortcut: StoredShortcut?
     var ghosttyGotoSplitPreviousShortcut: StoredShortcut?
     var ghosttyGotoSplitNextShortcut: StoredShortcut?
-    private var browserAddressBarFocusedPanelId: UUID?
     let updateLog = UpdateLogStore()
     let focusLog = FocusLogStore()
     /// Process-wide identity of the workspace currently being sidebar-dragged in
@@ -1310,9 +1309,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Start the one browser-availability watcher before any gated view or
-        // menu mounts: it is lazy, and its consumers only observe its
-        // notification, so nothing else would bring it up (#10866).
         TerminalPredictionCenter.shared.bindEnabledSetting(
             userDefaultsKey: SettingCatalog().terminal.predictiveLocalEcho.userDefaultsKey,
             defaultValue: SettingCatalog().terminal.predictiveLocalEcho.defaultValue
@@ -1519,23 +1515,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     window.orderFrontRegardless()
                 }
                 self.uiTestDiagnosticsWriter.write(stage: "afterForceWindow")
-            }
-            if env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_OPEN_BLANK_BROWSER"] == "1" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
-                    guard let self else { return }
-                }
-            }
-            if env["CMUX_UI_TEST_BROWSER_IMPORT_HINT_OPEN_SETTINGS"] == "1" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
-                    self?.openPreferencesWindow(
-                        debugSource: "uiTest.browserImportHint",
-                        navigationTarget: .browser
-                    )
-                }
-            }
-            if env["CMUX_UI_TEST_BROWSER_IMPORT_AUTO_OPEN"] == "1" {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                }
             }
         }
 #endif
@@ -3534,13 +3513,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
         context.tabManager.restoreSessionSnapshot(
             snapshot.tabManager,
-            deferBrowserPanels: true,
             workspaceCreateIdempotencyCache: TerminalController.shared.workspaceCreateIdempotencyCache
         )
         context.restoreWindowDockSessionSnapshot(
             snapshot,
-            notificationStore: notificationStore,
-            deferBrowserPanels: true
+            notificationStore: notificationStore
         )
         // Seed restored per-config frames for later configuration switches.
         if let configFrames = snapshot.configFrames {
@@ -7303,7 +7280,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             ?? preferredMainWindowContextForWorkspaceCreation(event: event, debugSource: debugSource)
         let manager = context?.tabManager ?? preferredTabManager
         return promptingRenameOfNewWorkspace(in: manager) { performNewWorkspaceCreationAction(
-            initialSurface: .terminal,
             preferredTabManager: preferredTabManager,
             event: event,
             placementOverride: placementOverride,
@@ -7345,7 +7321,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 debugSource: debugSource
             )?.tabManager
         return promptingRenameOfNewWorkspace(in: manager) { performNewWorkspaceCreationAction(
-            initialSurface: .terminal,
             preferredTabManager: manager,
             event: event,
             debugSource: debugSource,
@@ -7407,17 +7382,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func performNewWorkspaceCreationAction(
-        initialSurface: NewWorkspaceInitialSurface,
         preferredTabManager: TabManager?,
         event: NSEvent?,
         placementOverride: WorkspacePlacement? = nil,
         debugSource: String,
         title: String? = nil,
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         applyCreationTitleAsCustomTitle: Bool = true,
-        focusInitialBrowserAddressBarOnCreate: Bool = true,
         createdWorkspaceHandler: ((Workspace) -> Void)? = nil,
         skipConfiguredAction: Bool = false,
         runsCustomConfiguredAction: Bool = false,
@@ -7457,34 +7427,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let windowId = createMainWindow()
             if let context = mainWindowContexts.values.first(where: { $0.windowId == windowId }) {
                 let initialWorkspace = context.tabManager.selectedWorkspace
-                switch initialSurface {
-                case .terminal:
-                    if runsConfiguredAction(context) {
-                        _ = executeConfiguredNewWorkspaceActionIfAvailable(
-                            in: context,
-                            debugSource: debugSource,
-                            replacingInitialWorkspace: initialWorkspace
-                        )
-                    }
-                case .browser:
-                    // The fresh window boots with a terminal workspace; add the
-                    // browser workspace and close that initial one so the
-                    // action's result matches the no-window case for terminals.
-                    guard let workspace = context.tabManager.addWorkspaceIfActive(
-                        title: title,
-                        initialSurface: .browser,
-                        initialBrowserURL: initialBrowserURL,
-                        initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-                        initialBrowserTransparentBackground: initialBrowserTransparentBackground,
-                        applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle
-                    ) else { return false }
-                    closeInitialWorkspaceIfNeeded(
-                        initialWorkspaceId: initialWorkspace?.id,
-                        in: context
+                if runsConfiguredAction(context) {
+                    _ = executeConfiguredNewWorkspaceActionIfAvailable(
+                        in: context,
+                        debugSource: debugSource,
+                        replacingInitialWorkspace: initialWorkspace
                     )
-                    createdWorkspaceHandler?(workspace)
-                    if focusInitialBrowserAddressBarOnCreate {
-                    }
                 }
             }
             return true
@@ -7498,7 +7446,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // workspace layout) keeps its existing meaning on a selected mirror.
         // The built-in `.newWorkspace` action is the default and deliberately
         // continues through the remote route below.
-        let configuredNewWorkspaceAction = initialSurface == .terminal && runsConfiguredAction(context)
+        let configuredNewWorkspaceAction = runsConfiguredAction(context)
             ? context?.cmuxConfigStore?.resolvedNewWorkspaceAction()
             : nil
         let hasCustomConfiguredNewWorkspaceAction: Bool = {
@@ -7529,23 +7477,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         // On a remote-tmux mirror workspace, a new terminal workspace means
         // "create a new tmux session on that workspace's host" — route it to the
-        // remote and mirror it back instead of creating a local workspace. The
-        // browser variant always stays local, and `forceLocal` (the "New Local
-        // Workspace" command) is the explicit escape hatch for opening local work
+        // remote and mirror it back instead of creating a local workspace.
+        // `forceLocal` (the "New Local Workspace" command) is the explicit escape hatch for opening local work
         // alongside mirrors. `skipConfiguredAction` only preserves the primary
         // Cmd+N/File menu behavior on ordinary local windows.
-        if initialSurface == .terminal,
-           !forceLocal,
+        if !forceLocal,
            let context,
            !hasCustomConfiguredNewWorkspaceAction {
             return true
         }
 
         // The configured new-workspace action is the user's override for the
-        // plain New Workspace behavior; the browser variant keeps its own
-        // fixed semantics and skips it.
-        if initialSurface == .terminal,
-           !skipConfiguredAction,
+        // plain New Workspace behavior.
+        if !skipConfiguredAction,
            !hasCustomConfiguredNewWorkspaceAction,
            let context,
            executeConfiguredNewWorkspaceActionIfAvailable(
@@ -7562,19 +7506,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 groupId: workspaceGroupTarget.groupId,
                 placement: workspaceGroupTarget.placement,
                 referenceWorkspaceId: workspaceGroupTarget.referenceWorkspaceId,
-                initialSurface: initialSurface,
                 title: title,
-                initialBrowserURL: initialBrowserURL,
-                initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-                initialBrowserTransparentBackground: initialBrowserTransparentBackground,
                 applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle,
                 inheritWorkingDirectory: inheritWorkingDirectoryOverride
             ) else {
                 return false
             }
             createdWorkspaceHandler?(workspace)
-            if initialSurface == .browser, focusInitialBrowserAddressBarOnCreate {
-            }
             return true
         }
 
@@ -7582,26 +7520,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
            preferredContext == nil || livePreferredContext != nil {
             guard let workspace = preferredTabManager.addWorkspaceIfActive(
                 title: title,
-                initialSurface: initialSurface,
-                initialBrowserURL: initialBrowserURL,
-                initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-                initialBrowserTransparentBackground: initialBrowserTransparentBackground,
                 inheritWorkingDirectory: inheritWorkingDirectoryOverride ?? true,
                 placementOverride: placementOverride,
                 applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle
             ) else { return false }
             createdWorkspaceHandler?(workspace)
-            if initialSurface == .browser, focusInitialBrowserAddressBarOnCreate {
-            }
             return true
         }
 
         if let workspace = addWorkspaceInPreferredMainWindow(
             title: title,
-            initialSurface: initialSurface,
-            initialBrowserURL: initialBrowserURL,
-            initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-            initialBrowserTransparentBackground: initialBrowserTransparentBackground,
             placementOverride: placementOverride,
             applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle,
             inheritWorkingDirectory: inheritWorkingDirectoryOverride ?? true,
@@ -7609,8 +7537,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             debugSource: debugSource
         ) {
             createdWorkspaceHandler?(workspace)
-            if initialSurface == .browser, focusInitialBrowserAddressBarOnCreate {
-            }
         } else {
 #if DEBUG
             logWorkspaceCreationRouting(
@@ -7968,10 +7894,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         title: String? = nil, titleSource: Workspace.CustomTitleSource = .user,
         workingDirectory: String? = nil,
         initialTerminalInput: String? = nil,
-        initialSurface: NewWorkspaceInitialSurface = .terminal,
-        initialBrowserURL: URL? = nil,
-        initialBrowserOmnibarVisible: Bool = true,
-        initialBrowserTransparentBackground: Bool = false,
         placementOverride: WorkspacePlacement? = nil,
         applyCreationTitleAsCustomTitle: Bool = true,
         inheritWorkingDirectory: Bool = true,
@@ -8027,19 +7949,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         let workspace: Workspace?
-        if initialSurface == .browser {
-            workspace = context.tabManager.addWorkspaceIfActive(
-                title: title, titleSource: titleSource,
-                initialSurface: .browser,
-                initialBrowserURL: initialBrowserURL,
-                initialBrowserOmnibarVisible: initialBrowserOmnibarVisible,
-                initialBrowserTransparentBackground: initialBrowserTransparentBackground,
-                inheritWorkingDirectory: inheritWorkingDirectory,
-                select: select,
-                placementOverride: placementOverride,
-                applyCreationTitleAsCustomTitle: applyCreationTitleAsCustomTitle
-            )
-        } else if workingDirectory != nil || initialTerminalInput != nil {
+        if workingDirectory != nil || initialTerminalInput != nil {
             workspace = context.tabManager.addWorkspaceIfActive(
                 title: title, titleSource: titleSource,
                 workingDirectory: workingDirectory,
@@ -8440,7 +8350,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 remapClosedPanelHistory: remapClosedPanelHistoryFromSessionSnapshot,
                 excludingStableIdentities: excludingStableIdentitiesFromSessionSnapshot,
                 excludingWorkspaceIds: excludingWorkspaceIdsFromSessionSnapshot,
-                deferBrowserPanels: true,
                 workspaceCreateIdempotencyCache: TerminalController.shared.workspaceCreateIdempotencyCache
             )
             if let configFrames = sessionWindowSnapshot.configFrames {
@@ -8659,8 +8568,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         restoreWindowDockSessionSnapshot(
             forWindowId: windowId,
             from: sessionWindowSnapshot,
-            excludingStableIdentities: excludingStableIdentitiesFromSessionSnapshot,
-            deferBrowserPanels: isRestoringSessionWindowSnapshot
+            excludingStableIdentities: excludingStableIdentitiesFromSessionSnapshot
         )
         if isRestoringSessionWindowSnapshot {
             window.autorecalculatesKeyViewLoop = true
@@ -11176,11 +11084,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 if shortcutMonitorTraceEnabled {
                     let frType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
                     cmuxDebugLog(
-                        "monitor.keyDown: \(NSWindow.keyDescription(event)) fr=\(frType) addrBarId=\(self.browserAddressBarFocusedPanelId?.uuidString.prefix(8) ?? "nil") \(self.debugShortcutRouteSnapshot(event: event))"
+                        "monitor.keyDown: \(NSWindow.keyDescription(event)) fr=\(frType) \(self.debugShortcutRouteSnapshot(event: event))"
                     )
-                }
-                if let probeKind = self.developerToolsShortcutProbeKind(event: event) {
-                    self.logDeveloperToolsShortcutSnapshot(phase: "monitor.pre.\(probeKind)", event: event)
                 }
                 preludeMs = (ProcessInfo.processInfo.systemUptime - preludeStart) * 1000.0
                 let shortcutTimingStart = CmuxTypingTiming.start()
@@ -11866,25 +11771,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
 
-        // Guard against stale browserAddressBarFocusedPanelId after focus transitions
-        // (e.g., split that doesn't properly blur the address bar). If the first responder
-        // is a terminal surface, the address bar can't be focused.
-        if browserAddressBarFocusedPanelId != nil,
-           (shortcutRoutingKeyWindow?.firstResponder).cmuxStrictOwningGhosttyView() != nil {
-#if DEBUG
-            let stalePanelToken = browserAddressBarFocusedPanelId.map { String($0.uuidString.prefix(5)) } ?? "nil"
-            let firstResponderType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            cmuxDebugLog(
-                "browser.focus.addressBar.staleClear panel=\(stalePanelToken) " +
-                "reason=terminal_first_responder fr=\(firstResponderType)"
-            )
-#endif
-            browserAddressBarFocusedPanelId = nil
-        }
-
-        let focusedAddressBarPanelIdInShortcutContext: UUID? = nil
-        let hasFocusedAddressBarInShortcutContext = focusedAddressBarPanelIdInShortcutContext != nil
-
         if shouldRouteConfiguredPaletteSelection, activeConfiguredShortcutChordPrefixForCurrentEvent == nil, armConfiguredShortcutChordIfNeeded(event: event, actions: [.commandPaletteNext, .commandPalettePrevious]) {
             return true
         }
@@ -11910,8 +11796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 return true
             }
 
-            if !hasFocusedAddressBarInShortcutContext,
-               matchConfiguredShortcut(event: event, action: .goToWorkspace) {
+            if matchConfiguredShortcut(event: event, action: .goToWorkspace) {
                 let targetWindow = commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
                 requestCommandPaletteSwitcher(preferredWindow: targetWindow, source: "shortcut.goToWorkspace")
                 return true
@@ -11923,7 +11808,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
 
             if activeConfiguredShortcutChordPrefixForCurrentEvent == nil,
-               !hasFocusedAddressBarInShortcutContext,
                armConfiguredShortcutChordIfNeeded(event: event, actions: [.goToWorkspace]) {
                 return true
             }
@@ -12078,28 +11962,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             // Ctrl+D belongs to the focused terminal surface; never treat it as an app shortcut.
             return false
         }
-        // Chrome-like omnibar navigation while holding Ctrl+N / Ctrl+P.
-        if let delta = controlOmnibarSelectionDelta(
-            hasFocusedAddressBar: hasFocusedAddressBarInShortcutContext,
-            flags: flags,
-            chars: chars
-        ),
-           let focusedAddressBarPanelIdInShortcutContext {
-            return true
-        }
-
-        if let delta = browserOmnibarSelectionDeltaForArrowNavigation(
-            hasFocusedAddressBar: hasFocusedAddressBarInShortcutContext,
-            flags: event.modifierFlags,
-            keyCode: event.keyCode
-        ),
-           let focusedAddressBarPanelIdInShortcutContext {
-            return true
-        }
-
         // Fast path for normal typing and terminal navigation keys (for example Up-arrow
-        // history): after command-palette/notification handling and browser omnibar
-        // arrow navigation above, most plain key events have no app-level shortcut behavior.
+        // history): after command-palette/notification handling above,
+        // most plain key events have no app-level shortcut behavior.
         if shouldBypassPlainKeyShortcutRouting(event: event, normalizedFlags: normalizedFlags) {
             return false
         }
@@ -12161,8 +12026,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         if handleSavedLayoutShortcut(event) { return true }
 
-        if !hasFocusedAddressBarInShortcutContext,
-           matchConfiguredShortcut(event: event, action: .goToWorkspace) {
+        if matchConfiguredShortcut(event: event, action: .goToWorkspace) {
             let targetWindow = commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
             requestCommandPaletteSwitcher(preferredWindow: targetWindow, source: "shortcut.goToWorkspace")
             return true
@@ -12532,10 +12396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         if matchConfiguredShortcut(event: event, action: .groupSelectedWorkspaces) {
-            // Only consume the event when grouping actually happened; otherwise
-            // fall through so the dispatcher reaches the later
-            // `.toggleReactGrab` check (default ⌘⇧G collides with React Grab
-            // and grouping returns false when no multi-selection exists).
+            // Only consume the event when grouping actually happened.
             if handleGroupSelectedWorkspacesShortcut(
                 preferredWindow: commandPaletteTargetWindow ?? event.window ?? shortcutRoutingActiveWindow
             ) {
@@ -12942,36 +12803,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if matchConfiguredShortcut(event: event, action: .splitBrowserRight) {
-#if DEBUG
-            cmuxDebugLog("shortcut.action name=splitBrowserRight \(debugShortcutRouteSnapshot(event: event))")
-#endif
-            if routeSplitToFocusedDock(
-                kind: .browser,
-                direction: .right,
-                action: .splitBrowserRight,
-                preferredWindow: event.window
-            ) {
-                return true
-            }
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .splitBrowserDown) {
-#if DEBUG
-            cmuxDebugLog("shortcut.action name=splitBrowserDown \(debugShortcutRouteSnapshot(event: event))")
-#endif
-            if routeSplitToFocusedDock(
-                kind: .browser,
-                direction: .down,
-                action: .splitBrowserDown,
-                preferredWindow: event.window
-            ) {
-                return true
-            }
-            return true
-        }
-
         // Legacy Ctrl+Tab has no configurable action of its own. It
         // intentionally reuses nextSurface/prevSurface for Dock ownership so
         // both strokes follow the same routing classification.
@@ -13012,7 +12843,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        // Open browser: Cmd+Shift+L
         if matchConfiguredShortcut(event: event, action: .focusHistoryBack) {
             if performFocusedDockShortcut(
                 .focusHistoryBack,
@@ -13055,38 +12885,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if routedManager?.navigateToLastFocused() != true {
                 NSSound.beep()
             }
-            return true
-        }
-
-        // Safari defaults:
-        // - Option+Command+I => Show/Toggle Web Inspector
-        // - Option+Command+C => Show JavaScript Console
-
-        if matchConfiguredShortcut(event: event, action: .showBrowserJavaScriptConsole) {
-#if DEBUG
-            logDeveloperToolsShortcutSnapshot(phase: "console.pre", event: event)
-#endif
-            let didHandle = false
-#if DEBUG
-            logDeveloperToolsShortcutSnapshot(phase: "console.post", event: event, didHandle: didHandle)
-            DispatchQueue.main.async { [weak self] in
-                self?.logDeveloperToolsShortcutSnapshot(phase: "console.tick", didHandle: didHandle)
-            }
-#endif
-            if !didHandle { NSSound.beep() }
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .toggleReactGrab) {
-            if performFocusedDockShortcut(
-                .toggleReactGrab,
-                action: .toggleReactGrab,
-                event: event
-            ) {
-                return true
-            }
-            let didHandle = tabManager?.toggleReactGrabFromCurrentFocus() ?? false
-            if !didHandle { NSSound.beep() }
             return true
         }
 
@@ -13291,65 +13089,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    func focusedBrowserAddressBarPanelId() -> UUID? {
-        browserAddressBarFocusedPanelId
-    }
-
-    private func controlOmnibarSelectionDelta(
-        hasFocusedAddressBar: Bool,
-        flags: NSEvent.ModifierFlags,
-        chars: String
-    ) -> Int? {
-        browserOmnibarSelectionDeltaForControlNavigation(
-            hasFocusedAddressBar: hasFocusedAddressBar,
-            flags: flags,
-            chars: chars
-        )
-    }
-
-#if DEBUG
-    private func developerToolsShortcutProbeKind(event: NSEvent) -> String? {
-        guard event.type == .keyDown else { return nil }
-        if matchShortcut(event: event, shortcut: KeyboardShortcutSettings.shortcut(for: .toggleBrowserDeveloperTools)) {
-            return "toggle.configured"
-        }
-        if matchShortcut(event: event, shortcut: KeyboardShortcutSettings.shortcut(for: .showBrowserJavaScriptConsole)) {
-            return "console.configured"
-        }
-
-        let chars = (event.charactersIgnoringModifiers ?? "").lowercased()
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if flags == [.command, .option] {
-            if chars == "i" || event.keyCode == 34 {
-                return "toggle.literal"
-            }
-            if chars == "c" || event.keyCode == 8 {
-                return "console.literal"
-            }
-        }
-        return nil
-    }
-
-    private func logDeveloperToolsShortcutSnapshot(
-        phase: String,
-        event: NSEvent? = nil,
-        didHandle: Bool? = nil
-    ) {
-        let keyWindow = NSApp.keyWindow
-        let firstResponder = keyWindow?.firstResponder
-        let firstResponderType = firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        let firstResponderPtr = firstResponder.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-        let eventDescription = event.map(NSWindow.keyDescription) ?? "none"
-        var line =
-            "browser.devtools shortcut=\(phase) panel=nil keyWin=\(keyWindow?.windowNumber ?? -1) " +
-            "fr=\(firstResponderType)@\(firstResponderPtr) event=\(eventDescription)"
-        if let didHandle {
-            line += " handled=\(didHandle ? 1 : 0)"
-        }
-        cmuxDebugLog(line)
-    }
-#endif
-
     @discardableResult
     func performSplitShortcut(direction: SplitDirection, preferredWindow: NSWindow? = nil) -> Bool {
         let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
@@ -13492,8 +13231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             ? []
             : tabManager.tabs.compactMap { selectedSet.contains($0.id) ? $0.id : nil }
         // Only consume the shortcut when there's an explicit sidebar
-        // multi-selection. Anything ≤ 1 falls through so ⌘⇧G keeps working as
-        // React Grab's default in browser/terminal contexts. A single-tab
+        // multi-selection. A single-tab
         // group can still be created via right-click → New Group from
         // Workspace. `sidebarSelectedWorkspaceIds` is normally synced to the
         // focused workspace (clearSidebarMultiSelection sets it to a
@@ -13509,9 +13247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             tabManager.tabs.contains(where: { $0.id == id }) && !existingAnchorIds.contains(id)
         }
         guard eligibleIds.count >= 2 else {
-            // Don't consume the event — let it propagate to the next handler
-            // (e.g. toggleReactGrab on the default Cmd+Shift+G binding) so
-            // the user gets the next-best action instead of a dead key. The
+            // Don't consume the event — let it propagate to the next handler. The
             // shortcut contract is "multi-select then ⌘⇧G"; single-workspace
             // groups are only created from the right-click context menu, so
             // a 2-row sidebar selection where only one survives the

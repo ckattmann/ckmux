@@ -17,8 +17,6 @@ public struct SurfaceKind: RawRepresentable, Hashable, Sendable {
 
     /// A Ghostty terminal surface.
     public static let terminal = SurfaceKind(rawValue: "terminal")
-    /// A browser pane.
-    public static let browser = SurfaceKind(rawValue: "browser")
     /// A markdown preview pane.
     public static let markdown = SurfaceKind(rawValue: "markdown")
     /// A file (Quick Look style) preview pane.
@@ -33,7 +31,7 @@ public struct SurfaceKind: RawRepresentable, Hashable, Sendable {
     public static let agentSession = SurfaceKind(rawValue: "agentSession")
     /// A project pane.
     public static let project = SurfaceKind(rawValue: "project")
-    /// A browser pane owned by a sidebar extension.
+    /// The sidebar-extension manager pane.
     public static let extensionBrowser = SurfaceKind(rawValue: "extensionBrowser")
     /// A workspace todo pane.
     public static let todo = SurfaceKind(rawValue: "todo")

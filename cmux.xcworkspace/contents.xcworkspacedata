@@ -114,11 +114,4 @@
          location = "group:CmuxWorkspaces">
       </FileRef>
    </Group>
-   <Group
-      location = "container:Examples"
-      name = "Examples">
-      <FileRef
-         location = "group:CmuxExtensionSidebarExamples">
-      </FileRef>
-   </Group>
 </Workspace>

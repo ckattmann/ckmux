@@ -104,7 +104,6 @@ public protocol ControlSystemContext: AnyObject {
     ///   - routing: The routing selectors.
     ///   - actionKey: The normalized action key, or `nil` when missing.
     ///   - title: The trimmed `title` param, if any.
-    ///   - rawURL: The trimmed `url` param, if any.
     ///   - surfaceID: The explicit `surface_id` / `tab_id`, if any.
     ///   - requestedFocus: The requested `focus` flag (the app applies the
     ///     focus-allowance policy).
@@ -116,7 +115,6 @@ public protocol ControlSystemContext: AnyObject {
         routing: ControlRoutingSelectors,
         actionKey: String?,
         title: String?,
-        rawURL: String?,
         surfaceID: UUID?,
         requestedFocus: Bool,
         force: Bool,

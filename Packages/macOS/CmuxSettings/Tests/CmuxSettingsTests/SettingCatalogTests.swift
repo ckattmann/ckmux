@@ -105,11 +105,6 @@ struct SettingCatalogTests {
         #expect(ids.contains("automation.canonicalAgentScratch"))
     }
 
-    @Test func browserCatalogIncludesDefaultZoomLevel() {
-        let ids = Set(SettingCatalog().browser.all.map(\.id))
-        #expect(ids.contains("browser.defaultZoomLevel"))
-    }
-
     @Test func dividerDoubleClickDefaultsOnAndPersistsOverrides() throws {
         let entry = try #require(SettingCatalog().all.first { $0.id == "app.equalizeSplitsOnDividerDoubleClick" })
         #expect(entry.userDefaultsDefaultValue as? Bool == true)

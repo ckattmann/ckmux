@@ -20,7 +20,7 @@ import Foundation
 ///
 /// ```swift
 /// let policy = ManagedDevicePolicy()
-/// if policy.isEnforced(.disableEmbeddedBrowser) { /* refuse to create a pane */ }
+/// if policy.isEnforced(.disableCustomSidebars) { /* refuse to load sidebars */ }
 /// ```
 public struct ManagedDevicePolicy: Sendable {
     /// The preference domain administrators target with a configuration
@@ -156,15 +156,6 @@ public struct ManagedDevicePolicy: Sendable {
         forcedObject(forUserDefaultsKey: key.rawValue) != nil
     }
 
-    /// The effective value of an allow-style key
-    /// (``ManagedDevicePolicyKey/allowStyleKeys``): `false` only when a
-    /// profile forces the Boolean `false`. An absent key, a forced `true`, or
-    /// a forced non-Boolean value all leave the capability allowed, mirroring
-    /// how ``isEnforced(_:)`` treats malformed values for `Disable…` keys.
-    public func isAllowed(_ key: ManagedDevicePolicyKey) -> Bool {
-        forcedBool(for: key) != false
-    }
-
     /// A stream that yields once per ``didChangeNotification`` post. Elements
     /// are `Void`, so SwiftUI `.task` loops can iterate it under strict
     /// concurrency; the underlying observer is removed when the stream's
@@ -173,7 +164,7 @@ public struct ManagedDevicePolicy: Sendable {
     /// ```swift
     /// .task {
     ///     for await _ in ManagedDevicePolicy.changeSignals() {
-    ///         managed = ManagedDevicePolicy().isEnforced(.disableEmbeddedBrowser)
+    ///         managed = ManagedDevicePolicy().isEnforced(.disableCustomSidebars)
     ///     }
     /// }
     /// ```
@@ -193,21 +184,6 @@ public struct ManagedDevicePolicy: Sendable {
         }
     }
 
-    /// Whether the embedded-browser disable is management-locked: the
-    /// dedicated ``ManagedDevicePolicyKey/disableEmbeddedBrowser`` policy is
-    /// enforced, or the user-level browser-disabled key itself is forced to
-    /// `true` by a profile. Every entrypoint (runtime gate, Settings badge,
-    /// palette, CLI) composes the check through this single definition.
-    ///
-    /// - Parameter browserDisabledUserDefaultsKey: The user-level key
-    ///   (`browserDisabledOverride`) from the settings catalog.
-    public func isBrowserDisableLocked(browserDisabledUserDefaultsKey: String) -> Bool {
-        if isEnforced(.disableEmbeddedBrowser) {
-            return true
-        }
-        return forcedBool(forUserDefaultsKey: browserDisabledUserDefaultsKey) == true
-    }
-
     /// Whether a profile forces `userDefaultsKey` in the app's *own* domain.
     ///
     /// This is the write-suppression check: stores that write to
@@ -218,22 +194,5 @@ public struct ManagedDevicePolicy: Sendable {
     /// domain.
     public func isKeyForcedInAppDomain(_ userDefaultsKey: String) -> Bool {
         forcedObject(defaults, userDefaultsKey) != nil
-    }
-
-    /// Whether the embedded-browser URL allowlist is locked by MDM.
-    ///
-    /// The dedicated policy key and the user-level key are checked across the
-    /// app and release domains. This lets channel builds honor a
-    /// release-domain profile without creating a write loop in their private
-    /// preference suite.
-    public func isBrowserURLAllowlistLocked(userDefaultsKey: String) -> Bool {
-        forcedBrowserURLAllowlistObject(userDefaultsKey: userDefaultsKey) != nil
-    }
-
-    /// Returns the forced value that owns the effective browser URL allowlist.
-    /// The dedicated policy key wins over a directly forced user key.
-    public func forcedBrowserURLAllowlistObject(userDefaultsKey: String) -> Any? {
-        forcedObject(forUserDefaultsKey: ManagedDevicePolicyKey.browserURLAllowlist.rawValue)
-            ?? forcedObject(forUserDefaultsKey: userDefaultsKey)
     }
 }

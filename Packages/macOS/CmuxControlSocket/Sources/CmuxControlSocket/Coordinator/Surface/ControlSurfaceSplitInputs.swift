@@ -4,8 +4,8 @@ public import Foundation
 /// `v2SurfaceSplit` body's param parsing.
 ///
 /// The coordinator parses the raw tokens; the app maps `directionRaw` →
-/// `SplitDirection`, `typeRaw` → `PanelType`, and `urlRaw` → `URL` (so Bonsplit /
-/// PanelType / URL-availability stay app-side). The coordinator pre-validates and
+/// `SplitDirection` and `typeRaw` → `PanelType` (so Bonsplit / PanelType stay
+/// app-side). The coordinator pre-validates and
 /// clamps the divider, and pre-validates the agent-session rejection only as far as
 /// the type token; the app rejects `agent-session` against its real `PanelType`.
 public struct ControlSurfaceSplitInputs: Sendable, Equatable {
@@ -13,8 +13,6 @@ public struct ControlSurfaceSplitInputs: Sendable, Equatable {
     public let directionRaw: String
     /// The raw `type` token, or `nil` (defaults to terminal).
     public let typeRaw: String?
-    /// The raw `url` string, or `nil`.
-    public let urlRaw: String?
     /// The requested source `surface_id`, or `nil` to split the focused surface.
     public let requestedSourceSurfaceID: UUID?
     /// The trimmed-non-empty `working_directory`, or `nil`.
@@ -42,7 +40,6 @@ public struct ControlSurfaceSplitInputs: Sendable, Equatable {
     public init(
         directionRaw: String,
         typeRaw: String?,
-        urlRaw: String?,
         requestedSourceSurfaceID: UUID?,
         workingDirectory: String?,
         initialCommand: String?,
@@ -57,7 +54,6 @@ public struct ControlSurfaceSplitInputs: Sendable, Equatable {
     ) {
         self.directionRaw = directionRaw
         self.typeRaw = typeRaw
-        self.urlRaw = urlRaw
         self.requestedSourceSurfaceID = requestedSourceSurfaceID
         self.workingDirectory = workingDirectory
         self.initialCommand = initialCommand

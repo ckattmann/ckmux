@@ -173,8 +173,6 @@ extension TerminalController: ControlSystemContext {
                 paneID: surface.paneID,
                 indexInPane: surface.indexInPane,
                 tty: workspace.surfaceTTYNames[surface.surfaceID],
-                isBrowser: false,
-                url: nil,
                 renderHealthRawValue: (panel as? TerminalPanel)?.surface.renderHealth.rawValue,
                 dockScopeRawValue: surface.dockScopeRawValue,
                 filePath: panel.flatMap(Self.controlSurfaceFilePath)

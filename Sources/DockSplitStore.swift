@@ -136,9 +136,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
     @ObservationIgnored var pendingClosedPaneHistoryEntries:
         [UUID: [ClosedPanelHistoryEntry]] = [:]
     @ObservationIgnored let closedItemHistoryStore: ClosedItemHistoryStore
-    @ObservationIgnored var reactGrabTask: Task<Void, Never>?
-    @ObservationIgnored var reactGrabTaskID: UUID?
-    @ObservationIgnored var reactGrabTaskPanelId: UUID?
     @ObservationIgnored var terminalViewReattachCoalescingDepth = 0
     @ObservationIgnored var pendingTerminalViewReattachPanelIds: Set<UUID> = []
     /// Prevents synchronous Bonsplit selection callbacks from materializing
@@ -464,8 +461,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
     func newSurface(
         kind: DockSurfaceKind,
         inPane paneId: PaneID,
-        url: URL? = nil,
-        initialRequest: URLRequest? = nil,
         command: String? = nil,
         workingDirectory: String? = nil,
         sourcePanelId: UUID? = nil,
@@ -473,14 +468,7 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         tmuxStartCommand: String? = nil,
         initialInput: String? = nil,
         startupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
-        focus: Bool = true,
-        preferredProfileID: UUID? = nil,
-        bypassInsecureHTTPHostOnce: String? = nil,
-        preloadInitialNavigationInBackground: Bool = false,
-        transparentBackground: Bool = false,
-        bypassRemoteProxy: Bool? = nil,
-        allowsExternalBrowserFallback: Bool = true,
-        websiteDataStore: WKWebsiteDataStore? = nil
+        focus: Bool = true
     ) -> UUID? {
         guard !isRetired else { return nil }
         ensureLoaded()
@@ -488,8 +476,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         guard let panel = makePanel(
             kind: kind,
             command: command,
-            url: url,
-            initialRequest: initialRequest,
             configTemplate: kind == .terminal
                 ? inheritedTerminalFontSizeConfig(sourcePanelId: source)
                 : nil,
@@ -532,8 +518,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         orientation: SplitOrientation,
         insertFirst: Bool,
         sourcePanelId: UUID?,
-        url: URL? = nil,
-        initialRequest: URLRequest? = nil,
         command: String? = nil,
         workingDirectory: String? = nil,
         environment: [String: String] = [:],
@@ -541,12 +525,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         initialInput: String? = nil,
         startupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
         initialDividerPosition: CGFloat? = nil,
-        preferredProfileID: UUID? = nil,
-        preloadInitialNavigationInBackground: Bool = false,
-        transparentBackground: Bool = false,
-        bypassRemoteProxy: Bool? = nil,
-        allowsExternalBrowserFallback: Bool = true,
-        websiteDataStore: WKWebsiteDataStore? = nil,
         focus: Bool = true
     ) -> UUID? {
         guard !isRetired else { return nil }
@@ -555,8 +533,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         guard let panel = makePanel(
             kind: kind,
             command: command,
-            url: url,
-            initialRequest: initialRequest,
             configTemplate: kind == .terminal
                 ? inheritedTerminalFontSizeConfig(sourcePanelId: source)
                 : nil,
@@ -796,21 +772,12 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
     private func makePanel(
         kind: DockSurfaceKind,
         command: String?,
-        url: URL?,
-        initialRequest: URLRequest? = nil,
         configTemplate: CmuxSurfaceConfigTemplate? = nil,
         environment: [String: String],
         workingDirectory: String,
         tmuxStartCommand: String? = nil,
         initialInput: String? = nil,
-        startupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
-        preferredProfileID: UUID? = nil,
-        bypassInsecureHTTPHostOnce: String? = nil,
-        preloadInitialNavigationInBackground: Bool = false,
-        transparentBackground: Bool = false,
-        bypassRemoteProxy: Bool? = nil,
-        allowsExternalBrowserFallback: Bool = true,
-        websiteDataStore: WKWebsiteDataStore? = nil
+        startupRestoreAgent: SessionRestorableAgentSnapshot? = nil
     ) -> (any Panel)? {
         guard !isRetired else { return nil }
         switch kind {

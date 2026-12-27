@@ -7,8 +7,7 @@ extension TabManager {
     /// until the corresponding Dock pane becomes visible.
     func restoreWorkspaceDockSessionSnapshots(
         from snapshot: SessionTabManagerSnapshot,
-        excludingStableIdentities: Set<UUID>,
-        deferBrowserPanels: Bool = false
+        excludingStableIdentities: Set<UUID>
     ) {
         let pairs = restoredSessionWorkspacePairs(from: snapshot)
         var workspacesByOriginalId: [UUID: Workspace] = [:]
@@ -22,7 +21,6 @@ extension TabManager {
             pair.workspace.dockSplit?.restoreSessionSnapshot(
                 dockSnapshot,
                 excludingStableIdentities: excludingStableIdentities,
-                deferBrowserPanels: deferBrowserPanels,
                 sourceWorkspaceResolver: { workspacesByOriginalId[$0] }
             )
         }

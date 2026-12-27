@@ -127,10 +127,6 @@ extension WorkspaceGroupCoordinator {
                 _ = host.createWorkspaceForGroup(
                     title: nil,
                     workingDirectory: nil,
-                    initialSurface: .terminal,
-                    initialBrowserURL: nil,
-                    initialBrowserOmnibarVisible: false,
-                    initialBrowserTransparentBackground: false,
                     inheritWorkingDirectory: true,
                     select: true,
                     applyCreationTitleAsCustomTitle: true

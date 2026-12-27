@@ -11,8 +11,6 @@ enum SettingsNavigationTarget: String, CaseIterable, Identifiable {
     case betaFeatures
     case automation
     case computerUse
-    case browser
-    case browserImport
     case globalHotkey
     case keyboardShortcuts
     case workspaceColors
@@ -45,10 +43,6 @@ enum SettingsNavigationTarget: String, CaseIterable, Identifiable {
             return String(localized: "settings.section.automation", defaultValue: "Automation")
         case .computerUse:
             return String(localized: "settings.section.computerUse", defaultValue: "cmux Computer Use")
-        case .browser:
-            return String(localized: "settings.section.browser", defaultValue: "Browser")
-        case .browserImport:
-            return String(localized: "settings.browser.import", defaultValue: "Import Browser Data")
         case .globalHotkey:
             return String(localized: "settings.section.globalHotkey", defaultValue: "Global Hotkey")
         case .keyboardShortcuts:
@@ -84,10 +78,6 @@ enum SettingsNavigationTarget: String, CaseIterable, Identifiable {
             return "wand.and.sparkles"
         case .computerUse:
             return "cursorarrow.rays"
-        case .browser:
-            return "globe"
-        case .browserImport:
-            return "square.and.arrow.down"
         case .globalHotkey:
             return "keyboard.badge.ellipsis"
         case .keyboardShortcuts:
@@ -104,7 +94,7 @@ enum SettingsNavigationTarget: String, CaseIterable, Identifiable {
         case .app:
             return "\(title) language workspace notifications menu bar telemetry default terminal"
         case .themes:
-            return "\(title) theme themes color scheme palette ghostty terminal colors appearance light dark accent browser"
+            return "\(title) theme themes color scheme palette ghostty terminal colors appearance light dark accent"
         case .terminal:
             return "\(title) scrollbar auto resume restore reopen relaunch quit sessions agents claude codex opencode rovodev hibernation idle suspend commands approvals prefixes toggle"
         case .textBox:
@@ -123,10 +113,6 @@ enum SettingsNavigationTarget: String, CaseIterable, Identifiable {
             return "\(title) socket integrations hooks ports claude cursor gemini kiro naming auto naming workspace tabs"
         case .computerUse:
             return "\(title) computer use cua accessibility screen recording permissions cursor mcp agents driver menu bar onboarding"
-        case .browser:
-            return "\(title) search engine links history"
-        case .browserImport:
-            return "\(title) browser import data bookmarks history cookies"
         case .globalHotkey:
             return "\(title) system wide shortcut"
         case .keyboardShortcuts:

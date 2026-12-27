@@ -1,30 +1,10 @@
 import Foundation
 @testable import CmuxControlSocket
 
-// Benign default implementations of the browser-panel (v1) and sidebar seams, so a test fake that conforms to the full
+// Benign default implementations of the sidebar seam, so a test fake that conforms to the full
 // `ControlCommandContext` umbrella only has to implement the domain it
 // actually exercises (the per-domain companion to the shared
 // `ControlCommandContextTestStubs.swift`).
-
-extension ControlBrowserPanelContext {
-    func controlBrowserPanelTabManagerAvailable() -> Bool { false }
-    func controlBrowserPanelAvailabilityEnabled() -> Bool { false }
-    func controlBrowserPanelOpenURLExternally(_ url: URL) -> Bool { false }
-    func controlBrowserPanelOpen(url: URL?) -> UUID? { nil }
-    func controlBrowserPanelNavigate(panelID: UUID, urlString: String) -> Bool { false }
-    func controlBrowserPanelGoBack(panelID: UUID) -> Bool { false }
-    func controlBrowserPanelGoForward(panelID: UUID) -> Bool { false }
-    func controlBrowserPanelReload(panelID: UUID) -> Bool { false }
-    func controlBrowserPanelCurrentURLString(panelID: UUID) -> String? { nil }
-
-    func controlBrowserPanelFocusWebView(panelID: UUID) -> ControlBrowserPanelFocusWebViewResolution {
-        .panelNotFound
-    }
-
-    func controlBrowserPanelIsWebViewFocused(panelID: UUID) -> ControlBrowserPanelWebViewFocusState {
-        .panelNotFound
-    }
-}
 
 extension ControlSidebarContext {
     /// Test default for the worker-lane hop primitive: run the body on the
@@ -238,13 +218,11 @@ extension ControlSidebarContext {
     ) -> ControlSidebarDragToSplitResolution { .noTabSelected }
 
     func controlSidebarCreatePaneSplit(
-        isBrowser: Bool,
         orientationIsHorizontal: Bool,
-        insertFirst: Bool,
-        url: URL?
+        insertFirst: Bool
     ) -> ControlSidebarPaneSplitResolution { .failed }
 
-    func controlSidebarNewSurface(isBrowser: Bool, paneArg: String?, url: URL?) -> ControlSidebarNewSurfaceResolution {
+    func controlSidebarNewSurface(paneArg: String?) -> ControlSidebarNewSurfaceResolution {
         .noTabSelected
     }
 

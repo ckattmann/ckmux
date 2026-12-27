@@ -34,26 +34,6 @@ enum CompletionCandidates {
         fetch(arguments, method: "surface.list", params: selectors(["window", "workspace"], in: arguments), mapping: identifier)
     }
 
-    /// Browser tabs live in one workspace, so this is the one handler that has to
-    /// say which. Without params the app answers for its *selected* workspace,
-    /// which is not necessarily the one the completing shell sits in; the caller's
-    /// own surface and workspace come from the environment cmux exports into every
-    /// terminal it owns. With neither set the app's selected-workspace fallback is
-    /// still the best available answer.
-    @Sendable static func tabs(_ arguments: [String], _ index: Int = 0, _ prefix: String = "") -> [String] {
-        var params = selectors(["surface", "workspace"], in: arguments)
-        let environment = ProcessInfo.processInfo.environment
-        // An explicit selector on the line wins over the caller's environment.
-        if !params.isEmpty {
-            // keep as typed
-        } else if let surfaceID = nonEmpty(environment["CMUX_SURFACE_ID"]) {
-            params["surface_id"] = surfaceID
-        } else if let workspaceID = nonEmpty(environment["CMUX_WORKSPACE_ID"]) {
-            params["workspace_id"] = workspaceID
-        }
-        return fetch(arguments, method: "browser.tab.list", params: params, mapping: identifier)
-    }
-
     /// Theme names come off disk, not the socket, so the socket deadline does not
     /// apply: a large or slow (network-mounted, spun-down) theme directory would
     /// otherwise stall the shell for as long as the scan takes. The scan runs on a
@@ -247,11 +227,10 @@ struct CompleteCandidates: ParsableCommand {
         let candidates: [String]
         switch kind {
         case "workspaces": candidates = CompletionCandidates.workspaces(words)
-        case "surfaces": candidates = CompletionCandidates.surfaces(words)
+        case "surfaces", "tabs": candidates = CompletionCandidates.surfaces(words)
         case "windows": candidates = CompletionCandidates.windows(words)
         case "panes": candidates = CompletionCandidates.panes(words)
         case "panels": candidates = CompletionCandidates.panels(words)
-        case "tabs": candidates = CompletionCandidates.tabs(words)
         case "themes": candidates = CompletionCandidates.themes(words)
         default: candidates = []
         }
