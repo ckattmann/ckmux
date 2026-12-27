@@ -3732,11 +3732,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         paneTree.bindSurface(surfaceId, toPanelId: panelId)
     }
 
-    /// Removes one bonsplit surface mapping.
-    func removeSurfaceMapping(forSurfaceId surfaceId: TabID) {
-        paneTree.removeSurfaceMapping(forSurfaceId: surfaceId)
-    }
-
     /// Removes every bonsplit surface mapping for a closed panel.
     func removeSurfaceMappings(forPanelId panelId: UUID) {
         paneTree.removeSurfaceMappings(forPanelId: panelId)
@@ -5166,7 +5161,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return true
     }
 
-
     var isRestorableInSessionSnapshot: Bool {
         if panels.values.contains(where: {
             switch $0.panelType {
@@ -5180,7 +5174,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
         return true
     }
-
 
     /// Normalizes a user-supplied workspace environment: trims keys and drops any entry with a
     /// blank key or blank value. Dropping blank values keeps behavior identical across the
@@ -6825,16 +6818,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return true
     }
 
-    /// Focuses a panel a split just created. `previousHostedView` is the terminal that
-    /// had focus before Bonsplit moved it. SwiftUI reparents that view into the new
-    /// split, which would trigger onFocus + ghostty_surface_set_focus on it and steal
-    /// focus back from the new panel, so its becomeFirstResponder side effects stay
-    /// suppressed until the layout follow-up.
-    func focusNewSplitPanel(_ panelId: UUID, previousHostedView: GhosttySurfaceScrollView?, reason: String) {
-        suppressReparentFocusUntilLayoutFollowUp(previousHostedView, reason: reason)
-        focusPanel(panelId, previousHostedView: previousHostedView)
-    }
-
     func preserveFocusAfterNonFocusSplit(
         preferredPanelId: UUID?,
         splitPanelId: UUID,
@@ -7329,32 +7312,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // scheduleLayoutFollowUpAttempt() defers via asyncAfter(0) so the flush always
         // happens after the current layout pass completes.
         scheduleLayoutFollowUpAttempt()
-    }
-
-    func suppressReparentFocusUntilLayoutFollowUp(
-        _ hostedView: GhosttySurfaceScrollView?,
-        reason: String,
-        terminalFocusPanelId: UUID? = nil
-    ) {
-        guard hostedView != nil || terminalFocusPanelId != nil else { return }
-        if let hostedView {
-            hostedView.suppressReparentFocus()
-            pendingReparentFocusSuppressionViews[ObjectIdentifier(hostedView)] = hostedView
-#if DEBUG
-            cmuxDebugLog("focus.reparent.suppressPending reason=\(reason) count=\(pendingReparentFocusSuppressionViews.count)")
-#endif
-        }
-
-        guard portalRenderingEnabled else {
-            clearPendingReparentFocusSuppressions(reason: "\(reason).portalDisabled")
-            return
-        }
-
-        beginEventDrivenLayoutFollowUp(
-            reason: reason,
-            terminalFocusPanelId: terminalFocusPanelId,
-            includeGeometry: true
-        )
     }
 
     private func clearPendingReparentFocusSuppressions(reason: String) {

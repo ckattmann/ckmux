@@ -234,10 +234,6 @@ func cliWriteStderr(_ text: String) {
     _ = cliWrite(text, to: FileHandle.standardError, onBrokenPipe: .ignore)
 }
 
-func cliWriteStderr(_ data: Data) {
-    _ = cliWrite(data, to: FileHandle.standardError, onBrokenPipe: .ignore)
-}
-
 private func cliPrintItems(_ items: [Any], separator: String, terminator: String) {
     let body = items.map { String(describing: $0) }.joined(separator: separator)
     cliWriteStdout(body + terminator)

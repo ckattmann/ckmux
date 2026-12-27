@@ -90,36 +90,6 @@ struct ConfiguredShortcutMatcher {
         ) != nil
     }
 
-    func matchesDirectional(
-        event: NSEvent,
-        stroke: ShortcutStroke,
-        arrowGlyph: String,
-        arrowKeyCode: UInt16
-    ) -> Bool {
-        if stroke.key == arrowGlyph {
-            let flags = event.modifierFlags
-                .intersection(.deviceIndependentFlagsMask)
-                .subtracting([.numericPad, .function])
-            return event.keyCode == arrowKeyCode && flags == stroke.modifierFlags
-        }
-        return matches(event: event, stroke: stroke)
-    }
-
-    func matchesDirectional(
-        event: NSEvent,
-        shortcut: StoredShortcut,
-        arrowGlyph: String,
-        arrowKeyCode: UInt16
-    ) -> Bool {
-        guard !shortcut.hasChord else { return false }
-        return matchesDirectional(
-            event: event,
-            stroke: shortcut.firstStroke,
-            arrowGlyph: arrowGlyph,
-            arrowKeyCode: arrowKeyCode
-        )
-    }
-
     func matchesTab(event: NSEvent, stroke: ShortcutStroke) -> Bool {
         let flags = ShortcutStroke.normalizedModifierFlags(from: event.modifierFlags)
         return event.keyCode == 48 && flags == stroke.modifierFlags

@@ -309,17 +309,6 @@ extension DockSplitStore {
         scheduleDockPortalReconcile(reason: "dock.moveTab")
     }
 
-    /// Replaces an empty or placeholder-only pane with a real Dock terminal,
-    /// dropping any placeholder tabs left behind by the split operation.
-    func repairPlaceholderOnlyDockPane(_ pane: PaneID) {
-        let tabs = bonsplitController.tabs(inPane: pane)
-        guard !tabs.contains(where: { panel(for: $0.id) != nil }) else { return }
-        _ = newSurface(kind: .terminal, inPane: pane, focus: false)
-        for tab in bonsplitController.tabs(inPane: pane) where panel(for: tab.id) == nil {
-            _ = bonsplitController.closeTab(tab.id)
-        }
-    }
-
     func applyVisibility(to panel: any Panel) {
         let shouldBeVisible = panelIsSelectedInVisibleDockPane(panel.id)
         let shouldBeActive = panelIsActiveInVisibleDockPane(panel.id)

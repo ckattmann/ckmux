@@ -17,15 +17,6 @@ enum TerminalPanelCreationOutcome {
     /// Nothing was created or routed.
     case failed
 
-    /// Whether the action was handled, so callers must not issue a fallback create.
-    /// Acceptance does not mean the remote terminal is already usable.
-    var isAccepted: Bool {
-        switch self {
-        case .created, .routedToRemote: return true
-        case .failed: return false
-        }
-    }
-
     /// The created panel, or `nil` for `.routedToRemote` / `.failed`.
     /// Convenience for callers that only need the nil-vs-panel distinction
     /// (e.g. the `newTerminalSurface` wrappers).

@@ -128,8 +128,6 @@ extension TerminalController: ControlPaneContext {
 
     // MARK: - create
 
-    private func panelType(forRawToken raw: String) -> PanelType? { v2PanelType(rawToken: raw) }
-
     // MARK: - resize
 
     // MARK: - swap

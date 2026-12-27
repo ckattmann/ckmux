@@ -62,7 +62,6 @@ class TerminalController {
 #endif
     private nonisolated static let maximumConcurrentReloadConfigurationWaiters =
         4
-    private nonisolated(unsafe) var remotePTYControllerAvailabilityGeneration: UInt64 = 0
     var tabManager: TabManager?
     let workspaceCreateIdempotencyCache = WorkspaceCreateIdempotencyCache(capacity: 256)
     @MainActor private(set) var caffeineController: CaffeineController?
@@ -299,7 +298,6 @@ class TerminalController {
     /// `init`; its `context` is wired to `self` once `self` is available.
     let controlCommandCoordinator = ControlCommandCoordinator()
     nonisolated let codexRestoreHookEvidence = CodexRestoreHookEvidence(storeURL: RestorableAgentKind.codex.hookStoreFileURL())
-
 
     func cleanupSurfaceState(
         surfaceIds: [UUID],
