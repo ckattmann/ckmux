@@ -140,39 +140,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         "browser.profiles.clear",
         "browser.profiles.delete",
         "browser.import.cookies",
-        "mobile.attach_ticket.create",
-        // Provider discovery reads config or runs `opencode models`; chat
-        // send/interrupt await terminal input. Neither may hold the main actor.
-        "mobile.task.models.list", "mobile.chat.send", "mobile.chat.interrupt",
-        // Prompt submission suspends between paste and Enter while agent
-        // editors commit the paste. The socket worker awaits the final result.
-        "mobile.terminal.paste",
-        "terminal.paste",
-        // `mobile.terminal.set_font` only validates params and emits a push
-        // event via thread-safe MobileHostService statics, so it runs on the worker
-        // like the other mobile data-plane verbs. Without this entry the policy
-        // routes it to the main-actor processV2Command switch, which lacks the
-        // case, and the control socket returns method_not_found.
-        "mobile.terminal.set_font",
-        // Shared terminal sizing verbs are dispatched by the worker switch and
-        // hop to MainActor for the one store mutation (TerminalSharingStore).
-        "terminal.size_state", "terminal.size_policy.set", "terminal.size_to_me",
-        "terminal.size_counts.set", "terminal.participant.disconnect",
-        "terminal.participants.disconnect_others",
-        // Same profile as set_font: UserDefaults reads/writes plus a push
-        // event through thread-safe MobileHostService statics.
-        "mobile.compatible_tags.get",
-        "mobile.compatible_tags.set",
-        // Panel artifact reads are mobile data-plane file IO for non-terminal
-        // surfaces. Keep them on the worker lane so markdown/file-preview panes
-        // reach TerminalController's mobile.panel.artifact.* dispatcher instead
-        // of the main-actor switch returning method_not_found.
-        // `mobile.panel.artifact.fetch` is deliberately absent: it needs the
-        // authenticated mobile RPC execution context, so the local control
-        // socket answers method_not_found instead of bypassing
-        // artifact-transfer authorization (the worker switch has no case for it).
-        "mobile.panel.artifact.stat",
-        "mobile.panel.artifact.thumbnail",
         "system.top",
         "system.memory",
         // vault.* scans agent transcript stores on disk (~/.claude/projects,
@@ -274,11 +241,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // v2MainSync). Running on .mainActor would deadlock the UI for the
         // entire simulation, defeating the profiling workload.
         "debug.sidebar.simulate_drag",
-        // DEBUG builds close the selected mobile transport through its normal
-        // connection-owned shutdown path, which awaits asynchronous writers.
-        // Keep that wait off the main actor.
-        "debug.mobile.transport.disconnect",
-        "debug.mobile.transport.reconnect_loop",
         // Reads hint mode's labels: one v2MainSync hop.
         "debug.window_hints",
         // Browser automation methods that wait on page JavaScript, WebKit
@@ -376,9 +338,7 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // apply into a Task past addNotification's return
         // (TerminalNotificationStore.addNotification), so the create reply
         // can precede store visibility — identical to baseline; do not build
-        // on create-then-list ordering. `notification.reconcile` is NOT
-        // here: it is a mobile-host data-plane verb (v2MobileDispatch), not
-        // a control-socket method, so no execution policy applies to it.
+        // on create-then-list ordering.
         "notification.create",
         "notification.create_for_surface",
         "notification.create_for_target",

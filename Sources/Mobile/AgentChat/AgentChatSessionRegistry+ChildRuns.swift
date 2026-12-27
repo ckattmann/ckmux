@@ -1,4 +1,4 @@
-import CmuxMobileHost
+import CmuxAgentChat
 import CMUXAgentLaunch
 import Foundation
 

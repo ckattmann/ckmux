@@ -26,9 +26,8 @@ extension TerminalController: ControlWorkspaceContext {
 
     // MARK: - Create
 
-    /// `workspace.create` forwards to the single shared `v2WorkspaceCreate` body
-    /// (also driven by `v2MobileWorkspaceCreate`), bridging its Foundation result
-    /// — one source of truth for the create logic, byte-identical wire output.
+    /// `workspace.create` forwards to `v2WorkspaceCreate`, bridging its
+    /// Foundation result.
     func controlWorkspaceCreate(params: [String: JSONValue]) -> ControlCallResult {
         switch v2WorkspaceCreate(params: params.mapValues(\.foundationObject)) {
         case let .ok(payload):

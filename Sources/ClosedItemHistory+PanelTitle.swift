@@ -43,8 +43,6 @@ extension ClosedItemHistoryStore {
             return String(localized: "coderouter.guide.title", defaultValue: "coderouter")
         case .notifications:
             return String(localized: "notifications.title", defaultValue: "Notifications")
-        case .mobilePairing:
-            return String(localized: "mobile.pairing.window.title", defaultValue: "Mobile Pairing")
         case .accountSignIn:
             return String(localized: "account.signIn.workspace.title", defaultValue: "Sign In")
         }

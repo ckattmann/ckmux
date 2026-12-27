@@ -1,5 +1,4 @@
 import AppKit
-import CMUXMobileCore
 import CmuxTerminal
 
 /// App boundary for privacy-safe snapshots; it never reads terminal contents.

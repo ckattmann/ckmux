@@ -599,7 +599,7 @@ enum AgentResumeCommandBuilder {
         // would otherwise bypass the shell integration's PATH shim / shell
         // function and hit the user's real binary. Without this, an auto-resumed
         // codex session fires no SessionStart hook and the session registry never
-        // marks it live, so the iOS GUI stays read-only.
+        // marks it live.
         // The token is POSIX-only, so token-bearing commands are wrapped in
         // `/bin/sh -c '…'` to parse consistently from any user's login shell.
         // https://github.com/manaflow-ai/cmux/issues/5639

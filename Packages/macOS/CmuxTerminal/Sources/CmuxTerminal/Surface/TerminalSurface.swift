@@ -354,11 +354,6 @@ public final class TerminalSurface: Identifiable, ObservableObject {
     @MainActor public var onManualVisibilityChanged: (@MainActor (Bool) -> Void)?
     /// Requests owner-scoped visual bell attention without activating the app.
     @MainActor public var onVisualBell: (@MainActor () -> Void)?
-    /// Called when the pane's natural grid may have changed: its own
-    /// (uncapped) pixel size or its cell size (a font-size change) changed.
-    /// A shared-sizing host uses it to re-report the Mac pane's grid as a
-    /// participant viewport.
-    @MainActor public var onNaturalGridInputsChanged: (@MainActor () -> Void)?
 
     /// Reports a cell-size change (the font size changed), which changes the
     /// natural grid without changing the pane's pixel size.
@@ -366,7 +361,6 @@ public final class TerminalSurface: Identifiable, ObservableObject {
         // A pin fixes pixels from the old cell size; recompute them so the
         // assigned grid survives a font change.
         if assignedGrid != nil { reapplyAssignedGrid() }
-        onNaturalGridInputsChanged?()
     }
     /// Routes accepted explicit user input to the surface's current panel owner.
     @MainActor public var onExplicitInput: (@MainActor () -> Void)?
@@ -424,7 +418,6 @@ public final class TerminalSurface: Identifiable, ObservableObject {
     var lastUncappedPixelHeight: UInt32 = 0
     var lastXScale: CGFloat = 0
     var lastYScale: CGFloat = 0
-    var mobileViewportCellLimit: (columns: Int, rows: Int)?
     /// tmux-assigned cell grid for manual-IO mirror panes. A mirror's grid
     /// must EQUAL tmux's assignment, not merely fit it: a wider grid never
     /// sets wrap flags where tmux wrapped (unwrapped reads split one tmux
@@ -440,8 +433,6 @@ public final class TerminalSurface: Identifiable, ObservableObject {
     /// A runtime creation that waits for the first committed pane geometry so
     /// the PTY's initial window size is the pane's real size.
     var pendingRuntimeSurfaceCreationSource: RuntimeSurfaceCreationSource?
-    /// Temporary runtime font-size ownership while a mobile viewport is fitted.
-    var mobileViewportFontFitState: MobileViewportFontFitState?
     // Debug metadata is read from debug/CLI paths off the main thread; the
     // lock is the sanctioned carve-out for tiny values shared with
     // synchronous off-isolation readers.
@@ -487,9 +478,7 @@ public final class TerminalSurface: Identifiable, ObservableObject {
     var agentCommandShimPendingCreationSource: RuntimeSurfaceCreationSource?
     /// The retained byte-tee lease for the libghostty PTY tee callback (cmux
     /// fork extension). Installed in `createSurface` after
-    /// `ghostty_surface_new` succeeds. The Mac sync server reads the tee'd
-    /// bytes to broadcast raw PTY output to paired iPhones
-    /// (`MobileTerminalByteTee`).
+    /// `ghostty_surface_new` succeeds.
     ///
     /// Lifetime: the tee callback fires on ghostty's io-reader thread for
     /// every output chunk until `ghostty_surface_free` joins that thread, so
@@ -869,11 +858,11 @@ public final class TerminalSurface: Identifiable, ObservableObject {
         let manualIOContext = manualIOContext
         self.manualIOContext = nil
 
-        // Mirror teardownSurface/suspend: release the retained mobile byte-tee
+        // Mirror teardownSurface/suspend: release the retained byte-tee
         // userdata and drop the per-surface tee state keyed by this surface id,
         // BEFORE freeing the surface. A terminal closed via deinit (not explicit
-        // teardown) would otherwise leak the tee userdata and leave stale mobile
-        // replay buffers keyed by the old id. If teardown already ran, it nil'd
+        // teardown) would otherwise leak the tee userdata and leave stale
+        // tee state keyed by the old id. If teardown already ran, it nil'd
         // mobileByteTeeLease, so teeLease is nil here and ?.release() no-ops.
         let teeLease = mobileByteTeeLease
         mobileByteTeeLease = nil

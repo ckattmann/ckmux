@@ -1,10 +1,10 @@
-import CMUXMobileCore
+import CmuxTerminal
 import CmuxFoundation
 import CmuxTerminalCore
 import Foundation
 
 extension TerminalTheme {
-    /// Builds the wire ``TerminalTheme`` from the Mac's resolved terminal config.
+    /// Builds the ``TerminalTheme`` from the Mac's resolved terminal config.
     ///
     /// `GhosttyConfig.loadForCmux()` already folds a named `theme = <name>`
     /// directive (any of Ghostty's bundled themes, e.g. `catppuccin-mocha`),
@@ -13,19 +13,13 @@ extension TerminalTheme {
     /// `NSColor`s, so reading those resolved colors here
     /// captures the *effective* palette for both custom configs and named ghostty
     /// themes. Any palette index the config did not populate falls back to the
-    /// matching Monokai entry so the phone always receives a complete 16-color
-    /// palette.
+    /// matching Monokai entry so the palette is always a complete 16 colors.
     init(ghosttyConfig config: GhosttyConfig) {
         let monokai = TerminalTheme.monokai
         let palette: [String] = (0...15).map { index in
             config.palette[index]?.hexString() ?? monokai.palette[index]
         }
-        // Only carry cursor-text when the Mac config actually parsed a
-        // `cursor-text` directive. When it did not, `config.cursorTextColor` is
-        // just a placeholder default that ghostty never applies (it derives
-        // cursor-text contrast automatically), so forwarding it would make the
-        // phone emit an explicit `cursor-text` line the Mac never had and mis-
-        // color the cursor label. `nil` here lets the phone derive contrast too.
+        // Carry cursor-text only when the config parsed a `cursor-text` directive.
         let cursorColorSemantic = config.cursorColorSemantic.flatMap {
             TerminalTheme.CellRelativeColor(rawValue: $0.rawValue)
         }
@@ -55,39 +49,5 @@ extension TerminalTheme {
             selectionForegroundSemantic: selectionForegroundSemantic,
             palette: palette
         )
-    }
-
-    /// The JSON object the `mobile.host.status` payload carries under the
-    /// `theme` key. Keys match ``TerminalTheme``'s synthesized `Codable`
-    /// `CodingKeys` so the iOS side decodes it straight back into a
-    /// ``TerminalTheme`` via ``MobileHostStatusResponse``.
-    var mobileHostJSONObject: [String: Any] {
-        var object: [String: Any] = [
-            "background": background,
-            "foreground": foreground,
-            "cursor": cursor,
-            "selectionBackground": selectionBackground,
-            "selectionForeground": selectionForeground,
-            "palette": palette,
-        ]
-        if let cursorText {
-            object["cursorText"] = cursorText
-        }
-        if let boldColor {
-            object["boldColor"] = boldColor
-        }
-        if let cursorColorSemantic {
-            object["cursorColorSemantic"] = cursorColorSemantic.rawValue
-        }
-        if let cursorTextSemantic {
-            object["cursorTextSemantic"] = cursorTextSemantic.rawValue
-        }
-        if let selectionBackgroundSemantic {
-            object["selectionBackgroundSemantic"] = selectionBackgroundSemantic.rawValue
-        }
-        if let selectionForegroundSemantic {
-            object["selectionForegroundSemantic"] = selectionForegroundSemantic.rawValue
-        }
-        return object
     }
 }

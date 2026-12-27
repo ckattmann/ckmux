@@ -46,9 +46,8 @@ public protocol ControlWorkspaceContext: AnyObject {
     /// - Returns: The current resolution.
     func controlWorkspaceCurrent(routing: ControlRoutingSelectors) -> ControlWorkspaceCurrentResolution
 
-    /// Creates a workspace for `workspace.create`, forwarding to the shared
-    /// `v2WorkspaceCreate` body (also driven by the mobile data-plane create
-    /// path) and bridging its Foundation payload — a single source of truth.
+    /// Creates a workspace for `workspace.create`, forwarding to the app-side
+    /// `v2WorkspaceCreate` body and bridging its Foundation payload.
     ///
     /// - Parameter params: The raw command params; the body parses them and mints
     ///   refs itself.

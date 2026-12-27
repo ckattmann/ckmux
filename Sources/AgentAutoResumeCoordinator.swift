@@ -1,5 +1,4 @@
 import CmuxAgentJournal
-import CMUXMobileCore
 import CmuxSettings
 import CmuxSidebar
 import CmuxTerminal

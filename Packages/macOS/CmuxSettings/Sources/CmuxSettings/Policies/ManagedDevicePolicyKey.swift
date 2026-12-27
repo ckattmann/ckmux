@@ -15,17 +15,12 @@ public enum ManagedDevicePolicyKey: String, CaseIterable, Sendable {
     /// layouts, and session restore.
     case disableEmbeddedBrowser = "DisableEmbeddedBrowser"
 
-    /// Disables the Mac acting as a remote view/control host for the cmux
-    /// iOS companion app: the Iroh host runtime, the legacy TCP pairing
-    /// listener, connection admission, and device pairing.
-    case disableRemoteControl = "DisableRemoteControl"
-
     /// Disables discovery of other account Macs in the My Devices surfaces.
     /// Incoming access to this Mac is controlled independently by
     /// ``disableIncomingDeviceAccess``.
     case disableDeviceDiscovery = "DisableDeviceDiscovery"
 
-    /// Disables this Mac accepting incoming account-device or iOS sessions.
+    /// Disables this Mac accepting incoming account-device sessions.
     /// Outbound discovery and control remain available unless separately denied.
     case disableIncomingDeviceAccess = "DisableIncomingDeviceAccess"
 
@@ -42,9 +37,7 @@ public enum ManagedDevicePolicyKey: String, CaseIterable, Sendable {
 
     /// Disables cmux-managed Iroh networking: the host runtime, its relay
     /// traffic, and the client-side connectivity subscriber. Local terminal
-    /// work is unaffected. ``disableRemoteControl`` disables the Mac as an
-    /// iOS remote-control host specifically; this key disables the Iroh
-    /// transport itself, including the paths that are not remote control.
+    /// work is unaffected.
     case disableIrohNetworking = "DisableIrohNetworking"
 
     /// Disables analytics and crash reporting (PostHog, Sentry) and the remote

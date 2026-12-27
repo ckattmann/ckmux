@@ -1,4 +1,3 @@
-import CmuxMobileHost
 import CmuxSettingsUI
 import AppKit
 import CmuxCore
@@ -7,11 +6,9 @@ import CmuxFoundation
 import CmuxPanes
 import CmuxSurfaceCatalogModel
 import CmuxTerminal
-import CmuxTerminalSizing
 import CmuxSettings
 import CmuxSwiftRenderUI
 import Carbon.HIToolbox
-import CMUXMobileCore
 import CMUXAgentLaunch
 import CmuxAgentChat
 import Foundation
@@ -21,7 +18,6 @@ import WebKit
 import CmuxSidebar
 import CmuxWorkspaces
 import CmuxNotifications
-private let mobileReconnectDebugLog = Logger(subsystem: "dev.cmux", category: "mobile-reconnect-debug")
 extension Notification.Name {
     static let socketListenerDidStart = Notification.Name("cmux.socketListenerDidStart")
     static let terminalSurfaceHostedViewDidMoveToWindow = Notification.Name("cmux.terminalSurfaceHostedViewDidMoveToWindow")
@@ -71,8 +67,6 @@ class TerminalController {
     private nonisolated static let maximumConcurrentReloadConfigurationWaiters =
         4
     private nonisolated(unsafe) var remotePTYControllerAvailabilityGeneration: UInt64 = 0
-    /// Actor-isolated ten-minute cache for mobile task model discovery.
-    nonisolated let mobileTaskModelDiscovery: MobileTaskModelDiscovery
     var tabManager: TabManager?
     let workspaceCreateIdempotencyCache = WorkspaceCreateIdempotencyCache(capacity: 256)
     @MainActor private(set) var caffeineController: CaffeineController?
@@ -80,11 +74,6 @@ class TerminalController {
     /// App-lifetime automation engine, attached by the composition root after
     /// the initial TabManager and notification store are ready.
     @MainActor var automationEngine: AutomationEngine?
-    nonisolated let terminalArtifactAuthorizationStore: TerminalArtifactAuthorizationStore
-    /// Main-actor grants for the file currently displayed by each mobile panel.
-    /// The live panel inventory and artifact reads share this owner so a closed
-    /// or replaced panel cannot retain an old file authorization.
-    let panelArtifactAuthorizationStore: PanelArtifactAuthorizationStore
     // Sendable value type; injected at construction so socket auth never reaches a global.
     nonisolated let passwordStore: SocketControlPasswordStore
     private nonisolated let socketPasswordFileWatcher: FileWatcher?
@@ -170,23 +159,6 @@ class TerminalController {
         socketMainHopSignposter.isEnabled
     }
     private nonisolated static let v2ConsumedBrowserDownloadIDLimit = 128
-    struct MobileViewportReport {
-        var columns: Int; var rows: Int; var updatedAt: Date; var generation: UInt64? = nil
-        /// Device identity the phone reported with its viewport (shared sizing).
-        var deviceKind: TerminalDeviceKind = .iphone; var deviceName: String? = nil
-        /// The viewer's stable per-install `device_id`, when it sent one.
-        var deviceID: String? = nil
-        /// Sticky reports come from the dedicated `mobile.terminal.viewport`
-        /// RPC and live for the client's connection lifetime (cleared on
-        /// disconnect or surface detach), so an idle paired device keeps its
-        /// viewport border. Non-sticky reports piggyback on `terminal.input`
-        /// and expire on the TTL so a client that only ever typed once does
-        /// not pin the grid forever.
-        var sticky: Bool = false
-    }
-    private static let mobileViewportReportTTL: TimeInterval = 5
-    var mobileViewportReportsBySurfaceID: [UUID: [String: MobileViewportReport]] = [:]; private var mobileViewportGenerationsBySurfaceID: [UUID: [String: UInt64]] = [:]
-    private var mobileTerminalPasteInFlightSurfaceIDs: Set<UUID> = []
     // The terminal-input message/error statics are nonisolated: pure,
     // thread-safe bundle lookups, used by the v1 send bodies' off-main reply
     // mapping (tranche E) as well as main-actor callers.
@@ -352,14 +324,6 @@ class TerminalController {
     ) {
         let uniqueSurfaceIds = Set(surfaceIds)
         socketFastPathState.removeShellActivity(panelIds: uniqueSurfaceIds)
-        if let workspaceID {
-            for surfaceId in uniqueSurfaceIds {
-                panelArtifactAuthorizationStore.invalidate(
-                    workspaceID: workspaceID.uuidString,
-                    surfaceID: surfaceId.uuidString
-                )
-            }
-        }
         for surfaceId in uniqueSurfaceIds {
             v2BrowserDownloadEventsBySurface.removeValue(forKey: surfaceId)
             v2ConsumedBrowserDownloadKeysBySurface.removeValue(forKey: surfaceId)
@@ -383,12 +347,6 @@ class TerminalController {
         socketClientPreauthorizationLimiter: SocketClientPreauthorizationLimiter = .init(
             maximumConcurrentClaims: TerminalController.socketClientPreauthorizationMaximumClaims
         ),
-        mobileTaskModelDiscovery: MobileTaskModelDiscovery = .live(
-            homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
-            shellPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        ),
-        terminalArtifactAuthorizationStore: TerminalArtifactAuthorizationStore = .init(),
-        panelArtifactAuthorizationStore: PanelArtifactAuthorizationStore? = nil,
         agentHookDeliveryQueue: AgentHookDeliveryQueue = AgentHookDeliveryQueue()
     ) {
         self.passwordStore = passwordStore
@@ -399,10 +357,6 @@ class TerminalController {
         self.socketClientCapabilityAuthority = Self.makeSocketClientCapabilityAuthority()
         self.socketClientPreauthorizationLimiter = socketClientPreauthorizationLimiter
         self.agentHookDeliveryQueue = agentHookDeliveryQueue
-        self.mobileTaskModelDiscovery = mobileTaskModelDiscovery
-        self.terminalArtifactAuthorizationStore = terminalArtifactAuthorizationStore
-        self.panelArtifactAuthorizationStore =
-            panelArtifactAuthorizationStore ?? PanelArtifactAuthorizationStore()
         self.transport = transport
         let socketMarkerFileManager = FileManager.default
         let socketMarkerBundleIdentifier = Bundle.main.bundleIdentifier
@@ -763,7 +717,7 @@ class TerminalController {
         transport.isProcessDescendant(pid, of: myPid)
     }
 
-    /// Inject the app-lifetime power controller before socket or mobile calls
+    /// Inject the app-lifetime power controller before socket calls
     /// can reach the caffeine methods.
     @MainActor
     func attachCaffeineController(_ controller: CaffeineController) {
@@ -951,37 +905,6 @@ class TerminalController {
                     timeoutSeconds: 5
                 ) {
                     await self.v2SurfaceReadSelection(params: parsedRequest.params)
-                }
-            }
-            if ["mobile.task.models.list", "mobile.chat.send", "mobile.chat.interrupt", "mobile.terminal.paste", "terminal.paste"].contains(request.method) {
-                return v2AsyncResultCall(
-                    id: request.id,
-                    timeoutSeconds: 7
-                ) {
-                    guard let result = await self.controlCommandCoordinator
-                        .handleMobileHostAsync(
-                            parsedRequest,
-                            context: self
-                        ) else {
-                        return .err(
-                            code: "method_not_found",
-                            message: String(
-                                localized: "socket.error.unknownMethod",
-                                defaultValue: "Unknown method"
-                            ),
-                            data: nil
-                        )
-                    }
-                    switch result {
-                    case .ok(let payload):
-                        return .ok(payload.foundationObject)
-                    case let .err(code, message, data):
-                        return .err(
-                            code: code,
-                            message: message,
-                            data: data?.foundationObject
-                        )
-                    }
                 }
             }
             if let feedResult = controlCommandCoordinator.handleSocketWorkerFeed(
@@ -1457,7 +1380,6 @@ class TerminalController {
             if request.method == "debug.sidebar.simulate_drag"
                 || request.method == "debug.global_search.query"
                 || request.method == "debug.window.screenshot"
-                || request.method == "debug.mobile.transport.disconnect"
                 || request.method == "debug.window_hints" {
                 return v2Error(id: request.id, code: "method_not_found", message: "Unknown method")
             }
@@ -2207,14 +2129,8 @@ class TerminalController {
             return v2Result(id: id, v2CaffeineStatus())
         case "caffeine.set":
             return v2Result(id: id, v2CaffeineSet(params: params))
-        // mobile.host.status/mobile.workspace.list/mobile.terminal.* (+terminal.*
-        // aliases), mobile.terminal.paste/terminal.paste, and chat.sessions.dump
-        // handled by ControlCommandCoordinator (bodies stay; shared with
-        // mobileHostHandleRPC).
-
-        // system.identify (forwards to the still-shared v2Identify), system.tree,
-        // auth.login, and the DEBUG-only mobile.dev_stack_auth.configure handled
-        // by ControlCommandCoordinator.
+        // system.identify (forwards to the still-shared v2Identify), system.tree
+        // and auth.login are handled by ControlCommandCoordinator.
 
         // Windows (`window.*`) are handled above by ControlCommandCoordinator.
 
@@ -3227,7 +3143,7 @@ class TerminalController {
             "move_up", "move_down", "move_top",
             "close_others", "close_above", "close_below",
             "mark_read", "mark_unread",
-            "set_color", "clear_color", "mobile_connect"
+            "set_color", "clear_color"
         ]
 
         var result: V2CallResult = .err(code: "invalid_params", message: "Unknown workspace action", data: [
@@ -4425,10 +4341,6 @@ class TerminalController {
         }
     }
 
-    // The three feed reply handlers are internal (not private) because the
-    // mobile data plane dispatches the same bodies from
-    // `TerminalController+MobileFeed.swift`'s verb family; every entrypoint
-    // resolves through the single `FeedCoordinator.deliverReply` path.
     nonisolated func v2FeedPermissionReply(params: [String: Any]) -> V2CallResult {
         guard let requestId = params["request_id"] as? String else {
             return .err(
@@ -5160,7 +5072,6 @@ class TerminalController {
           reset_bonsplit_underflow_count  - Reset bonsplit underflow counter (test-only)
           empty_panel_count               - Count EmptyPanelView appearances (test-only)
           reset_empty_panel_count         - Reset EmptyPanelView appearance count (test-only)
-          debug.mobile.transport.reconnect_loop - Repeatedly close mobile transports for a bounded duration (test-only)
         """
 #endif
         return text
@@ -7081,7 +6992,7 @@ class TerminalController {
         // Single source of truth for spatial (left-to-right, top-to-bottom) panel
         // order lives on `Workspace.orderedPanelIds`, derived from bonsplit's tab
         // ordering. This avoids relying on Dictionary iteration order and keeps the
-        // serializer, the reorder gate, and the mobile observer hash consistent.
+        // serializer and the reorder gate consistent.
         tab.orderedPanelIds.compactMap { tab.panels[$0] }
     }
 
@@ -7642,8 +7553,6 @@ class TerminalController {
         let result = sidebarMetadataArgumentParser.parseOptionalPanelId(options: options, usage: usage)
         return (result.panelId, result.error)
     }
-
-    // MARK: - Mobile Host V2 Methods
 
     // Restored: still used by the v1 close-workspace path (its v2
     // counterpart moved to ControlCommandCoordinator).

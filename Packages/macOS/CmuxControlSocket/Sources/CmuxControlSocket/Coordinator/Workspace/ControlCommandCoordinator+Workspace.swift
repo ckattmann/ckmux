@@ -160,8 +160,7 @@ extension ControlCommandCoordinator {
 
     /// `workspace.create` — create a workspace.
     ///
-    /// A passthrough to the still-shared `v2WorkspaceCreate(params:tabManager:)`
-    /// (which the mobile data-plane `v2MobileWorkspaceCreate` also drives), rather
+    /// A passthrough to the app-side `v2WorkspaceCreate(params:tabManager:)`, rather
     /// than a typed lift: the create body parses all ~10 params and mints refs
     /// itself, so a single source of truth is both deduplicated and exactly
     /// faithful. The conformance bridges the body's Foundation payload to a

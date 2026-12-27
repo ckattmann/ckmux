@@ -4,7 +4,6 @@ import Foundation
 enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Hashable {
     case newWorkspace = "cmux.newWorkspace"
     case newAgentChat = "cmux.newAgentChat"
-    case mobileConnect = "cmux.mobileconnect"
     case newTerminal = "cmux.newTerminal"
     case newBrowser = "cmux.newBrowser"
     case newSimulator = "cmux.newSimulator"
@@ -20,9 +19,6 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
             self = .newWorkspace
         case "cmux.newAgentChat", "cmux.agentChat", "newAgentChat", "new-agent-chat", "agentChat":
             self = .newAgentChat
-        case "cmux.mobileconnect", "cmux.mobileConnect", "mobileConnect", "mobileconnect",
-             "cmux.connectPhone", "connectPhone":
-            self = .mobileConnect
         case "cmux.newTerminal", "newTerminal":
             self = .newTerminal
         case "cmux.newBrowser", "newBrowser":
@@ -54,11 +50,6 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
             return (String(localized: "command.newWorkspace.title", defaultValue: "New Workspace"), ["create", "new", "workspace"])
         case .newAgentChat:
             return (String(localized: "command.newAgentChat.title", defaultValue: "New agent chat"), ["create", "new", "agent", "chat", "browser", "codex", "claude"])
-        case .mobileConnect:
-            return (
-                String(localized: "command.mobileConnect.title", defaultValue: "Open Mobile Pairing"),
-                ["tailscale", "iroh", "iphone", "ipad", "mobile", "phone", "pair", "connect", "qr"]
-            )
         case .newTerminal:
             return (String(localized: "command.newTerminalTab.title", defaultValue: "New Terminal Tab"), ["new", "terminal", "tab", "surface"])
         case .newBrowser:
@@ -84,8 +75,6 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
             return "plus.square"
         case .newAgentChat:
             return "message"
-        case .mobileConnect:
-            return "iphone"
         case .newTerminal:
             return "terminal"
         case .newBrowser:
@@ -107,7 +96,7 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
 
     var bonsplitAction: BonsplitConfiguration.SplitActionButton.Action? {
         switch self {
-        case .newWorkspace, .newAgentChat, .mobileConnect, .newSimulator,
+        case .newWorkspace, .newAgentChat, .newSimulator,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
             return nil
         case .newTerminal:
@@ -135,7 +124,7 @@ extension CmuxSurfaceTabBarBuiltInAction {
         case .newBrowser: return .openBrowser
         case .splitRight: return .splitRight
         case .splitDown: return .splitDown
-        case .newAgentChat, .mobileConnect, .newSimulator,
+        case .newAgentChat, .newSimulator,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen: return nil
         }
     }

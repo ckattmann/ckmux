@@ -4939,9 +4939,7 @@ struct CMUXCLI {
 
     /// Whether a PreToolUse tool name is Claude Code's subagent spawn.
     /// Claude Code renamed the spawn tool "Task" -> "Agent" (2.x); both names
-    /// remain on the wire depending on CLI version, so both must count (see
-    /// `AgentChatSessionRegistry.isTaskSpawn`, which says the same thing for
-    /// the mobile child-run tracker).
+    /// remain on the wire depending on CLI version, so both must count.
     static func spawnsSubagents(toolName: String?) -> Bool {
         toolName == "Task" || toolName == "Agent"
     }
@@ -9527,16 +9525,6 @@ struct CMUXCLI {
                 idFormat: idFormat,
                 windowOverride: windowOverride
             )
-        case "size", "size-policy", "size-to-me", "size-counts", "participants",
-             "disconnect-participant", "disconnect-others":
-            // Shared terminal sizing (docs/shared-terminal-sizing.md).
-            try runSurfaceSizingCommand(
-                subcommand: subcommand,
-                rest: Array(commandArgs.dropFirst()),
-                client: client,
-                jsonOutput: jsonOutput,
-                windowOverride: windowOverride
-            )
         default:
             throw CLIError(message: "Unsupported surface subcommand: \(subcommand)")
         }
@@ -13239,11 +13227,6 @@ struct CMUXCLI {
                    cmux surface resume show [--json] [flags]
                    cmux surface resume get [--json] [flags]
                    cmux surface resume clear [flags]
-                   cmux surface size|participants [--surface <id|ref|index>] [--json]
-                   cmux surface size-policy <latest|smallest|largest|priority|fixed> [--cols <n> --rows <n>] [--surface <id|ref|index>]
-                   cmux surface size-to-me|disconnect-others [--surface <id|ref|index>]
-                   cmux surface size-counts <true|false|auto> [--participant <id>] [--surface <id|ref|index>]
-                   cmux surface disconnect-participant <participant-id> [--surface <id|ref|index>]
 
             ls / open / new-terminal: the surface catalog. Terminals and browsers
             on This Mac are resources (`<machine>/<kind>/<key>`,
@@ -32593,7 +32576,7 @@ export default {
             if AgentHookNotificationClassifier.isStructuredIdleReminder(fallbackObject) {
                 // Some providers nest `notificationType` under `notification`,
                 // `data`, or `extra`. Keep one typed marker at the feed
-                // boundary so WorkstreamEvent and the mobile reducer do not
+                // boundary so WorkstreamEvent consumers do not
                 // need to recover provider-specific nesting after telemetry
                 // compaction.
                 event["_is_idle_reminder"] = true

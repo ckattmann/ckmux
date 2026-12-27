@@ -54,119 +54,6 @@ final class TerminalNotificationStore: ObservableObject {
     static let actionReplyIdentifier = "terminal.reply"
     nonisolated static let retargetsToLiveSurfaceOwnerUserInfoKey = "retargetsToLiveSurfaceOwner"
 
-    /// Mobile-host event topic carrying the authoritative unread-notification
-    /// count (`["unread_count": Int]`) whenever it changes. The phone SETS its
-    /// app-icon badge to this absolute total (never local ±1 arithmetic), so any
-    /// drift self-heals on the next event. Emitted from the same chokepoint that
-    /// refreshes the Mac Dock badge, so every mutation lane is covered.
-    static let badgeEventTopic = "notification.badge"
-
-    /// Durable chronological history for the paired-phone notification feed.
-    private(set) var notificationFeedHistory: NotificationFeedHistoryStore
-
-    /// Recently dismissed/cleared notification ids, kept so the phone's
-    /// foreground reconcile sweep can classify a delivered banner as "handled
-    /// here" even after the entry left the store entirely (remove / clear-all
-    /// paths). Bounded ring: oldest evicted past ``dismissedTombstoneCapacity``.
-    /// Holds opaque UUIDs only, never content.
-    ///
-    /// Write-through persisted to `UserDefaults` (lazy-loaded on first use) so
-    /// the reconcile lane survives a Mac relaunch: session restore keeps
-    /// notification ids stable, so a phone that reconnects after this app
-    /// restarted must still learn that a banner it holds was dismissed here
-    /// even when the silent dismiss push never reached it.
-    private var dismissedTombstoneIDs = Set<UUID>()
-    private var dismissedTombstoneOrder: [UUID] = []
-    private var dismissedTombstonesLoaded = false
-    private static let dismissedTombstoneCapacity = 512
-    static let dismissedTombstoneDefaultsKey = "cmux.notifications.dismissedTombstoneIds"
-
-    private func loadDismissedTombstonesIfNeeded() {
-        guard !dismissedTombstonesLoaded else { return }
-        dismissedTombstonesLoaded = true
-        let stored = UserDefaults.standard.stringArray(forKey: Self.dismissedTombstoneDefaultsKey) ?? []
-        for id in stored.compactMap({ UUID(uuidString: $0) }) where dismissedTombstoneIDs.insert(id).inserted {
-            dismissedTombstoneOrder.append(id)
-        }
-    }
-
-    private func recordDismissTombstones(ids: [UUID]) {
-        loadDismissedTombstonesIfNeeded()
-        for id in ids where dismissedTombstoneIDs.insert(id).inserted {
-            dismissedTombstoneOrder.append(id)
-        }
-        let overflow = dismissedTombstoneOrder.count - Self.dismissedTombstoneCapacity
-        if overflow > 0 {
-            for stale in dismissedTombstoneOrder.prefix(overflow) {
-                dismissedTombstoneIDs.remove(stale)
-            }
-            dismissedTombstoneOrder.removeFirst(overflow)
-        }
-        UserDefaults.standard.set(
-            dismissedTombstoneOrder.map(\.uuidString),
-            forKey: Self.dismissedTombstoneDefaultsKey
-        )
-    }
-
-    /// Forwards a dismiss/clear to the user's phone. Call only from the
-    /// change-confirmed branch of a user-driven read/clear/remove path, so the
-    /// Mac→iOS→Mac echo can't loop. Session restore / surface rebind paths must
-    /// NOT call this: they reassign ids on churn and would clear a phone banner
-    /// that should persist.
-    ///
-    /// Two lanes share this chokepoint: the instant peer event for a
-    /// live-attached phone, and a silent APNs badge push (the cold lane) so a
-    /// pocketed phone still drops the banner and badge. Both carry the
-    /// authoritative unread count.
-    ///
-    /// The cold lane is sent UNCONDITIONALLY (never gated on live subscribers):
-    /// the push route fans out to every iOS device token registered for the
-    /// user, so one live-attached phone must not starve an offline second
-    /// device of its dismiss. The push is idempotent on a device that already
-    /// handled the live event — removing an already-removed banner is a no-op
-    /// and the badge is an absolute SET — and bursts coalesce in
-    /// ``PhonePushClient/forwardDismissed(ids:badgeCount:)``.
-    private func emitNotificationsDismissed(ids: [String]) {
-        guard !ids.isEmpty else { return }
-        recordDismissTombstones(ids: ids.compactMap { UUID(uuidString: $0) })
-        let unreadCount = indexes.unreadCount
-        // Live lane: nonisolated static fan-out; short-circuits when no phone is
-        // subscribed.
-        // Cold lane: mirror the dismiss through APNs for every registered
-        // device, attached or not (no-op unless phone forwarding is on).
-    }
-
-    /// A user-driven dismiss emit that also carries any stale superseded-banner
-    /// ids the caller drained from ``supersededPhoneDismissBuffer``. Once the
-    /// current notification for a tab/surface is read/cleared/removed, no
-    /// replacement push will ever flush those stragglers (their forward was
-    /// throttled), so they must ride along with the triggering emit or an
-    /// offline phone keeps the stale banner until its next reconcile.
-    private func emitNotificationsDismissed(ids: [String], drainedSuperseded: [String]) {
-        guard !drainedSuperseded.isEmpty else {
-            emitNotificationsDismissed(ids: ids)
-            return
-        }
-        let extra = drainedSuperseded.filter { !ids.contains($0) }
-        emitNotificationsDismissed(ids: ids + extra)
-    }
-
-    /// The last unread count pushed over ``badgeEventTopic``, so the chokepoint
-    /// only emits on real transitions.
-    private var lastEmittedPhoneBadgeCount: Int?
-
-    /// Pushes the authoritative unread count to an attached phone whenever it
-    /// changes. Runs from ``refreshUnreadPresentation()`` — the same chokepoint
-    /// that refreshes the Mac Dock badge — so every mutation lane (markRead,
-    /// markUnread, record, restore, clear) keeps the phone badge correct without
-    /// per-call-site emits. Cheap when nothing is attached (subscriber
-    /// short-circuit inside `emitEvent`).
-    private func emitUnreadBadgeEventIfChanged() {
-        let count = indexes.unreadCount
-        guard count != lastEmittedPhoneBadgeCount else { return }
-        lastEmittedPhoneBadgeCount = count
-    }
-
     private enum AuthorizationRequestOrigin: String {
         case notificationDelivery = "notification_delivery"
         case settingsButton = "settings_button"
@@ -299,10 +186,6 @@ final class TerminalNotificationStore: ObservableObject {
         nativeNotificationDeliveryHooks = NativeNotificationDeliveryHooks(
             userNotificationCenter: userNotificationCenter
         )
-        notificationFeedHistory = NotificationFeedHistoryStore(
-            fileURL: NotificationFeedHistoryStore.defaultFileURL()
-        ) { revision in
-        }
         indexes = Self.buildIndexes(for: notifications)
         userDefaultsObserver = NotificationCenter.default.addUserDefaultsObserver(object: nil) { [weak self] in
             Task { @MainActor [weak self] in
@@ -489,7 +372,6 @@ final class TerminalNotificationStore: ObservableObject {
             manualUnreadSurfaceIdsByOwnerId: manualUnreadSurfaceIdsByOwnerId
         )
         refreshDockBadge()
-        emitUnreadBadgeEventIfChanged()
     }
 
     /// Publishes one per-window Dock surface mutation without rebuilding the
@@ -535,7 +417,6 @@ final class TerminalNotificationStore: ObservableObject {
             notificationMenuSnapshot = nextMenuSnapshot
         }
         refreshDockBadge()
-        emitUnreadBadgeEventIfChanged()
     }
 
     /// Builds the per-workspace unread summaries the sidebar renders. Mirrors
@@ -1081,7 +962,7 @@ final class TerminalNotificationStore: ObservableObject {
         )
 #endif
         // SECURITY: a remote origin (ssh relay) is untrusted text. It gets
-        // display, sound, badge, hooks, and phone forwarding — never a reply affordance
+        // display, sound, badge, and hooks — never a reply affordance
         // that types into a pane, a click action that opens a local path, agent context
         // that hooks treat as trusted identity, or a sound override. Clamped here so no
         // caller can regress it, and hooks are never resolved from a local cwd for it.
@@ -1473,7 +1354,7 @@ final class TerminalNotificationStore: ObservableObject {
         }
         // Workspace mute is an admission gate, not merely an external-delivery
         // preference: it must prevent history, unread projections, commands,
-        // sounds, pane flashes, reordering, and phone forwarding alike.
+        // sounds, pane flashes, and reordering alike.
         guard !isWorkspaceNotificationsMuted(forTabId: request.tabId) else {
             restoreCooldownReservation(cooldownReservation)
             AgentNotificationDeliveryOutcome.muted.publish(
@@ -1595,10 +1476,6 @@ final class TerminalNotificationStore: ObservableObject {
             )
         }
         notifications = updated
-        notificationFeedHistory.record(
-            notification,
-            supersededIDs: Set(idsToClear.compactMap { UUID(uuidString: $0) })
-        )
         commitCooldownReservation(cooldownReservation, at: now)
 #if DEBUG
         cmuxDebugLog(
@@ -1607,13 +1484,6 @@ final class TerminalNotificationStore: ObservableObject {
 #endif
         if !idsToClear.isEmpty {
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: idsToClear)
-            // Decide replacement admission exactly once in the side-effect
-            // chokepoint below. Until then, retain the superseded ids so the
-            // actual queue result determines whether dismissal is immediate or
-            // ordered after the replacement.
-            recordDismissTombstones(
-                ids: idsToClear.compactMap { UUID(uuidString: $0) }
-            )
         }
         deliverNotificationSideEffects(
             notification,
@@ -1729,18 +1599,14 @@ final class TerminalNotificationStore: ObservableObject {
     }
 
     func markRead(id: UUID) {
-        _ = markNotificationFeedRead(ids: [id])
+        markNotificationFeedRead(ids: [id])
     }
 
-    /// Marks chronological-feed records read and mirrors matching active Mac
-    /// notifications through the existing banner, badge, and dismiss-sync path.
-    @discardableResult
-    func markNotificationFeedRead(ids: Set<UUID>) -> Int {
-        let marked = notificationFeedHistory.markRead(ids: ids)
-        guard !ids.isEmpty else { return marked }
+    /// Marks matching active notifications read and withdraws their banners.
+    func markNotificationFeedRead(ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
         var updated = notifications
         var activeIDs: [String] = []
-        var drainedSuperseded: [String] = []
         for index in updated.indices where ids.contains(updated[index].id) && !updated[index].isRead {
             updated[index].isRead = true
             activeIDs.append(updated[index].id.uuidString)
@@ -1749,17 +1615,11 @@ final class TerminalNotificationStore: ObservableObject {
             notifications = updated
             readNotificationObserver?(updated.filter { activeIDs.contains($0.id.uuidString) })
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: activeIDs)
-            emitNotificationsDismissed(
-                ids: activeIDs,
-                drainedSuperseded: drainedSuperseded
-            )
         }
-        return marked
     }
 
     func markRead(forTabId tabId: UUID) {
         inFlightPolicyRequests.discard(forTabId: tabId, surfaceId: nil)
-        notificationFeedHistory.markRead(inWorkspace: tabId)
         var updated = notifications
         var idsToClear: [String] = []
         for index in updated.indices {
@@ -1779,18 +1639,13 @@ final class TerminalNotificationStore: ObservableObject {
         setWorkspaceRestoredUnread(false, forTabId: tabId)
         if !idsToClear.isEmpty {
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: idsToClear)
-            emitNotificationsDismissed(
-                ids: idsToClear
-            )
         }
     }
 
     func markRead(forTabId tabId: UUID, surfaceId: UUID?) {
         inFlightPolicyRequests.discard(forTabId: tabId, surfaceId: surfaceId)
-        notificationFeedHistory.markRead(inWorkspace: tabId, surfaceId: surfaceId)
         var updated = notifications
         var idsToClear: [String] = []
-        var supersededDrained: [String] = []
         for index in updated.indices {
             if updated[index].matches(tabId: tabId, surfaceId: surfaceId),
                !updated[index].isRead {
@@ -1820,7 +1675,6 @@ final class TerminalNotificationStore: ObservableObject {
         }
         if !idsToClear.isEmpty {
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: idsToClear)
-            emitNotificationsDismissed(ids: idsToClear, drainedSuperseded: supersededDrained)
         }
     }
 
@@ -1883,7 +1737,6 @@ final class TerminalNotificationStore: ObservableObject {
             )
         }
         notifications = updated
-        notificationFeedHistory.markUnread(ids: [notification.id])
         return notification.id
     }
 
@@ -1911,7 +1764,6 @@ final class TerminalNotificationStore: ObservableObject {
     }
 
     func markAllRead() {
-        notificationFeedHistory.markAllRead()
         var updated = notifications
         var idsToClear: [String] = []
         var tabIdsToClearPanelUnread = panelDerivedUnreadWorkspaceIds
@@ -1932,9 +1784,6 @@ final class TerminalNotificationStore: ObservableObject {
         clearWorkspaceRestoredUnread()
         if !idsToClear.isEmpty {
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: idsToClear)
-            emitNotificationsDismissed(
-                ids: idsToClear
-            )
         }
     }
 
@@ -1945,13 +1794,10 @@ final class TerminalNotificationStore: ObservableObject {
         updated.removeAll { $0.id == id }
         guard updated.count != originalCount else { return }
         notifications = updated
-        notificationFeedHistory.markRead(ids: [id])
         if let removed {
             clearFocusedReadIndicator(forTabId: removed.tabId, surfaceId: removed.surfaceId)
         }
         removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: [id.uuidString])
-        let supersededDrained: [String] = []
-        emitNotificationsDismissed(ids: [id.uuidString], drainedSuperseded: supersededDrained)
     }
 
     /// Clears the oldest unread agent prompt on a surface when a later hook
@@ -2058,11 +1904,7 @@ final class TerminalNotificationStore: ObservableObject {
         if didChangeNotifications {
             notifications = nextNotifications
         }
-        notificationFeedHistory.reconcileActiveNotifications(nextNotifications)
         let nextIDs = Set(nextNotifications.map(\.id))
-        notificationFeedHistory.markRead(
-            ids: Set(removedIds.compactMap { UUID(uuidString: $0) }).subtracting(nextIDs)
-        )
         clearFocusedReadIndicator(forTabId: tabId)
 
         if didChangeNotifications, !removedIds.isEmpty {
@@ -2119,9 +1961,6 @@ final class TerminalNotificationStore: ObservableObject {
             !restoredUnreadWorkspaceIds.isEmpty else { return }
         let tabIdsToClearPanelUnread = panelDerivedUnreadWorkspaceIds.union(notifications.map(\.tabId))
         let ids = notifications.map { $0.id.uuidString }
-        notificationFeedHistory.markRead(
-            ids: Set(ids.compactMap { UUID(uuidString: $0) })
-        )
         replaceNotificationsForClear([])
         clearWorkspaceManualUnread()
         clearSurfaceManualUnread()
@@ -2156,7 +1995,6 @@ final class TerminalNotificationStore: ObservableObject {
         var updated: [TerminalNotification] = []
         updated.reserveCapacity(notifications.count)
         var idsToClear: [String] = [], indicatorTabIds: Set<UUID> = [tabId]
-        var supersededDrained: [String] = []
         for notification in notifications {
             if notification.matchesClear(tabId: tabId, liveTabId: liveTabId, surfaceId: surfaceId) {
                 idsToClear.append(notification.id.uuidString); indicatorTabIds.insert(notification.tabId)
@@ -2167,9 +2005,6 @@ final class TerminalNotificationStore: ObservableObject {
         guard !idsToClear.isEmpty || hadFocusedReadIndicator ||
             hadRestoredWorkspaceUnread || hadSurfaceManualUnread else { return }
         if !idsToClear.isEmpty {
-            notificationFeedHistory.markRead(
-                ids: Set(idsToClear.compactMap { UUID(uuidString: $0) })
-            )
             replaceNotificationsForClear(updated)
         }
         if surfaceId == nil {
@@ -2184,18 +2019,12 @@ final class TerminalNotificationStore: ObservableObject {
         if !idsToClear.isEmpty {
             CmuxEventBus.shared.publishNotificationCleared(ids: idsToClear, workspaceId: tabIds.count == 1 ? tabId : nil, surfaceId: surfaceId)
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: idsToClear)
-            emitNotificationsDismissed(ids: idsToClear, drainedSuperseded: supersededDrained)
         }
     }
 
     func rebindSurfaceNotifications(fromTabId sourceTabId: UUID, toTabId destinationTabId: UUID, surfaceId: UUID) {
         guard sourceTabId != destinationTabId else { return }
         inFlightPolicyRequests.rebindSurface(fromTabId: sourceTabId, toTabId: destinationTabId, surfaceId: surfaceId)
-        notificationFeedHistory.rebindSurface(
-            fromTabId: sourceTabId,
-            toTabId: destinationTabId,
-            surfaceId: surfaceId
-        )
         var didMoveNotification = false
         let updated = notifications.map { notification -> TerminalNotification in
             guard notification.retargetsToLiveSurfaceOwner,
@@ -2262,18 +2091,12 @@ final class TerminalNotificationStore: ObservableObject {
         setWorkspaceRestoredUnread(false, forTabId: tabId)
         guard !idsToClear.isEmpty || hadFocusedReadIndicator else { return }
         if !idsToClear.isEmpty {
-            notificationFeedHistory.markRead(
-                ids: Set(idsToClear.compactMap { UUID(uuidString: $0) })
-            )
             replaceNotificationsForClear(updated)
         }
         clearFocusedReadIndicator(forTabId: tabId)
         if !idsToClear.isEmpty {
             CmuxEventBus.shared.publishNotificationCleared(ids: idsToClear, workspaceId: tabId, surfaceId: nil)
             removeNotificationRequestsAndReleaseSoundReferences(withIdentifiers: idsToClear)
-            emitNotificationsDismissed(
-                ids: idsToClear
-            )
         }
     }
 

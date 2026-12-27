@@ -1290,7 +1290,6 @@ private let cmuxAuxiliaryWindowIdentifiers: Set<String> = [
     "cmux.bonsplitTabBarDebug",
     "cmux.titlebarLayoutDebug",
     "cmux.devWindowDisplay",
-    "cmux.mobilePairingWindow",
     "cmux.sidebarFooterIconBalanceDebug",
     "cmux.sudo.approval",
 ]
@@ -1812,8 +1811,6 @@ private struct SidebarFooterIconBalanceDebugView: View {
     private var profileIconSize = SidebarFooterProfileIconDebugSettings.defaultSize
     @AppStorage(SidebarFooterProfileDisplayDebugSettings.displayKey)
     private var selectedProfileDisplay = SidebarFooterProfileDisplayDebugSettings.defaultDisplay.rawValue
-    @AppStorage(SidebarFooterMobileIconDebugSettings.sizeKey)
-    private var mobileIconSize = SidebarFooterMobileIconDebugSettings.defaultSize
     @AppStorage(SidebarFooterHelpIconDebugSettings.iconKey)
     private var selectedHelpIcon = SidebarFooterHelpIconDebugSettings.defaultIcon.rawValue
     @AppStorage(SidebarFooterIconButtonDebugSettings.hoverOpacityKey)
@@ -1841,14 +1838,12 @@ private struct SidebarFooterIconBalanceDebugView: View {
 
                 SidebarFooterIconSizeControls(
                     profileSize: $profileIconSize,
-                    mobileSize: $mobileIconSize,
                     helpSize: $selectedPointSize
                 )
 
                 SidebarFooterOpticalBalanceStudy(
                     profileDisplay: selectedProfileDisplay,
                     profileSize: profileIconSize,
-                    mobileSize: mobileIconSize,
                     helpSize: selectedPointSize,
                     helpWeight: SidebarFooterHelpIconDebugWeight(rawValue: selectedWeight)
                         ?? SidebarFooterHelpIconDebugSettings.defaultWeight,
@@ -1860,7 +1855,6 @@ private struct SidebarFooterIconBalanceDebugView: View {
                     hoverOpacity: $hoverOpacity,
                     profileDisplay: selectedProfileDisplay,
                     profileSize: profileIconSize,
-                    mobileSize: mobileIconSize,
                     selectedPointSize: selectedPointSize,
                     selectedWeight: SidebarFooterHelpIconDebugWeight(rawValue: selectedWeight)
                         ?? SidebarFooterHelpIconDebugSettings.defaultWeight
@@ -1872,7 +1866,6 @@ private struct SidebarFooterIconBalanceDebugView: View {
                             variant: variant,
                             profileDisplay: selectedProfileDisplay,
                             profileSize: profileIconSize,
-                            mobileSize: mobileIconSize,
                             isSelected: selectedPointSize == variant.pointSize
                                 && selectedWeight == variant.weight.rawValue,
                             onSelect: {
@@ -1895,7 +1888,6 @@ private struct SidebarFooterIconBalanceDebugView: View {
         selectedProfileIcon = SidebarFooterProfileIconDebugSettings.defaultIcon.rawValue
         selectedProfileDisplay = SidebarFooterProfileDisplayDebugSettings.defaultDisplay.rawValue
         profileIconSize = SidebarFooterProfileIconDebugSettings.defaultSize
-        mobileIconSize = SidebarFooterMobileIconDebugSettings.defaultSize
         selectedHelpIcon = SidebarFooterHelpIconDebugSettings.defaultIcon.rawValue
         hoverOpacity = SidebarFooterIconButtonDebugSettings.defaultHoverOpacity
         blurRadius = SidebarFooterOpticalBalanceDebugSettings.defaultBlurRadius
@@ -2064,7 +2056,6 @@ private struct SidebarFooterIconChoiceControls: View {
 
 private struct SidebarFooterIconSizeControls: View {
     @Binding var profileSize: Double
-    @Binding var mobileSize: Double
     @Binding var helpSize: Double
 
     var body: some View {
@@ -2085,15 +2076,6 @@ private struct SidebarFooterIconSizeControls: View {
                 value: $profileSize,
                 range: 12...20,
                 accessibilityIdentifier: "SidebarFooterProfileSizeSlider"
-            )
-            SidebarFooterIconSizeSlider(
-                title: String(
-                    localized: "debug.sidebarFooterIconBalance.mobileSize",
-                    defaultValue: "Mobile"
-                ),
-                value: $mobileSize,
-                range: 8...18,
-                accessibilityIdentifier: "SidebarFooterMobileSizeSlider"
             )
             SidebarFooterIconSizeSlider(
                 title: String(
@@ -2142,7 +2124,6 @@ private struct SidebarFooterIconSizeSlider: View {
 private struct SidebarFooterOpticalBalanceStudy: View {
     let profileDisplay: String
     let profileSize: Double
-    let mobileSize: Double
     let helpSize: Double
     let helpWeight: SidebarFooterHelpIconDebugWeight
     @Binding var blurRadius: Double
@@ -2193,7 +2174,6 @@ private struct SidebarFooterOpticalBalanceStudy: View {
                 ),
                 profileDisplay: profileDisplay,
                 profileSize: profileSize,
-                mobileSize: mobileSize,
                 helpSize: helpSize,
                 helpWeight: helpWeight,
                 blurRadius: 0,
@@ -2206,7 +2186,6 @@ private struct SidebarFooterOpticalBalanceStudy: View {
                 ),
                 profileDisplay: profileDisplay,
                 profileSize: profileSize,
-                mobileSize: mobileSize,
                 helpSize: helpSize,
                 helpWeight: helpWeight,
                 blurRadius: blurRadius,
@@ -2230,7 +2209,6 @@ private struct SidebarFooterOpticalBalanceRow: View {
     let title: String
     let profileDisplay: String
     let profileSize: Double
-    let mobileSize: Double
     let helpSize: Double
     let helpWeight: SidebarFooterHelpIconDebugWeight
     let blurRadius: Double
@@ -2244,7 +2222,6 @@ private struct SidebarFooterOpticalBalanceRow: View {
             SidebarFooterIconBalanceStrip(
                 profileDisplay: profileDisplay,
                 profileSize: profileSize,
-                mobileSize: mobileSize,
                 helpSize: helpSize,
                 helpWeight: helpWeight,
                 blurRadius: blurRadius,
@@ -2258,7 +2235,6 @@ private struct SidebarFooterIconBalanceControls: View {
     @Binding var hoverOpacity: Double
     let profileDisplay: String
     let profileSize: Double
-    let mobileSize: Double
     let selectedPointSize: Double
     let selectedWeight: SidebarFooterHelpIconDebugWeight
 
@@ -2294,7 +2270,6 @@ private struct SidebarFooterIconBalanceControls: View {
                 SidebarFooterHoverIntensityPreview(
                     profileDisplay: profileDisplay,
                     profileSize: profileSize,
-                    mobileSize: mobileSize,
                     helpPointSize: selectedPointSize,
                     helpWeight: selectedWeight
                 )
@@ -2315,7 +2290,6 @@ private struct SidebarFooterIconBalanceControls: View {
 private struct SidebarFooterHoverIntensityPreview: View {
     let profileDisplay: String
     let profileSize: Double
-    let mobileSize: Double
     let helpPointSize: Double
     let helpWeight: SidebarFooterHelpIconDebugWeight
 
@@ -2331,13 +2305,6 @@ private struct SidebarFooterHoverIntensityPreview: View {
                     profileDisplay: profileDisplay,
                     size: profileSize
                 )
-            }
-            .buttonStyle(SidebarFooterIconButtonStyle())
-            .accessibilityLabel(accessibilityLabel)
-
-            Button(action: {}) {
-                CmuxSystemSymbolImage(systemName: "iphone", pointSize: CGFloat(mobileSize), weight: .medium, tint: Color(nsColor: .secondaryLabelColor))
-                    .frame(width: 22, height: 22)
             }
             .buttonStyle(SidebarFooterIconButtonStyle())
             .accessibilityLabel(accessibilityLabel)
@@ -2361,7 +2328,6 @@ private struct SidebarFooterIconBalanceVariantCard: View {
     let variant: SidebarFooterHelpIconVariant
     let profileDisplay: String
     let profileSize: Double
-    let mobileSize: Double
     let isSelected: Bool
     let onSelect: () -> Void
 
@@ -2378,7 +2344,6 @@ private struct SidebarFooterIconBalanceVariantCard: View {
                 SidebarFooterIconBalanceStrip(
                     profileDisplay: profileDisplay,
                     profileSize: profileSize,
-                    mobileSize: mobileSize,
                     helpSize: variant.pointSize,
                     helpWeight: variant.weight,
                     blurRadius: 0,
@@ -2405,7 +2370,6 @@ private struct SidebarFooterIconBalanceVariantCard: View {
 private struct SidebarFooterIconBalanceStrip: View {
     let profileDisplay: String
     let profileSize: Double
-    let mobileSize: Double
     let helpSize: Double
     let helpWeight: SidebarFooterHelpIconDebugWeight
     let blurRadius: Double
@@ -2418,11 +2382,6 @@ private struct SidebarFooterIconBalanceStrip: View {
                     profileDisplay: profileDisplay,
                     size: profileSize
                 )
-                    .compositingGroup()
-                    .blur(radius: CGFloat(blurRadius))
-            }
-            SidebarFooterBalanceCell(showsGuide: showsCellGuides) {
-                SidebarFooterMobileIconReference(size: mobileSize)
                     .compositingGroup()
                     .blur(radius: CGFloat(blurRadius))
             }
@@ -2477,15 +2436,6 @@ private struct SidebarFooterProfileIconReference: View {
                 ? SidebarFooterButtonMetrics.profilePictureSize
                 : CGFloat(size)
         )
-            .frame(width: 22, height: 22)
-    }
-}
-
-private struct SidebarFooterMobileIconReference: View {
-    let size: Double
-
-    var body: some View {
-        CmuxSystemSymbolImage(systemName: "iphone", pointSize: CGFloat(size), weight: .medium, tint: Color(nsColor: .secondaryLabelColor))
             .frame(width: 22, height: 22)
     }
 }

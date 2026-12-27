@@ -23,7 +23,7 @@ extension CmuxSurfaceTabBarBuiltInAction {
         case .copyProjectRoot: return .projectRoot
         case .copyScreen: return .visibleScreen
         case .newWorkspace, .newAgentChat,
-             .mobileConnect, .newTerminal, .newBrowser, .newSimulator, .splitRight, .splitDown:
+             .newTerminal, .newBrowser, .newSimulator, .splitRight, .splitDown:
             return nil
         }
     }

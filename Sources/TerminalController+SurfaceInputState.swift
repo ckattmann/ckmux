@@ -1,6 +1,5 @@
 import CMUXAgentLaunch
 import CmuxTerminal
-import CMUXMobileCore
 import Foundation
 
 extension TerminalController {

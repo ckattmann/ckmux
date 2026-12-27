@@ -163,18 +163,6 @@ extension TerminalController {
     func controlCanvasZoom( routing: ControlRoutingSelectors, direction: ControlCanvasZoomDirection ) -> ControlCanvasActionResolution { .workspaceNotFound }
     func controlConfigureWorkspaceRemote( params: [String: JSONValue], workspaceID: UUID ) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
     func controlDisconnectWorkspaceRemote( workspaceID: UUID, clearConfiguration: Bool ) -> ControlWorkspaceRemoteResolution { .notConfigured(workspaceID: workspaceID) }
-    func controlMobileChatSessionsDump() -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileDevStackAuthSetToken(_ token: String?) {}
-    func controlMobileHostStatus(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTaskAttachmentUpload( params: [String: JSONValue] ) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalCreate(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalInput(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalMouse(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalPaste(params: [String: JSONValue]) async -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalReplay(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalScroll(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileTerminalViewport(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
-    func controlMobileWorkspaceList(params: [String: JSONValue]) -> ControlCallResult { .err(code: "unsupported", message: "Unavailable in this build", data: nil) }
     func controlReconnectWorkspaceRemote( workspaceID: UUID, surfaceID: UUID? ) -> ControlWorkspaceRemoteResolution { .notConfigured(workspaceID: workspaceID) }
     func controlSidebarApplyRightSidebarRemoteCommand(tokens: [String]) -> ControlSidebarRightSidebarResolution { .failure(message: "Unavailable in this build") }
     func controlSimulatorBeginOperation( routing: ControlRoutingSelectors, operation: ControlSimulatorOperation ) -> ControlSimulatorOperationStartResolution { .unavailable("Unavailable in this build") }

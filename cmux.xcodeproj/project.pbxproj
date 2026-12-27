@@ -16,9 +16,6 @@
 		D0B102010000000000000001 /* AcknowledgmentsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B103010000000000000001 /* AcknowledgmentsWindowController.swift */; };
 		A9E020000000000000000007 /* agent-session-solid in Resources */ = {isa = PBXBuildFile; fileRef = A9E010000000000000000007 /* agent-session-solid */; };
 		06DC4DD731DBDF26D8745640 /* AgentAutoResumeCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C3AC76ACCBE9F64AA3F526 /* AgentAutoResumeCoordinator.swift */; };
-		C7A52E000000000000000002 /* AgentChatEndedTranscriptListabilityCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A52E000000000000000001 /* AgentChatEndedTranscriptListabilityCache.swift */; };
-		C7A53F000000000000000002 /* AgentChatFallbackTranscriptResolutionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A53F000000000000000001 /* AgentChatFallbackTranscriptResolutionCoordinator.swift */; };
-		A6E57A0D0000000000000001 /* AgentChatProseStreamWakeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E57A0D0000000000000002 /* AgentChatProseStreamWakeDriver.swift */; };
 		C7A52D100000000000000012 /* AgentChatSessionRegistry+ChildRuns.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A52D100000000000000011 /* AgentChatSessionRegistry+ChildRuns.swift */; };
 		C8711A000000000000000002 /* AgentChatSessionRegistry+CodexRolloutFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8711A000000000000000001 /* AgentChatSessionRegistry+CodexRolloutFiles.swift */; };
 		C7A52D100000000000000002 /* AgentChatSessionRegistry+Lifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A52D100000000000000001 /* AgentChatSessionRegistry+Lifecycle.swift */; };
@@ -418,7 +415,6 @@
 		C79470010000000000000001 /* CMUXCLI+SocketClientCapability.swift in Sources */ = {isa = PBXBuildFile; fileRef = C79470010000000000000002 /* CMUXCLI+SocketClientCapability.swift */; };
 		D95100000000000000000001 /* CMUXCLI+SocketControlStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95100000000000000000002 /* CMUXCLI+SocketControlStatus.swift */; };
 		A10020000000000000000007 /* CMUXCLI+SurfaceSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10020000000000000000008 /* CMUXCLI+SurfaceSelection.swift */; };
-		A1329C0B0000000000000101 /* CMUXCLI+SurfaceSizing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1329C0B0000000000000001 /* CMUXCLI+SurfaceSizing.swift */; };
 		B6E774493F579BDC8C8BD8C1 /* CMUXCLI+TaskHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 330D98B52CC6A159D363DA42 /* CMUXCLI+TaskHelp.swift */; };
 		C2538001A1B2C3D4E5F60719 /* CMUXCLI+TerminalCreation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2538002A1B2C3D4E5F60719 /* CMUXCLI+TerminalCreation.swift */; };
 		B900002EA1B2C3D4E5F60719 /* CMUXCLI+Themes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B900002CA1B2C3D4E5F60719 /* CMUXCLI+Themes.swift */; };
@@ -473,8 +469,6 @@
 		C12289000000000000000001 /* CmuxMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = C12289000000000000000002 /* CmuxMain.swift */; };
 		2F0C07000000000000000002 /* CmuxMainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0C07000000000000000001 /* CmuxMainWindow.swift */; };
 		D0F7A0000000000000000004 /* CmuxMemoryPressure in Frameworks */ = {isa = PBXBuildFile; productRef = D0F7A0000000000000000002 /* CmuxMemoryPressure */; };
-		799F1BEF876006EEB8CD1035 /* CMUXMobileCore in Frameworks */ = {isa = PBXBuildFile; productRef = EFB18E3B3099DFE2ECA3C263 /* CMUXMobileCore */; };
-		C4B1E0000000000000000003 /* CmuxMobileHost in Frameworks */ = {isa = PBXBuildFile; productRef = C4B1E0000000000000000002 /* CmuxMobileHost */; };
 		CA1F0A01CA1F0A01CA1F0A01 /* CmuxModalAlertPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1F0A02CA1F0A02CA1F0A02 /* CmuxModalAlertPresentation.swift */; };
 		C54860110000000000000001 /* CmuxNavigationResolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = C54860110000000000000002 /* CmuxNavigationResolution.swift */; };
 		C54860120000000000000001 /* CmuxNavigationSurfaceDescriptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C54860120000000000000002 /* CmuxNavigationSurfaceDescriptor.swift */; };
@@ -524,7 +518,6 @@
 		90690100000000000000000C /* CmuxTaskManagerMemoryGroupAttribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90690100000000000000000B /* CmuxTaskManagerMemoryGroupAttribution.swift */; };
 		C750200000000000000000A3 /* CmuxTerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = C750200000000000000000A2 /* CmuxTerminalCore */; };
 		C85390090000000000000001 /* CmuxTerminalCore in Frameworks */ = {isa = PBXBuildFile; productRef = C750200000000000000000A2 /* CmuxTerminalCore */; };
-		A1329A000000000000000102 /* CmuxTerminalSizing in Frameworks */ = {isa = PBXBuildFile; productRef = A1329A000000000000000101 /* CmuxTerminalSizing */; };
 		CFF12E0000000000000000A3 /* CmuxTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = CFF12E0000000000000000A2 /* CmuxTestSupport */; };
 		A5FB1A13 /* CmuxTextActions in Frameworks */ = {isa = PBXBuildFile; productRef = A5FB1A12 /* CmuxTextActions */; };
 		906901000000000000000008 /* CmuxTopMemoryDiagnosticGroupAccumulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 906901000000000000000007 /* CmuxTopMemoryDiagnosticGroupAccumulator.swift */; };
@@ -1002,19 +995,6 @@
 		E15A00000000000000000002 /* NotificationCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15A00000000000000000001 /* NotificationCommands.swift */; };
 		A11E00010000000000000001 /* NotificationDebugEmitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E00010000000000000004 /* NotificationDebugEmitter.swift */; };
 		A11E00010000000000000003 /* NotificationDebugTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E00010000000000000006 /* NotificationDebugTarget.swift */; };
-		C0DEFEF00000000000000001 /* NotificationFeedHistoryInsertionChange.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF00000000000000002 /* NotificationFeedHistoryInsertionChange.swift */; };
-		C0DEFEF10000000000000001 /* NotificationFeedHistoryMutation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF10000000000000002 /* NotificationFeedHistoryMutation.swift */; };
-		C0DEFEF20000000000000001 /* NotificationFeedHistoryMutationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF20000000000000002 /* NotificationFeedHistoryMutationResult.swift */; };
-		C0DEFEF30000000000000001 /* NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF30000000000000002 /* NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner.swift */; };
-		C0DEFEF40000000000000001 /* NotificationFeedHistoryOversizedSnapshotMigrationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF40000000000000002 /* NotificationFeedHistoryOversizedSnapshotMigrationError.swift */; };
-		C0DEFEF50000000000000001 /* NotificationFeedHistoryOversizedSnapshotRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF50000000000000002 /* NotificationFeedHistoryOversizedSnapshotRecovery.swift */; };
-		C0DEFEE30000000000000001 /* NotificationFeedHistoryPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEE30000000000000002 /* NotificationFeedHistoryPersistence.swift */; };
-		C0DEFEE10000000000000001 /* NotificationFeedHistoryRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEE10000000000000002 /* NotificationFeedHistoryRecord.swift */; };
-		C0DEFEF60000000000000001 /* NotificationFeedHistoryRetainedActiveNotificationHeap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF60000000000000002 /* NotificationFeedHistoryRetainedActiveNotificationHeap.swift */; };
-		C0DEFEE20000000000000001 /* NotificationFeedHistorySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEE20000000000000002 /* NotificationFeedHistorySnapshot.swift */; };
-		C0DEFEF70000000000000001 /* NotificationFeedHistorySnapshotHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF70000000000000002 /* NotificationFeedHistorySnapshotHeader.swift */; };
-		C0DEFEE40000000000000001 /* NotificationFeedHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEE40000000000000002 /* NotificationFeedHistoryStore.swift */; };
-		C0DEFEF80000000000000001 /* NotificationFeedHistoryTopLevelSnapshotHeaderScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEFEF80000000000000002 /* NotificationFeedHistoryTopLevelSnapshotHeaderScanner.swift */; };
 		B7F00006 /* NotificationMuteMenuOption.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F00005 /* NotificationMuteMenuOption.swift */; };
 		D78970000000000000000005 /* NotificationReplayRestoreContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78970000000000000000006 /* NotificationReplayRestoreContext.swift */; };
 		D78970000000000000000007 /* NotificationScrollReplayPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78970000000000000000008 /* NotificationScrollReplayPhase.swift */; };
@@ -1600,8 +1580,6 @@
 		C0DE00000000000000000EA3 /* TerminalController+WorkspaceCreateIdempotencyFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000EA2 /* TerminalController+WorkspaceCreateIdempotencyFileStore.swift */; };
 		C0DE00000000000000000EA1 /* TerminalController+WorkspaceCreateIdempotencyPersisting.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000EA0 /* TerminalController+WorkspaceCreateIdempotencyPersisting.swift */; };
 		C0DE00000000000000000D36 /* TerminalController+WorkspaceCreatePreparation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000D35 /* TerminalController+WorkspaceCreatePreparation.swift */; };
-		C0DE00000000000000000D32 /* TerminalController+WorkspaceCreateWorkingDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000D31 /* TerminalController+WorkspaceCreateWorkingDirectory.swift */; };
-		C0DE00000000000000000E93 /* TerminalController+WorkspaceCreateWorkingDirectoryValidationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000E92 /* TerminalController+WorkspaceCreateWorkingDirectoryValidationService.swift */; };
 		A5001007 /* TerminalController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5001019 /* TerminalController.swift */; };
 		C0DE00000000000000000C32 /* TerminalControllerControlCommandContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000C31 /* TerminalControllerControlCommandContext.swift */; };
 		C7A50A000000000000000002 /* TerminalControllerPaneResizeSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A50A000000000000000001 /* TerminalControllerPaneResizeSupport.swift */; };
@@ -2104,9 +2082,6 @@
 		D0B103010000000000000001 /* AcknowledgmentsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/About/AcknowledgmentsWindowController.swift; sourceTree = "<group>"; };
 		A9E010000000000000000007 /* agent-session-solid */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "agent-session-solid"; sourceTree = "<group>"; };
 		E7C3AC76ACCBE9F64AA3F526 /* AgentAutoResumeCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentAutoResumeCoordinator.swift; sourceTree = "<group>"; };
-		C7A52E000000000000000001 /* AgentChatEndedTranscriptListabilityCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentChatEndedTranscriptListabilityCache.swift"; sourceTree = "<group>"; };
-		C7A53F000000000000000001 /* AgentChatFallbackTranscriptResolutionCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentChatFallbackTranscriptResolutionCoordinator.swift"; sourceTree = "<group>"; };
-		A6E57A0D0000000000000002 /* AgentChatProseStreamWakeDriver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentChatProseStreamWakeDriver.swift"; sourceTree = "<group>"; };
 		C7A52D100000000000000011 /* AgentChatSessionRegistry+ChildRuns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentChatSessionRegistry+ChildRuns.swift"; sourceTree = "<group>"; };
 		C8711A000000000000000001 /* AgentChatSessionRegistry+CodexRolloutFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentChatSessionRegistry+CodexRolloutFiles.swift"; sourceTree = "<group>"; };
 		C7A52D100000000000000001 /* AgentChatSessionRegistry+Lifecycle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentChatSessionRegistry+Lifecycle.swift"; sourceTree = "<group>"; };
@@ -2488,7 +2463,6 @@
 		C79470010000000000000002 /* CMUXCLI+SocketClientCapability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+SocketClientCapability.swift"; sourceTree = "<group>"; };
 		D95100000000000000000002 /* CMUXCLI+SocketControlStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+SocketControlStatus.swift"; sourceTree = "<group>"; };
 		A10020000000000000000008 /* CMUXCLI+SurfaceSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+SurfaceSelection.swift"; sourceTree = "<group>"; };
-		A1329C0B0000000000000001 /* CMUXCLI+SurfaceSizing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+SurfaceSizing.swift"; sourceTree = "<group>"; };
 		330D98B52CC6A159D363DA42 /* CMUXCLI+TaskHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+TaskHelp.swift"; sourceTree = "<group>"; };
 		C2538002A1B2C3D4E5F60719 /* CMUXCLI+TerminalCreation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+TerminalCreation.swift"; sourceTree = "<group>"; };
 		B900002CA1B2C3D4E5F60719 /* CMUXCLI+Themes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMUXCLI+Themes.swift"; sourceTree = "<group>"; };
@@ -3032,19 +3006,6 @@
 		E15A00000000000000000001 /* NotificationCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationCommands.swift; sourceTree = "<group>"; };
 		A11E00010000000000000004 /* NotificationDebugEmitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationDebugEmitter.swift; sourceTree = "<group>"; };
 		A11E00010000000000000006 /* NotificationDebugTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationDebugTarget.swift; sourceTree = "<group>"; };
-		C0DEFEF00000000000000002 /* NotificationFeedHistoryInsertionChange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryInsertionChange.swift; sourceTree = "<group>"; };
-		C0DEFEF10000000000000002 /* NotificationFeedHistoryMutation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryMutation.swift; sourceTree = "<group>"; };
-		C0DEFEF20000000000000002 /* NotificationFeedHistoryMutationResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryMutationResult.swift; sourceTree = "<group>"; };
-		C0DEFEF30000000000000002 /* NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner.swift; sourceTree = "<group>"; };
-		C0DEFEF40000000000000002 /* NotificationFeedHistoryOversizedSnapshotMigrationError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryOversizedSnapshotMigrationError.swift; sourceTree = "<group>"; };
-		C0DEFEF50000000000000002 /* NotificationFeedHistoryOversizedSnapshotRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryOversizedSnapshotRecovery.swift; sourceTree = "<group>"; };
-		C0DEFEE30000000000000002 /* NotificationFeedHistoryPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryPersistence.swift; sourceTree = "<group>"; };
-		C0DEFEE10000000000000002 /* NotificationFeedHistoryRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryRecord.swift; sourceTree = "<group>"; };
-		C0DEFEF60000000000000002 /* NotificationFeedHistoryRetainedActiveNotificationHeap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryRetainedActiveNotificationHeap.swift; sourceTree = "<group>"; };
-		C0DEFEE20000000000000002 /* NotificationFeedHistorySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistorySnapshot.swift; sourceTree = "<group>"; };
-		C0DEFEF70000000000000002 /* NotificationFeedHistorySnapshotHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistorySnapshotHeader.swift; sourceTree = "<group>"; };
-		C0DEFEE40000000000000002 /* NotificationFeedHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryStore.swift; sourceTree = "<group>"; };
-		C0DEFEF80000000000000002 /* NotificationFeedHistoryTopLevelSnapshotHeaderScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationFeedHistoryTopLevelSnapshotHeaderScanner.swift; sourceTree = "<group>"; };
 		B7F00005 /* NotificationMuteMenuOption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationMuteMenuOption.swift; sourceTree = "<group>"; };
 		D78970000000000000000006 /* NotificationReplayRestoreContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationReplayRestoreContext.swift; sourceTree = "<group>"; };
 		D78970000000000000000008 /* NotificationScrollReplayPhase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationScrollReplayPhase.swift; sourceTree = "<group>"; };
@@ -3630,8 +3591,6 @@
 		C0DE00000000000000000EA2 /* TerminalController+WorkspaceCreateIdempotencyFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TerminalController+WorkspaceCreateIdempotencyFileStore.swift"; sourceTree = "<group>"; };
 		C0DE00000000000000000EA0 /* TerminalController+WorkspaceCreateIdempotencyPersisting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TerminalController+WorkspaceCreateIdempotencyPersisting.swift"; sourceTree = "<group>"; };
 		C0DE00000000000000000D35 /* TerminalController+WorkspaceCreatePreparation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TerminalController+WorkspaceCreatePreparation.swift"; sourceTree = "<group>"; };
-		C0DE00000000000000000D31 /* TerminalController+WorkspaceCreateWorkingDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TerminalController+WorkspaceCreateWorkingDirectory.swift"; sourceTree = "<group>"; };
-		C0DE00000000000000000E92 /* TerminalController+WorkspaceCreateWorkingDirectoryValidationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TerminalController+WorkspaceCreateWorkingDirectoryValidationService.swift"; sourceTree = "<group>"; };
 		A5001019 /* TerminalController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalController.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000C31 /* TerminalControllerControlCommandContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalControllerControlCommandContext.swift; sourceTree = "<group>"; };
 		C7A50A000000000000000001 /* TerminalControllerPaneResizeSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalControllerPaneResizeSupport.swift; sourceTree = "<group>"; };
@@ -4076,8 +4035,6 @@
 				D0F1A0000000000000000003 /* CmuxFilePreviewCore in Frameworks */,
 				CF00F00000000000000000A3 /* CmuxFoundation in Frameworks */,
 				D0F7A0000000000000000004 /* CmuxMemoryPressure in Frameworks */,
-				799F1BEF876006EEB8CD1035 /* CMUXMobileCore in Frameworks */,
-				C4B1E0000000000000000003 /* CmuxMobileHost in Frameworks */,
 				E3B7A30000000000000000D3 /* CmuxNotifications in Frameworks */,
 				E3B7A30000000000000000F3 /* CmuxPanes in Frameworks */,
 				A5C0DE0000000000000000A3 /* CMUXProjectModel in Frameworks */,
@@ -4092,7 +4049,6 @@
 				C5A1FED100000000000000D1 /* CmuxSwiftRenderUI in Frameworks */,
 				C01E00AA00000000000000A3 /* CmuxSyntaxHighlighting in Frameworks */,
 				C750200000000000000000A3 /* CmuxTerminalCore in Frameworks */,
-				A1329A000000000000000102 /* CmuxTerminalSizing in Frameworks */,
 				CFF12E0000000000000000A3 /* CmuxTestSupport in Frameworks */,
 				A5FB1A13 /* CmuxTextActions in Frameworks */,
 				5E55200000000000000000B3 /* CmuxWindowing in Frameworks */,
@@ -4177,9 +4133,6 @@
 					C7A52D000000000000000001 /* AgentChatSessionRegistry+ObserveScan.swift */,
 					2A3095668372CDEEC7365DEB /* AgentChatSessionRegistry+ProcessExitRetry.swift */,
 					C8711A000000000000000001 /* AgentChatSessionRegistry+CodexRolloutFiles.swift */,
-					C7A52E000000000000000001 /* AgentChatEndedTranscriptListabilityCache.swift */,
-					C7A53F000000000000000001 /* AgentChatFallbackTranscriptResolutionCoordinator.swift */,
-				A6E57A0D0000000000000002 /* AgentChatProseStreamWakeDriver.swift */,
 				ACA7C4A7000000000000000C /* AgentChatTranscriptService.swift */,
 				C7A52F000000000000000001 /* AgentChatTranscriptService+Wire.swift */,
 			);
@@ -5156,8 +5109,6 @@
 				C0DE00000000000000000EA4 /* TerminalController+WorkspaceCreateIdempotencyDefaultsStore.swift */,
 				C0DE00000000000000000EA2 /* TerminalController+WorkspaceCreateIdempotencyFileStore.swift */,
 				C0DE00000000000000000EA0 /* TerminalController+WorkspaceCreateIdempotencyPersisting.swift */,
-				C0DE00000000000000000D31 /* TerminalController+WorkspaceCreateWorkingDirectory.swift */,
-				C0DE00000000000000000E92 /* TerminalController+WorkspaceCreateWorkingDirectoryValidationService.swift */,
 				C0DE00000000000000000D35 /* TerminalController+WorkspaceCreatePreparation.swift */,
 				A17C0A110000000000000002 /* WorkspaceInitialCommandLoginShell.swift */,
 				C0DE00000000000000000C55 /* TerminalController+ControlPaneContext.swift */,
@@ -5392,19 +5343,6 @@
 				B7F100080000000000000002 /* TerminalNotificationArrivalDisposition.swift */,
 				B7F00007 /* TerminalNotificationDeliveryDecision.swift */,
 				B7F00009 /* TerminalNotificationStore+Mute.swift */,
-				C0DEFEF00000000000000002 /* NotificationFeedHistoryInsertionChange.swift */,
-				C0DEFEF10000000000000002 /* NotificationFeedHistoryMutation.swift */,
-				C0DEFEF20000000000000002 /* NotificationFeedHistoryMutationResult.swift */,
-				C0DEFEF30000000000000002 /* NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner.swift */,
-				C0DEFEF40000000000000002 /* NotificationFeedHistoryOversizedSnapshotMigrationError.swift */,
-				C0DEFEF50000000000000002 /* NotificationFeedHistoryOversizedSnapshotRecovery.swift */,
-				C0DEFEE30000000000000002 /* NotificationFeedHistoryPersistence.swift */,
-				C0DEFEE10000000000000002 /* NotificationFeedHistoryRecord.swift */,
-				C0DEFEF60000000000000002 /* NotificationFeedHistoryRetainedActiveNotificationHeap.swift */,
-				C0DEFEF70000000000000002 /* NotificationFeedHistorySnapshotHeader.swift */,
-				C0DEFEE20000000000000002 /* NotificationFeedHistorySnapshot.swift */,
-				C0DEFEE40000000000000002 /* NotificationFeedHistoryStore.swift */,
-				C0DEFEF80000000000000002 /* NotificationFeedHistoryTopLevelSnapshotHeaderScanner.swift */,
 				A5F10000000000000000000C /* TerminalNotification.swift */,
 				D79020000000000000000002 /* TerminalNotification+NavigationSnapshot.swift */,
 				A5C0B1E00000000000000002 /* TerminalNotification+Clipboard.swift */,
@@ -6106,7 +6044,6 @@
 				92580000000000000000000C /* CMUXCLI+RestoreExecution.swift */,
 				E1806D03F61C6E8789D112C5 /* CMUXCLI+RestoreAdmissionTarget.swift */,
 				BC6116026F3AAE9F0065C15D /* CMUXCLI+RestoreLaunchLease.swift */,
-				A1329C0B0000000000000001 /* CMUXCLI+SurfaceSizing.swift */,
 				35D3513BB67E65A937E22D56 /* CMUXCLI+AdmittedRestore.swift */,
 				7C2DBFB8A037113BFB961F9A /* CMUXCLI+RestoreLaunchPayload.swift */,
 				925800000000000000000008 /* CMUXCLI+RestoreRecord.swift */,
@@ -6230,7 +6167,6 @@
 				E58CC6C804601264E14E3FE9 /* CmuxControlSocket */,
 				D0F6A0000000000000000002 /* CmuxAgentDeliveryCore */,
 				5CA7A1060000000000000002 /* CmuxSurfaceCatalogModel */,
-				A1329A000000000000000101 /* CmuxTerminalSizing */,
 				A5001261 /* Bonsplit */,
 
 				AC4A6E7C4A700001AC4A0002 /* CmuxAgentChat */,
@@ -6261,8 +6197,6 @@
 				D0F1A0000000000000000002 /* CmuxFilePreviewCore */,
 				A5FB1A12 /* CmuxTextActions */,
 				CC0DE00000000000000000A2 /* CmuxCore */,
-				EFB18E3B3099DFE2ECA3C263 /* CMUXMobileCore */,
-				C4B1E0000000000000000002 /* CmuxMobileHost */,
 			);
 			productName = cmux;
 			productReference = A5001000 /* cmux.app */;
@@ -6352,7 +6286,6 @@
 			mainGroup = A5001040;
 			packageReferences = (
 				5CA7A1060000000000000001 /* XCLocalSwiftPackageReference "CmuxSurfaceCatalogModel" */,
-				A1329A000000000000000100 /* XCLocalSwiftPackageReference "CmuxTerminalSizing" */,
 				C1A900000000000000000006 /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
 				A5001260 /* XCLocalSwiftPackageReference "bonsplit" */,
 				AC4A6E7C4A700001AC4A0003 /* XCLocalSwiftPackageReference "CmuxAgentChat" */,
@@ -6387,8 +6320,6 @@
 				A5FB1A11 /* XCLocalSwiftPackageReference "CmuxTextActions" */,
 				CC0DE00000000000000000A1 /* XCLocalSwiftPackageReference "CmuxCore" */,
 				D0F6A0000000000000000001 /* XCLocalSwiftPackageReference "CmuxAgentDeliveryCore" */,
-				0C69E6A5FA9B0513E68DF443 /* XCLocalSwiftPackageReference "CMUXMobileCore" */,
-				C4B1E0000000000000000001 /* XCLocalSwiftPackageReference "CmuxMobileHost" */,
 			);
 			productRefGroup = A5001042 /* Products */;
 			projectDirPath = "";
@@ -6554,9 +6485,6 @@
 				D0B102020000000000000001 /* AcknowledgmentsView.swift in Sources */,
 				D0B102010000000000000001 /* AcknowledgmentsWindowController.swift in Sources */,
 				06DC4DD731DBDF26D8745640 /* AgentAutoResumeCoordinator.swift in Sources */,
-					C7A52E000000000000000002 /* AgentChatEndedTranscriptListabilityCache.swift in Sources */,
-				C7A53F000000000000000002 /* AgentChatFallbackTranscriptResolutionCoordinator.swift in Sources */,
-				A6E57A0D0000000000000001 /* AgentChatProseStreamWakeDriver.swift in Sources */,
 					C7A52D100000000000000012 /* AgentChatSessionRegistry+ChildRuns.swift in Sources */,
 					C8711A000000000000000002 /* AgentChatSessionRegistry+CodexRolloutFiles.swift in Sources */,
 					C7A52D100000000000000002 /* AgentChatSessionRegistry+Lifecycle.swift in Sources */,
@@ -7280,19 +7208,6 @@
 				7490C00D7490C00D7490C00D /* NotificationCacheMemoryPressureResponder.swift in Sources */,
 				A11E00010000000000000001 /* NotificationDebugEmitter.swift in Sources */,
 				A11E00010000000000000003 /* NotificationDebugTarget.swift in Sources */,
-				C0DEFEF00000000000000001 /* NotificationFeedHistoryInsertionChange.swift in Sources */,
-				C0DEFEF10000000000000001 /* NotificationFeedHistoryMutation.swift in Sources */,
-				C0DEFEF20000000000000001 /* NotificationFeedHistoryMutationResult.swift in Sources */,
-				C0DEFEF30000000000000001 /* NotificationFeedHistoryOversizedCurrentSnapshotRecordScanner.swift in Sources */,
-				C0DEFEF40000000000000001 /* NotificationFeedHistoryOversizedSnapshotMigrationError.swift in Sources */,
-				C0DEFEF50000000000000001 /* NotificationFeedHistoryOversizedSnapshotRecovery.swift in Sources */,
-				C0DEFEE30000000000000001 /* NotificationFeedHistoryPersistence.swift in Sources */,
-				C0DEFEE10000000000000001 /* NotificationFeedHistoryRecord.swift in Sources */,
-				C0DEFEF60000000000000001 /* NotificationFeedHistoryRetainedActiveNotificationHeap.swift in Sources */,
-				C0DEFEE20000000000000001 /* NotificationFeedHistorySnapshot.swift in Sources */,
-				C0DEFEF70000000000000001 /* NotificationFeedHistorySnapshotHeader.swift in Sources */,
-				C0DEFEE40000000000000001 /* NotificationFeedHistoryStore.swift in Sources */,
-				C0DEFEF80000000000000001 /* NotificationFeedHistoryTopLevelSnapshotHeaderScanner.swift in Sources */,
 				B7F00006 /* NotificationMuteMenuOption.swift in Sources */,
 				D78970000000000000000005 /* NotificationReplayRestoreContext.swift in Sources */,
 				D78970000000000000000007 /* NotificationScrollReplayPhase.swift in Sources */,
@@ -7865,8 +7780,6 @@
 				C0DE00000000000000000EA3 /* TerminalController+WorkspaceCreateIdempotencyFileStore.swift in Sources */,
 				C0DE00000000000000000EA1 /* TerminalController+WorkspaceCreateIdempotencyPersisting.swift in Sources */,
 				C0DE00000000000000000D36 /* TerminalController+WorkspaceCreatePreparation.swift in Sources */,
-				C0DE00000000000000000D32 /* TerminalController+WorkspaceCreateWorkingDirectory.swift in Sources */,
-				C0DE00000000000000000E93 /* TerminalController+WorkspaceCreateWorkingDirectoryValidationService.swift in Sources */,
 				A5001007 /* TerminalController.swift in Sources */,
 				C0DE00000000000000000C32 /* TerminalControllerControlCommandContext.swift in Sources */,
 				C7A50A000000000000000002 /* TerminalControllerPaneResizeSupport.swift in Sources */,
@@ -8416,7 +8329,6 @@
 				C79470010000000000000001 /* CMUXCLI+SocketClientCapability.swift in Sources */,
 				D95100000000000000000001 /* CMUXCLI+SocketControlStatus.swift in Sources */,
 				A10020000000000000000007 /* CMUXCLI+SurfaceSelection.swift in Sources */,
-				A1329C0B0000000000000101 /* CMUXCLI+SurfaceSizing.swift in Sources */,
 				B6E774493F579BDC8C8BD8C1 /* CMUXCLI+TaskHelp.swift in Sources */,
 				C2538001A1B2C3D4E5F60719 /* CMUXCLI+TerminalCreation.swift in Sources */,
 				B900002EA1B2C3D4E5F60719 /* CMUXCLI+Themes.swift in Sources */,
@@ -8817,10 +8729,6 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/macOS/CmuxAgentSessionStore;
 		};
-		0C69E6A5FA9B0513E68DF443 /* XCLocalSwiftPackageReference "CMUXMobileCore" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/Shared/CMUXMobileCore;
-		};
 		A5001260 /* XCLocalSwiftPackageReference "bonsplit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = vendor/bonsplit;
@@ -8948,11 +8856,6 @@
 		A5FB1A11 /* XCLocalSwiftPackageReference "CmuxTextActions" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/macOS/CmuxTextActions;
-		};
-		A1329A000000000000000100 /* XCLocalSwiftPackageReference "CmuxTerminalSizing" */ = {isa = XCLocalSwiftPackageReference; relativePath = Packages/Shared/CmuxTerminalSizing; };
-		C4B1E0000000000000000001 /* XCLocalSwiftPackageReference "CmuxMobileHost" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/macOS/CmuxMobileHost;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -9133,22 +9036,11 @@
 			package = A5FB1A11 /* XCLocalSwiftPackageReference "CmuxTextActions" */;
 			productName = CmuxTextActions;
 		};
-		C4B1E0000000000000000002 /* CmuxMobileHost */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C4B1E0000000000000000001 /* XCLocalSwiftPackageReference "CmuxMobileHost" */;
-			productName = CmuxMobileHost;
-		};
 		A5001261 /* Bonsplit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A5001260 /* XCLocalSwiftPackageReference "bonsplit" */;
 			productName = Bonsplit;
 		};
-		EFB18E3B3099DFE2ECA3C263 /* CMUXMobileCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 0C69E6A5FA9B0513E68DF443 /* XCLocalSwiftPackageReference "CMUXMobileCore" */;
-			productName = CMUXMobileCore;
-		};
-		A1329A000000000000000101 /* CmuxTerminalSizing */ = {isa = XCSwiftPackageProductDependency; package = A1329A000000000000000100 /* XCLocalSwiftPackageReference "CmuxTerminalSizing" */; productName = CmuxTerminalSizing; };
 		C81D9F0E9A75BD99A58D41A6 /* CmuxAppKitSupportUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = C9A2B00000000000000000B1 /* XCLocalSwiftPackageReference "CmuxAppKitSupportUI" */;
