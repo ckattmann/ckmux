@@ -65,4 +65,40 @@ struct AgentSemanticEventMapperTests {
         #expect(AgentSemanticEventMapper.semanticKey("On-Session_End") == "onsessionend")
         #expect(AgentSemanticEventMapper.semanticKey("turn-completion") == "turncompletion")
     }
+
+    @Test(arguments: [
+        ("permission_prompt", "Attention", true, AgentJournalEventKind.approvalRequested),
+        ("idle_prompt", "Waiting", true, .idleObserved),
+        ("agent_completed", "Completed", true, .stateChanged),
+        ("agent_completed", "Attention", true, .stateChanged),
+        ("elicitation_dialog", "Attention", true, .messagePublished),
+        ("some_future_type", "Attention", true, .messagePublished),
+        ("some_future_type", "Attention", false, .stateChanged),
+        ("some_future_type", "Error", true, .errorReported),
+        ("some_future_type", "Completed", true, .stateChanged),
+        (nil, "Attention", true, .messagePublished),
+        (nil, "Attention", false, .stateChanged),
+        (nil, "Permission", true, .approvalRequested),
+        (nil, "Waiting", true, .questionRequested),
+        (nil, "Completed", true, .stateChanged),
+    ] as [(String?, String, Bool, AgentJournalEventKind)])
+    func claudeNotificationKinds(
+        notificationType: String?, cue: String, hasMessage: Bool, expected: AgentJournalEventKind
+    ) throws {
+        let cue = try #require(AgentSemanticEventMapper.ClaudeNotificationCue(rawValue: cue))
+        #expect(mapper.claudeNotificationKind(
+            notificationType: notificationType, cue: cue, hasMessage: hasMessage
+        ) == expected)
+    }
+
+    @Test func deliberatelySilentClaudeNotificationsStaySilent() {
+        #expect(mapper.claudeNotificationKind(
+            notificationType: "idle_prompt", cue: .waiting, hasMessage: true, followsStopFailure: true
+        ) == .stateChanged)
+        #expect(mapper.claudeNotificationKind(
+            notificationType: nil, cue: .waiting, hasMessage: true, suppressesWaitingState: true
+        ) == .stateChanged)
+        #expect(mapper.claudeNotificationReportsTurnProgress(notificationType: "agent_completed", cue: .attention))
+        #expect(!mapper.claudeNotificationReportsTurnProgress(notificationType: "idle_prompt", cue: .completed))
+    }
 }

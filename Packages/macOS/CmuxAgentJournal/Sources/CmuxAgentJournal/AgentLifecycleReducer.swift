@@ -220,4 +220,19 @@ extension AgentJournalEventDraft {
     var sessionStartOwnsSurface: Bool {
         source == "claude"
     }
+
+    /// Whether every turn end is journaled as one plain Stop followed by its
+    /// notification, so a later plain Stop proves the agent ran again.
+    var stopIsSoleTurnCompletion: Bool {
+        source == "claude"
+    }
+
+    /// Detail marking a SessionStart that Claude raises after compacting its context.
+    public static let compactSessionStartDetail = "compact-session-start"
+
+    /// Whether this SessionStart continues the running session (context
+    /// compaction) instead of opening a recovery boundary.
+    var sessionStartContinuesTurn: Bool {
+        kind == .sessionStarted && detail == Self.compactSessionStartDetail
+    }
 }
