@@ -25,12 +25,6 @@ extension Workspace {
 #if DEBUG
             destinationLabel = "insert pane=\(paneId.id.uuidString.prefix(5)) index=\(index.map(String.init) ?? "nil")"
 #endif
-        case .split(let paneId, _, _):
-            targetPane = paneId
-            targetIndex = nil
-#if DEBUG
-            destinationLabel = "insert pane=\(paneId.id.uuidString.prefix(5)) index=nil"
-#endif
         }
 
         #if DEBUG

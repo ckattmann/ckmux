@@ -2,28 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 import AppKit
 
-/// Drop zone positions for creating splits
+/// Drop zone of a pane
 public enum DropZone: Equatable {
     case center
-    case left
-    case right
-    case top
-    case bottom
-
-    var orientation: SplitOrientation? {
-        switch self {
-        case .left, .right: return .horizontal
-        case .top, .bottom: return .vertical
-        case .center: return nil
-        }
-    }
-
-    var insertsFirst: Bool {
-        switch self {
-        case .left, .top: return true
-        default: return false
-        }
-    }
 }
 
 // MARK: - Environment key for portal-hosted views
@@ -79,34 +60,6 @@ private struct PaneDropPlaceholderOverlay: View {
                 y: padding,
                 width: size.width - padding * 2,
                 height: size.height - padding * 2
-            )
-        case .left:
-            return CGRect(
-                x: padding,
-                y: padding,
-                width: size.width / 2 - padding,
-                height: size.height - padding * 2
-            )
-        case .right:
-            return CGRect(
-                x: size.width / 2,
-                y: padding,
-                width: size.width / 2 - padding,
-                height: size.height - padding * 2
-            )
-        case .top:
-            return CGRect(
-                x: padding,
-                y: padding,
-                width: size.width - padding * 2,
-                height: size.height / 2 - padding
-            )
-        case .bottom:
-            return CGRect(
-                x: padding,
-                y: size.height / 2,
-                width: size.width - padding * 2,
-                height: size.height / 2 - padding
             )
         }
     }
@@ -330,64 +283,8 @@ struct UnifiedPaneDropDelegate: DropDelegate {
     @Binding var activeDropZone: DropZone?
     @Binding var dropLifecycle: PaneDropLifecycle
 
-    // Calculate zone based on position within the view
-    private func zoneForLocation(_ location: CGPoint) -> DropZone {
-        let edgeRatio: CGFloat = 0.25
-        let horizontalEdge = max(80, size.width * edgeRatio)
-        let verticalEdge = max(80, size.height * edgeRatio)
-
-        // Check edges first (left/right take priority at corners)
-        if location.x < horizontalEdge {
-            return .left
-        } else if location.x > size.width - horizontalEdge {
-            return .right
-        } else if location.y < verticalEdge {
-            return .top
-        } else if location.y > size.height - verticalEdge {
-            return .bottom
-        } else {
-            return .center
-        }
-    }
-
     private func effectiveZone(for info: DropInfo) -> DropZone {
-        let defaultZone = zoneForLocation(info.location)
-        guard !shouldHandleFileDrop(info, zone: defaultZone) else {
-            return defaultZone
-        }
-        guard let dragSession = controller.tabDragSession else {
-            return defaultZone
-        }
-        guard let adjacentPaneMoveZone = adjacentPaneMoveZone(
-            for: dragSession.tab,
-            sourcePaneId: dragSession.sourcePaneId,
-            defaultZone: defaultZone
-        ) else {
-            return defaultZone
-        }
-        return adjacentPaneMoveZone
-    }
-
-    private func adjacentPaneMoveZone(
-        for draggedTab: TabItem,
-        sourcePaneId: PaneID,
-        defaultZone: DropZone
-    ) -> DropZone? {
-        guard draggedTab.kind == "terminal",
-              sourcePaneId != pane.id else {
-            return nil
-        }
-        if defaultZone == .left,
-           bonsplitController.adjacentPane(to: sourcePaneId, direction: .right) == pane.id {
-            // Preserve the outer edge as a split affordance while treating the shared edge
-            // between adjacent panes as "drop into this pane".
-            return .center
-        }
-        if defaultZone == .right,
-           bonsplitController.adjacentPane(to: sourcePaneId, direction: .left) == pane.id {
-            return .center
-        }
-        return nil
+        .center
     }
 
     func performDrop(info: DropInfo) -> Bool {
@@ -440,10 +337,10 @@ struct UnifiedPaneDropDelegate: DropDelegate {
         }
 
         if info.hasItemsConforming(to: [.tabTransfer]) {
-            guard let transfer = resolveTransfer(),
-                  let destination = destination(for: zone) else {
+            guard let transfer = resolveTransfer() else {
                 return false
             }
+            let destination = destination(for: zone)
 
             let request = BonsplitController.ExternalTabDropRequest(
                 tabId: transfer.tab.id,
@@ -494,28 +391,6 @@ struct UnifiedPaneDropDelegate: DropDelegate {
             } else {
                 handled = true
             }
-        } else if let orientation = zone.orientation {
-#if DEBUG
-            dlog(
-                "pane.drop.splitRequest targetPane=\(pane.id.id.uuidString.prefix(5)) " +
-                "sourcePane=\(sourcePaneId.id.uuidString.prefix(5)) zone=\(zone) " +
-                "orientation=\(orientation) insertFirst=\(zone.insertsFirst ? 1 : 0) " +
-                "draggedTab=\(draggedTab.id.uuidString.prefix(5))"
-            )
-#endif
-            let newPaneId = bonsplitController.splitPane(
-                pane.id,
-                orientation: orientation,
-                movingTab: TabID(id: draggedTab.id),
-                insertFirst: zone.insertsFirst
-            )
-#if DEBUG
-            dlog(
-                "pane.drop.splitResult targetPane=\(pane.id.id.uuidString.prefix(5)) " +
-                "newPane=\(newPaneId?.id.uuidString.prefix(5) ?? "nil")"
-            )
-#endif
-            handled = newPaneId != nil
         } else {
             handled = false
         }
@@ -708,20 +583,12 @@ struct UnifiedPaneDropDelegate: DropDelegate {
 
     private func destination(
         for zone: DropZone
-    ) -> BonsplitController.ExternalTabDropRequest.Destination? {
-        if zone == .center {
-            return .insert(targetPane: pane.id, targetIndex: nil)
-        }
-        guard let orientation = zone.orientation else { return nil }
-        return .split(
-            targetPane: pane.id,
-            orientation: orientation,
-            insertFirst: zone.insertsFirst
-        )
+    ) -> BonsplitController.ExternalTabDropRequest.Destination {
+        .insert(targetPane: pane.id, targetIndex: nil)
     }
 
     private func performFileDrop(info: DropInfo, zone: DropZone) -> Bool {
-        guard let destination = destination(for: zone) else { return false }
+        let destination = destination(for: zone)
         let urls = fileURLs(from: info)
         guard !urls.isEmpty else { return false }
 
@@ -729,10 +596,7 @@ struct UnifiedPaneDropDelegate: DropDelegate {
             return handler(BonsplitController.ExternalFileDropRequest(urls: urls, destination: destination))
         }
 
-        if case .insert = destination {
-            return controller.onFileDrop?(urls, pane.id) ?? false
-        }
-        return false
+        return controller.onFileDrop?(urls, pane.id) ?? false
     }
 
     private func fileURLs(from info: DropInfo) -> [URL] {

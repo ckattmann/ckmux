@@ -38,7 +38,6 @@ struct TmuxWorkspacePaneOverlayStateBuilder {
             LayoutSnapshot(containerFrame: $0.containerFrame, panes: $0.panes,
                            focusedPaneId: $0.focusedPaneId, timestamp: 0)
         }
-        result.isZoomed = workspace.bonsplitController.isSplitZoomed
         if let focusedPaneId = layout?.focusedPaneId,
            let focusedPane = layout?.panes.first(where: { $0.paneId == focusedPaneId }),
            let selected = focusedPane.selectedTabId.flatMap(UUID.init(uuidString:)) {
@@ -201,16 +200,9 @@ struct TmuxWorkspacePaneOverlayStateBuilder {
             paneId: workspace.paneId(forPanelId: panelId)
         )
         let exactRect = contentView.flatMap { ContentView.tmuxWorkspacePaneExactRect(for: panel, in: $0) }
-        let isSplitZoomed = workspace.bonsplitController.isSplitZoomed
-        // Bonsplit's zoomed container covers the visible pane; hosted terminal
-        // views can include a tab-chrome offset during the zoom transition.
         return WorkspaceContentView.tmuxPaneOverlayGeometry.preferredWindowOverlayRect(
             exactRect: exactRect,
-            paneRect: paneRect,
-            isSplitZoomed: isSplitZoomed,
-            zoomedContainerRect: isSplitZoomed
-                ? WorkspaceContentView.tmuxPaneOverlayGeometry.zoomedWindowOverlayRect(layoutSnapshot: layoutSnapshot)
-                : nil
+            paneRect: paneRect
         )
     }
 }

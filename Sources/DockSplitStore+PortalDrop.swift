@@ -59,7 +59,7 @@ extension DockSplitStore {
         guard let launch = entry.resumeLaunch else { return false }
         let paneId: PaneID
         switch destination {
-        case .insert(let pane, _), .split(let pane, _, _): paneId = pane
+        case .insert(let pane, _): paneId = pane
         }
         noteKeyboardFocusIntent(window: NSApp.keyWindow ?? NSApp.mainWindow)
         guard let panelId = newSurface(
@@ -96,13 +96,6 @@ extension DockSplitStore {
                 filePaths: filePaths,
                 focus: true,
                 targetIndex: index
-            ).isEmpty
-
-        case .split(let paneId, _, _):
-            return !openFilePreviewSurfaces(
-                inPane: paneId,
-                filePaths: filePaths,
-                focus: true
             ).isEmpty
         }
     }

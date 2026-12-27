@@ -232,8 +232,6 @@ extension AppDelegate {
         switch destination {
         case .insert(let pane, let index):
             return (pane, index)
-        case .split(let pane, _, _):
-            return (pane, nil)
         }
     }
 

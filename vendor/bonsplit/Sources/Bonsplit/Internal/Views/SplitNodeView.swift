@@ -1,21 +1,16 @@
 import SwiftUI
 import AppKit
 
-/// Recursively renders a split node (pane or split)
+/// Renders a pane node
 struct SplitNodeView<Content: View, EmptyContent: View>: View {
     @Environment(SplitViewController.self) private var controller
 
     let node: SplitNode
     let contentBuilder: (TabItem, PaneID) -> Content
     let emptyPaneBuilder: (PaneID) -> EmptyContent
-    let appearance: BonsplitConfiguration.Appearance
-    let dividerPositionRange: ClosedRange<CGFloat>
     var showSplitButtons: Bool = true
     var tabBarVisibility: TabBarVisibility = .always
     var contentViewLifecycle: ContentViewLifecycle = .recreateOnSwitch
-    var onGeometryChange: ((_ isDragging: Bool) -> Void)?
-    var enableAnimations: Bool = true
-    var animationDuration: Double = 0.15
 
     var body: some View {
         switch node {
@@ -29,22 +24,6 @@ struct SplitNodeView<Content: View, EmptyContent: View>: View {
                 tabBarVisibility: tabBarVisibility,
                 contentViewLifecycle: contentViewLifecycle
             )
-
-        case .split(let splitState):
-            SplitContainerView(
-                splitState: splitState,
-                controller: controller,
-                appearance: appearance,
-                dividerPositionRange: dividerPositionRange,
-                contentBuilder: contentBuilder,
-                emptyPaneBuilder: emptyPaneBuilder,
-                showSplitButtons: showSplitButtons,
-                tabBarVisibility: tabBarVisibility,
-                contentViewLifecycle: contentViewLifecycle,
-                onGeometryChange: onGeometryChange,
-                enableAnimations: enableAnimations,
-                animationDuration: animationDuration
-            )
         }
     }
 }
@@ -52,7 +31,7 @@ struct SplitNodeView<Content: View, EmptyContent: View>: View {
 /// NSHostingView subclass that refuses to act as a window-drag handle.
 ///
 /// Bonsplit nests SwiftUI panes inside their own `NSHostingController` instances
-/// (via `SinglePaneWrapper` and `SplitContainerView.makeHostingController`).
+/// (via `SinglePaneWrapper`).
 /// The default `NSHostingView` returned by `NSHostingController.view` inherits the
 /// AppKit default of `mouseDownCanMoveWindow == true` when the view appears opaque.
 /// In `presentationMode == "minimal"` (where the window has no titlebar drag region)
@@ -80,14 +59,6 @@ class PaneDragContainerView: NSView {
     // Mirror the override on `NonDraggableHostingView` so AppKit cannot grab a window
     // drag from this container either, even before the click reaches the inner hosting
     // view. See `NonDraggableHostingView` for the full rationale.
-    override var mouseDownCanMoveWindow: Bool { false }
-}
-
-/// Bare container used by `SplitContainerView` to back NSSplitView arranged subviews.
-/// Like `PaneDragContainerView`, this exists purely to suppress AppKit window-drag
-/// intent so split-pane tab clicks are not consumed by drag detection in minimal mode.
-final class SplitArrangedContainerView: NSView {
-    override var isOpaque: Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
 }
 
@@ -139,8 +110,7 @@ struct SinglePaneWrapper<Content: View, EmptyContent: View>: NSViewRepresentable
             // publishes its SwiftUI content's ideal size as intrinsic-size
             // constraints, and that pressure propagates up the fitting-size
             // chain to whatever sizes itself from content — including a
-            // window that tracks its content's ideal. (Same reasoning as
-            // makeHostingController in SplitContainerView.)
+            // window that tracks its content's ideal.
             hostingController.sizingOptions = []
         }
         hostingController.view.translatesAutoresizingMaskIntoConstraints = false
@@ -165,7 +135,7 @@ struct SinglePaneWrapper<Content: View, EmptyContent: View>: NSViewRepresentable
         return containerView
     }
 
-    // Space-filling, like SplitContainerView: a pane renders in whatever
+    // Space-filling: a pane renders in whatever
     // space its container gives it and must never answer an unspecified
     // proposal with a content-derived size.
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {

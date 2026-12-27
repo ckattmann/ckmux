@@ -1,19 +1,16 @@
 import SwiftUI
 
-/// Main container view that renders the entire split tree (internal implementation)
+/// Main container view that renders the root pane (internal implementation)
 struct SplitViewContainer<Content: View, EmptyContent: View>: View {
     @Environment(SplitViewController.self) private var controller
 
     let contentBuilder: (TabItem, PaneID) -> Content
     let emptyPaneBuilder: (PaneID) -> EmptyContent
     let appearance: BonsplitConfiguration.Appearance
-    let dividerPositionRange: ClosedRange<CGFloat>
     var showSplitButtons: Bool = true
     var tabBarVisibility: TabBarVisibility = .always
     var contentViewLifecycle: ContentViewLifecycle = .recreateOnSwitch
-    var onGeometryChange: ((_ isDragging: Bool) -> Void)?
-    var enableAnimations: Bool = true
-    var animationDuration: Double = 0.15
+    var onGeometryChange: (() -> Void)?
 
     var body: some View {
         GeometryReader { geometry in
@@ -35,24 +32,18 @@ struct SplitViewContainer<Content: View, EmptyContent: View>: View {
         // Get frame in global coordinate space
         let frame = geometry.frame(in: .global)
         controller.containerFrame = frame
-        onGeometryChange?(false)  // Container resize is not a drag
+        onGeometryChange?()
     }
 
     @ViewBuilder
     private var splitNodeContent: some View {
-        let nodeToRender = controller.zoomedNode ?? controller.rootNode
         SplitNodeView(
-            node: nodeToRender,
+            node: controller.rootNode,
             contentBuilder: contentBuilder,
             emptyPaneBuilder: emptyPaneBuilder,
-            appearance: appearance,
-            dividerPositionRange: dividerPositionRange,
             showSplitButtons: showSplitButtons,
             tabBarVisibility: tabBarVisibility,
-            contentViewLifecycle: contentViewLifecycle,
-            onGeometryChange: onGeometryChange,
-            enableAnimations: enableAnimations,
-            animationDuration: animationDuration
+            contentViewLifecycle: contentViewLifecycle
         )
     }
 }

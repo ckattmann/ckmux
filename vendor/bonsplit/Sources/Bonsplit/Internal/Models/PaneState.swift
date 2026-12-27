@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// State for a single pane (leaf node in the split tree)
+/// State for a single pane
 @Observable
 final class PaneState: Identifiable {
     let id: PaneID

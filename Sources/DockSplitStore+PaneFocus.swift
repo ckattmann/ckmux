@@ -194,16 +194,11 @@ extension DockSplitStore {
 
     func collapseToSingleEmptyPane() {
         guard let rootPane = bonsplitController.allPaneIds.first else { return }
-        for paneId in bonsplitController.allPaneIds where paneId != rootPane {
-            _ = bonsplitController.closePane(paneId)
-        }
         bonsplitController.focusPane(rootPane)
     }
 
     func paneIsRenderedInVisibleDock(_ paneId: PaneID) -> Bool {
-        guard isVisibleInUI else { return false }
-        guard let zoomedPaneId = bonsplitController.zoomedPaneId else { return true }
-        return zoomedPaneId == paneId
+        isVisibleInUI
     }
 
     func panelIsSelectedInVisibleDockPane(_ panelId: UUID) -> Bool {
@@ -281,31 +276,6 @@ extension DockSplitStore {
         }
     }
 
-    func splitTabBarDividerDragDidBegin(_ controller: BonsplitController) {
-        TerminalWindowPortalRegistry.beginInteractiveGeometryResize(
-            owner: controller,
-            in: terminalResizeInteractionWindow()
-        )
-    }
-
-    func splitTabBarDividerDragDidEnd(_ controller: BonsplitController) {
-        TerminalWindowPortalRegistry.endInteractiveGeometryResize(owner: controller)
-    }
-
-    private func terminalResizeInteractionWindow() -> NSWindow? {
-        if let eventWindow = TerminalWindowPortalRegistry.pointerEventWindow() { return eventWindow }
-        if let hostedWindow = panels.values.lazy.compactMap({ panel in
-            (panel as? TerminalPanel)?.hostedView.window
-        }).first {
-            return hostedWindow
-        }
-        // Programmatic divider-session notifications (and deterministic tests)
-        // can arrive after the portal host has been detached but while the
-        // Dock still owns the active key window. Keep the resize transaction
-        // scoped to that current window instead of silently dropping it.
-        return NSApp.keyWindow ?? NSApp.mainWindow
-    }
-
     func splitTabBar(_ controller: BonsplitController, didSelectTab tab: Bonsplit.Tab, inPane pane: PaneID) {
         applyDockSelection(tabId: tab.id, inPane: pane)
     }
@@ -327,17 +297,7 @@ extension DockSplitStore {
         fromPane source: PaneID,
         toPane destination: PaneID
     ) {
-        // Bonsplit auto-closes an emptied source pane during a cross-pane move
-        // without emitting `didClosePane`, so this callback must reconcile the
-        // full ownership snapshot.
         synchronizeOwnedPaneIds(with: controller)
-        // Some Bonsplit paths retain an emptied source pane when a programmatic
-        // move completes. Keep Dock ownership aligned with the visible split
-        // tree by closing that pane explicitly once the move has landed.
-        if controller.tabs(inPane: source).isEmpty,
-           controller.allPaneIds.contains(source) {
-            _ = controller.closePane(source)
-        }
         let movedPanel = panel(for: tab.id)
         (movedPanel as? TerminalPanel)?.recordPortalHostOwnershipChange()
         if let movedPanel {

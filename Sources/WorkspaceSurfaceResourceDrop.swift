@@ -3,11 +3,8 @@ import CmuxSurfaceCatalogModel
 import Foundation
 
 extension SurfaceDestination {
-    /// The catalog destination for a Bonsplit drop into `workspaceID`. Mirrors how
-    /// `Workspace.handleSessionDrop` reads the same destination: a horizontal split
-    /// is left/right and a vertical one up/down, with `insertFirst` meaning the new
-    /// pane goes on the first (left/top) side; an insert becomes a tab in the pane at
-    /// the requested index.
+    /// The catalog destination for a Bonsplit drop into `workspaceID`: a tab in
+    /// the pane at the requested index.
     static func dropDestination(
         workspaceID: UUID,
         destination: BonsplitController.ExternalTabDropRequest.Destination
@@ -15,13 +12,6 @@ extension SurfaceDestination {
         switch destination {
         case .insert(let paneID, let index):
             return .tab(workspaceID: workspaceID, paneID: paneID.id.uuidString, index: index)
-        case .split(let paneID, let orientation, let insertFirst):
-            let direction: SurfaceSplitDirection
-            switch orientation {
-            case .horizontal: direction = insertFirst ? .left : .right
-            case .vertical: direction = insertFirst ? .up : .down
-            }
-            return .split(workspaceID: workspaceID, paneID: paneID.id.uuidString, direction: direction)
         }
     }
 }

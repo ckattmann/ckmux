@@ -3166,10 +3166,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         var appearance = BonsplitConfiguration.Appearance(
             tabBarHeight: WindowChromeMetrics.bonsplitTabBarHeight,
             tabTitleFontSize: tabTitleFontSize,
-            dividerHitExpansion: PortalSplitDividerRegion.dividerHitExpansion,
             splitButtonBackdropEffect: Self.bonsplitSplitButtonBackdropEffect(),
             splitButtonTooltips: Self.currentSplitButtonTooltips(),
-            enableAnimations: false,
             chromeColors: chromeColors,
             usesSharedBackdrop: sharesWindowBackdrop
         )
@@ -3324,9 +3322,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             tabTitleFontSize: initialGhosttyConfig.surfaceTabBarFontSize
         )
         let config = BonsplitConfiguration(
-            allowSplits: false,
             allowCloseTabs: !CloseTabWarningStore(defaults: closeTabWarningDefaults).hidesTabCloseButton,
-            allowCloseLastPane: false,
             allowTabReordering: true,
             allowCrossPaneTabMove: true,
             autoCloseEmptyPanes: true,
@@ -7688,7 +7684,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // the terminal window portal float them at stale frames (chromeless
         // slivers). Offscreen clipping of the selected tabs is the canvas
         // viewport's job.
-        let renderedPaneIds = bonsplitController.zoomedPaneId.map { [$0] } ?? bonsplitController.allPaneIds
+        let renderedPaneIds = bonsplitController.allPaneIds
         var visiblePanelIds: Set<UUID> = []
         let focusedPanelForFallback = focusedPanelId.flatMap { panelId in
             panels[panelId] == nil ? nil : panelId
@@ -7939,7 +7935,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         guard let launch = entry.resumeLaunch else { return false }
         let paneId: PaneID
         switch destination {
-        case .insert(let pane, _), .split(let pane, _, _): paneId = pane
+        case .insert(let pane, _): paneId = pane
         }
         let panel = newTerminalSurface(
             inPane: paneId,
@@ -7966,7 +7962,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         let index: Int?
         switch request.destination {
         case .insert(let pane, let targetIndex): (paneId, index) = (pane, targetIndex)
-        case .split(let pane, _, _): (paneId, index) = (pane, nil)
         }
         return !openFileSurfaces(
             inPane: paneId,
@@ -9152,8 +9147,6 @@ extension Workspace: BonsplitDelegate {
             }
         case .moveToNewWorkspace:
             _ = AppDelegate.shared?.moveBonsplitTabToNewWorkspace(tabId: tab.id.uuid, focus: true, focusWindow: false)
-        case .moveToLeftPane, .moveToRightPane:
-            break
         case .newTerminalToRight:
             createTerminalToRight(of: tab.id, inPane: pane)
         case .toggleAudioMute:
@@ -9168,18 +9161,12 @@ extension Workspace: BonsplitDelegate {
         case .markAsUnread:
             guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
             markPanelUnread(panelId)
-        case .toggleZoom:
-            break
         case .toggleFullWidthTab:
             guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
             toggleFullWidthTabMode(panelId: panelId)
         case .disconnectRemote:
             break
         case .forkConversation,
-             .forkConversationRight,
-             .forkConversationLeft,
-             .forkConversationTop,
-             .forkConversationBottom,
              .forkConversationNewTab,
              .forkConversationNewWorkspace:
             handleForkConversationContextAction(action, for: tab, inPane: pane)

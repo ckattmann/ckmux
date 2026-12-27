@@ -46,15 +46,12 @@ public struct BonsplitView<Content: View, EmptyContent: View>: View {
                 emptyPaneBuilder(PaneID(id: internalPaneId.id))
             },
             appearance: controller.configuration.appearance,
-            dividerPositionRange: controller.configuration.dividerPositionRange,
-            showSplitButtons: controller.configuration.allowSplits && controller.configuration.appearance.showSplitButtons,
+            showSplitButtons: controller.configuration.appearance.showSplitButtons,
             tabBarVisibility: controller.configuration.tabBarVisibility,
             contentViewLifecycle: controller.configuration.contentViewLifecycle,
-            onGeometryChange: { [weak controller] isDragging in
-                controller?.notifyGeometryChange(isDragging: isDragging)
-            },
-            enableAnimations: controller.configuration.appearance.enableAnimations,
-            animationDuration: controller.configuration.appearance.animationDuration
+            onGeometryChange: { [weak controller] in
+                controller?.notifyGeometryChange()
+            }
         )
         .environment(controller)
         .environment(controller.internalController)

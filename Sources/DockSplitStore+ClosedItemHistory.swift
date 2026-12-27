@@ -55,52 +55,6 @@ extension DockSplitStore {
         closedItemHistoryStore.push(.panel(entry))
     }
 
-    func stageDockClosedPaneHistory(
-        _ paneId: PaneID,
-        tabIds: Set<TabID>
-    ) {
-        let paneTabs = bonsplitController.tabs(inPane: paneId)
-        let tabs = paneTabs.filter { tabIds.contains($0.id) }
-        for tab in tabs {
-            closeHistoryEligibleDockTabIds.remove(tab.id)
-            pendingClosedPanelHistoryEntries.removeValue(
-                forKey: tab.id
-            )
-        }
-        let agentIndex = dockClosedPanelAgentIndex(for: tabs)
-        let entries: [ClosedPanelHistoryEntry] =
-            paneTabs.enumerated().compactMap { tabIndex, tab in
-                guard tabIds.contains(tab.id) else { return nil }
-                return dockClosedPanelHistoryEntry(
-                    tabId: tab.id,
-                    inPane: paneId,
-                    tabIndex: tabIndex,
-                    paneTabs: paneTabs,
-                    restorableAgentIndex: agentIndex
-                )
-            }
-        if entries.isEmpty {
-            pendingClosedPaneHistoryEntries.removeValue(
-                forKey: paneId.id
-            )
-        } else {
-            pendingClosedPaneHistoryEntries[paneId.id] = entries
-        }
-    }
-
-    func discardDockClosedPaneHistory(_ paneId: PaneID) {
-        pendingClosedPaneHistoryEntries.removeValue(forKey: paneId.id)
-    }
-
-    func commitDockClosedPaneHistory(_ paneId: PaneID) {
-        let entries =
-            pendingClosedPaneHistoryEntries.removeValue(forKey: paneId.id)
-            ?? []
-        for entry in entries {
-            closedItemHistoryStore.push(.panel(entry))
-        }
-    }
-
     @discardableResult
     func reopenMostRecentlyClosedPanel() -> Bool {
         closedItemHistoryStore.restoreFirstRestorable(

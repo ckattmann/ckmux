@@ -231,7 +231,7 @@ extension DockSplitStore {
 
     private func selectedVisibleDockPortalPanels() -> [any Panel] {
         guard isVisibleInUI else { return [] }
-        let paneIds = bonsplitController.zoomedPaneId.map { [$0] } ?? bonsplitController.allPaneIds
+        let paneIds = bonsplitController.allPaneIds
         return paneIds.compactMap { paneId in
             guard let tabId = bonsplitController.selectedTab(inPane: paneId)?.id else { return nil }
             return panel(for: tabId)

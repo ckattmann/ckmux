@@ -91,14 +91,7 @@ extension DockSplitStore {
         case .toggleFullWidthTab:
             _ = toggleDockFullWidthTab(panelId: panelId)
         case .disconnectRemote,
-             .moveToLeftPane,
-             .moveToRightPane,
-             .toggleZoom,
              .forkConversation,
-             .forkConversationRight,
-             .forkConversationLeft,
-             .forkConversationTop,
-             .forkConversationBottom,
              .forkConversationNewTab,
              .forkConversationNewWorkspace,
              // Dock terminals are local and never carry shared-terminal

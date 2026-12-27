@@ -10150,10 +10150,10 @@ final class GhosttySurfaceScrollView: NSView {
         dropZoneOverlayAnimator.hideImmediately()
 
         if useDeferredPath {
-            pendingDropZone = .left
+            pendingDropZone = .center
             synchronizeGeometryAndContent()
         } else {
-            setDropZoneOverlay(zone: .left)
+            setDropZoneOverlay(zone: .center)
         }
 
         let after = Self.dropOverlayShowCounts[surfaceId, default: 0]

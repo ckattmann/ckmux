@@ -770,12 +770,8 @@ struct TabContextMenuState {
     let canCloseToRight: Bool
     let canCloseOthers: Bool
     let canMoveToNewWorkspace: Bool
-    let canMoveToLeftPane: Bool
-    let canMoveToRightPane: Bool
     let forkConversationDefaultAction: TabContextAction
-    let isZoomed: Bool
     let isFullWidthTabMode: Bool
-    let hasSplits: Bool
     let shortcuts: [TabContextAction: KeyboardShortcut]
     var canDisconnectRemote: Bool = false
     /// Shared-terminal presence; non-nil adds the terminal-size menu section.
@@ -801,12 +797,8 @@ struct TabContextMenuState {
         canCloseToRight: Bool,
         canCloseOthers: Bool,
         canMoveToNewWorkspace: Bool,
-        canMoveToLeftPane: Bool,
-        canMoveToRightPane: Bool,
         forkConversationDefaultAction: TabContextAction,
-        isZoomed: Bool,
         isFullWidthTabMode: Bool = false,
-        hasSplits: Bool,
         shortcuts: [TabContextAction: KeyboardShortcut],
         canDisconnectRemote: Bool = false,
         presence: TabPresence? = nil
@@ -822,12 +814,8 @@ struct TabContextMenuState {
         self.canCloseToRight = canCloseToRight
         self.canCloseOthers = canCloseOthers
         self.canMoveToNewWorkspace = canMoveToNewWorkspace
-        self.canMoveToLeftPane = canMoveToLeftPane
-        self.canMoveToRightPane = canMoveToRightPane
         self.forkConversationDefaultAction = forkConversationDefaultAction
-        self.isZoomed = isZoomed
         self.isFullWidthTabMode = isFullWidthTabMode
-        self.hasSplits = hasSplits
         self.shortcuts = shortcuts
         self.canDisconnectRemote = canDisconnectRemote
         self.presence = presence
@@ -866,12 +854,8 @@ struct TabContextMenuState {
             canCloseToRight: canCloseToRight,
             canCloseOthers: canCloseOthers,
             canMoveToNewWorkspace: controller.allTabIds.count > 1,
-            canMoveToLeftPane: controller.adjacentPane(to: pane.id, direction: .left) != nil,
-            canMoveToRightPane: controller.adjacentPane(to: pane.id, direction: .right) != nil,
             forkConversationDefaultAction: controller.tabContextForkConversationDefaultActionProvider?(TabID(id: tab.id), pane.id) ?? .defaultForkConversationDestination,
-            isZoomed: splitViewController.zoomedPaneId == pane.id,
             isFullWidthTabMode: pane.isFullWidthTabMode,
-            hasSplits: splitViewController.rootNode.allPaneIds.count > 1,
             shortcuts: controller.contextMenuShortcuts,
             canDisconnectRemote: controller.tabContextDisconnectRemoteAvailabilityProvider?(TabID(id: tab.id), pane.id) ?? false,
             presence: tab.presence
@@ -1418,7 +1402,6 @@ struct TabBarView: View {
         fillsWidth: Bool? = nil
     ) -> some View {
         let tabFillsWidth = fillsWidth ?? fillsTabsToWidth
-        let showsZoomIndicator = splitViewController.zoomedPaneId == pane.id && pane.selectedTabId == tab.id
         let isImmediatelyBeforeSelected = pane.tabs.indices.contains(index + 1)
             && pane.tabs[index + 1].id == pane.selectedTabId
         // A dropped tab's drag image is still sliding here: one tab, not two.
@@ -1427,7 +1410,6 @@ struct TabBarView: View {
             tab: tab,
             isSelected: pane.selectedTabId == tab.id,
             isHovered: hoveredTabId == tab.id,
-            showsZoomIndicator: showsZoomIndicator,
             appearance: appearance,
             fillsWidth: tabFillsWidth,
             saturation: tabBarSaturation,
@@ -1485,9 +1467,6 @@ struct TabBarView: View {
                     controller.onTabCloseRequest?(TabID(id: tab.id), pane.id, source)
                     _ = controller.closeTab(TabID(id: tab.id), inPane: pane.id)
                 }
-            },
-            onZoomToggle: {
-                _ = controller.requestTabZoomToggle(for: TabID(id: tab.id), inPane: pane.id)
             },
             onContextAction: { action in
                 controller.requestTabContextAction(action, for: TabID(id: tab.id), inPane: pane.id)
@@ -1757,10 +1736,6 @@ struct TabBarView: View {
         switch button.action {
         case .newTerminal:
             return "paneTabBarControl.newTerminal"
-        case .splitRight:
-            return "paneTabBarControl.splitRight"
-        case .splitDown:
-            return "paneTabBarControl.splitDown"
         case .custom(let identifier):
             return "paneTabBarControl.custom.\(identifier)"
         }
@@ -1830,10 +1805,6 @@ struct TabBarView: View {
         switch button.action {
         case .newTerminal:
             return tooltips.newTerminal
-        case .splitRight:
-            return tooltips.splitRight
-        case .splitDown:
-            return tooltips.splitDown
         case .custom(let identifier):
             return identifier
         }
@@ -1845,12 +1816,6 @@ struct TabBarView: View {
         switch button.action {
         case .newTerminal:
             controller.requestNewTab(kind: "terminal", inPane: pane.id)
-        case .splitRight:
-            // 120fps animation handled by SplitAnimator
-            controller.splitPane(pane.id, orientation: .horizontal)
-        case .splitDown:
-            // 120fps animation handled by SplitAnimator
-            controller.splitPane(pane.id, orientation: .vertical)
         case .custom(let identifier):
             controller.requestCustomAction(identifier, inPane: pane.id)
         }

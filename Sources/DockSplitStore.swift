@@ -128,8 +128,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
     @ObservationIgnored var closeHistoryEligibleDockTabIds: Set<TabID> = []
     @ObservationIgnored var pendingClosedPanelHistoryEntries:
         [TabID: ClosedPanelHistoryEntry] = [:]
-    @ObservationIgnored var pendingClosedPaneHistoryEntries:
-        [UUID: [ClosedPanelHistoryEntry]] = [:]
     @ObservationIgnored let closedItemHistoryStore: ClosedItemHistoryStore
     @ObservationIgnored var terminalViewReattachCoalescingDepth = 0
     @ObservationIgnored var pendingTerminalViewReattachPanelIds: Set<UUID> = []
