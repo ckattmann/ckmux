@@ -407,25 +407,6 @@ struct ImageMaterializationTests {
         }
     }
 
-    @Test func saveImageDataSanitizesHostileExtensionsAndCapsSize() throws {
-        let scratchDir = try makeScratchDirectory()
-        defer { try? FileManager.default.removeItem(at: scratchDir) }
-        let service = TerminalPasteboardService(temporaryDirectory: scratchDir)
-
-        #expect(service.saveImageData(Data(), fileExtension: "png") == nil)
-        #expect(service.saveImageData(Data(count: 10 * 1024 * 1024 + 1), fileExtension: "png") == nil)
-
-        let escapedPath = try #require(
-            service.saveImageData(try tinyPNGData(), fileExtension: "../../evil")
-        )
-        #expect(escapedPath.hasSuffix(".png"))
-        #expect(!escapedPath.contains(".."))
-        let plainPath = escapedPath.replacingOccurrences(of: "\\", with: "")
-        #expect(plainPath.hasPrefix(scratchDir.path))
-        #expect(service.isOwnedTemporaryImageFile(URL(fileURLWithPath: plainPath)))
-        service.cleanupAllOwnedTemporaryImageFiles()
-    }
-
     @Test func cleanupIgnoresFilesItDoesNotOwn() throws {
         let scratchDir = try makeScratchDirectory()
         defer { try? FileManager.default.removeItem(at: scratchDir) }

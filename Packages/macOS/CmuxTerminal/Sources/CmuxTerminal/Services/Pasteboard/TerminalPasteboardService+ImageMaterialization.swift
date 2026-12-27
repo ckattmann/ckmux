@@ -73,28 +73,6 @@ extension TerminalPasteboardService: TerminalImagePasteWriting {
         saveImageFileURLIfNeeded(from: pasteboard, assumeNoText: assumeNoText)
             .map(\.path.terminalShellEscaped)
     }
-
-    /// Writes raw image bytes forwarded from a remote client (e.g. an image
-    /// pasted on the paired iOS app) to a temporary file and returns its
-    /// shell-escaped path, ready to inject as terminal input exactly the way
-    /// ``saveClipboardImageIfNeeded(from:assumeNoText:)`` does for a local paste.
-    ///
-    /// Returns `nil` when the payload is empty, exceeds the 10 MB clipboard-image
-    /// cap, or cannot be written. The temp file is registered as owned so the
-    /// usual cleanup paths reclaim it.
-    public func saveImageData(_ data: Data, fileExtension: String) -> String? {
-        guard !data.isEmpty, data.count <= Self.maxClipboardImageSize else { return nil }
-
-        let fileURL = temporaryImageFileURL(fileExtension: sanitizedImageFileExtension(fileExtension))
-        do {
-            try data.write(to: fileURL)
-        } catch {
-            try? fileManager.removeItem(at: fileURL)
-            return nil
-        }
-        registerOwnedTemporaryImageFile(fileURL)
-        return fileURL.path.terminalShellEscaped
-    }
 }
 
 extension TerminalPasteboardService {

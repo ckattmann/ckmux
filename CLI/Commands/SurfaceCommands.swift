@@ -2,7 +2,7 @@ import ArgumentParser
 import Foundation
 
 struct NewSurfaceCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("type"), completion: .list(["terminal", "simulator", "agent-session"])) var type: String?
+    @Option(name: .customLong("type"), completion: .list(["terminal", "agent-session"])) var type: String?
     @Option(name: .customLong("pane"), completion: paneCompletion) var paneID: String?
     @Option(name: .customLong("placement"), completion: .list(["workspace", "dock"])) var placement: String?
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?

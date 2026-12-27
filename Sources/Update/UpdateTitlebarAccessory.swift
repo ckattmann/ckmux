@@ -2451,11 +2451,6 @@ final class UpdateTitlebarAccessoryController {
             weight: .semibold
         )
         RenderableSystemSymbol.prewarmAppKitImages(
-            systemNames: ["iphone"],
-            pointSizes: [12],
-            weight: .medium
-        )
-        RenderableSystemSymbol.prewarmAppKitImages(
             systemNames: ["chevron.right"],
             pointSizes: [9],
             weight: .semibold

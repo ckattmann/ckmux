@@ -35,10 +35,6 @@ public protocol TerminalImagePasteWriting: AnyObject, Sendable {
     /// materializes the first image and returns its shell-escaped path.
     func saveClipboardImageIfNeeded(from pasteboard: NSPasteboard, assumeNoText: Bool) -> String?
 
-    /// Writes raw image bytes (e.g. forwarded from a paired mobile client) to
-    /// an owned temporary file and returns its shell-escaped path.
-    func saveImageData(_ data: Data, fileExtension: String) -> String?
-
     /// Whether the file was materialized by this service and is still owned.
     func isOwnedTemporaryImageFile(_ fileURL: URL) -> Bool
 

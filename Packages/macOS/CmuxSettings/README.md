@@ -191,7 +191,7 @@ evaluates it against a `ShortcutContext` value — no app, AppKit, or filesystem
 needed. Build a context by hand and assert evaluation:
 
 Known boolean keys are `sidebarFocus`, `browserFocus`, `markdownFocus`,
-`filePreviewTextEditorFocus`, `simulatorFocus`, `terminalFocus`,
+`filePreviewTextEditorFocus`, `terminalFocus`,
 `commandPaletteVisible`, `terminalFindVisible`, `terminalAlternateScreen`, and
 `workspaceCanvasLayout`.
 

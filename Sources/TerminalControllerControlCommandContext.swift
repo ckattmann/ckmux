@@ -154,13 +154,6 @@ extension TerminalController {
     func controlDisconnectWorkspaceRemote( workspaceID: UUID, clearConfiguration: Bool ) -> ControlWorkspaceRemoteResolution { .notConfigured(workspaceID: workspaceID) }
     func controlReconnectWorkspaceRemote( workspaceID: UUID, surfaceID: UUID? ) -> ControlWorkspaceRemoteResolution { .notConfigured(workspaceID: workspaceID) }
     func controlSidebarApplyRightSidebarRemoteCommand(tokens: [String]) -> ControlSidebarRightSidebarResolution { .failure(message: "Unavailable in this build") }
-    func controlSimulatorBeginOperation( routing: ControlRoutingSelectors, operation: ControlSimulatorOperation ) -> ControlSimulatorOperationStartResolution { .unavailable("Unavailable in this build") }
-    func controlSimulatorBeginType( routing: ControlRoutingSelectors, text: String ) -> ControlSimulatorTypeStartResolution { .inputUnavailable }
-    func controlSimulatorBeginWebInspectorAttach( routing: ControlRoutingSelectors, targetID: String ) -> ControlSimulatorWebInspectorStartResolution { .unavailable }
-    func controlSimulatorBeginWebInspectorHighlight( routing: ControlRoutingSelectors, enabled: Bool ) -> ControlSimulatorWebInspectorStartResolution { .unavailable }
-    func controlSimulatorBeginWebInspectorRelease( routing: ControlRoutingSelectors ) -> ControlSimulatorWebInspectorStartResolution { .unavailable }
-    func controlSimulatorBeginWebInspectorSend( routing: ControlRoutingSelectors, json: String ) -> ControlSimulatorWebInspectorStartResolution { .unavailable }
-    func controlSimulatorBeginWebInspectorTargets( routing: ControlRoutingSelectors ) -> ControlSimulatorWebInspectorStartResolution { .unavailable }
     func controlWorkspaceRemoteForegroundAuthReady( workspaceID: UUID, foregroundAuthToken: String?, resolvedControlPath: String? ) -> ControlWorkspaceRemoteResolution { .notConfigured(workspaceID: workspaceID) }
     func controlWorkspaceRemotePTYAttachEnd( workspaceID: UUID, surfaceID: UUID, sessionID: String ) -> ControlWorkspaceRemotePTYAttachEndResolution { .notFound }
     func controlWorkspaceRemoteStatus(workspaceID: UUID) -> ControlWorkspaceRemoteResolution { .notConfigured(workspaceID: workspaceID) }

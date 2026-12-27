@@ -3604,7 +3604,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     ) -> Bool {
         switch action {
         case .newAgentChat: return CmuxFeatureFlags.shared.isAgentChatUIEnabled
-        case .newSimulator: return CmuxFeatureFlags.shared.isSimulatorEnabled
         case .newBrowser: return false
         default: return true
         }
@@ -8931,7 +8930,7 @@ extension Workspace: BonsplitDelegate {
                             .flatMap { panelIdFromSurfaceId($0.id) }
                     )
                 }
-            case .newTerminal, .newBrowser, .splitRight, .splitDown, .newSimulator:
+            case .newTerminal, .newBrowser, .splitRight, .splitDown:
                 break
             }
             return

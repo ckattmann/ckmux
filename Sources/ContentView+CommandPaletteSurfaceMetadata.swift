@@ -13,7 +13,6 @@ extension ContentView {
             return String(localized: "commandPalette.kind.rightSidebarTool", defaultValue: "Tool")
         case .customSidebar:
             return String(localized: "commandPalette.kind.customSidebar", defaultValue: "Custom Sidebar")
-        case .simulator: return String(localized: "commandPalette.kind.simulator", defaultValue: "Simulator")
         case .agentSession:
             return String(localized: "commandPalette.kind.agentSession", defaultValue: "Agent")
         case .project:
@@ -44,7 +43,6 @@ extension ContentView {
             return ["tool", "files", "find", "vault", "sidebar"]
         case .customSidebar:
             return ["custom", "sidebar", "pane"]
-        case .simulator: return ["simulator", "iphone", "ipad", "ios"]
         case .agentSession:
             return ["agent", "codex", "claude", "opencode", "react", "solid"]
         case .project:

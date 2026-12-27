@@ -47,8 +47,6 @@ public struct CommandPaletteContextKeys: Hashable, Sendable {
     public static let panelName = CommandPaletteContextKeys(rawValue: "panel.name")
     /// Whether the focused panel is markdown.
     public static let panelIsMarkdown = CommandPaletteContextKeys(rawValue: "panel.isMarkdown")
-    /// Whether the focused panel is a native Simulator.
-    public static let panelIsSimulator = CommandPaletteContextKeys(rawValue: "panel.isSimulator")
     /// Whether the focused panel is a text file preview editor.
     public static let panelIsFilePreviewTextEditor = CommandPaletteContextKeys(rawValue: "panel.isFilePreviewTextEditor")
     /// Whether the focused panel is a terminal.

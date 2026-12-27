@@ -47,7 +47,6 @@ extension KeyboardShortcutSettings.Action {
         case viewerPanel
         case filePreviewTextEditor
         case markdownPanel
-        case simulatorPanel
         case rightSidebarFocus
         case canvasLayout
         case canvasLayoutOutsideFocusedContent
@@ -65,7 +64,6 @@ extension KeyboardShortcutSettings.Action {
         func isAvailable(
             focusedBrowserPanel: Bool,
             focusedMarkdownPanel: Bool,
-            focusedSimulatorPanel: Bool = false,
             focusedFilePreviewTextEditor: Bool = false,
             rightSidebarFocused: Bool,
             workspaceCanvasLayout: Bool = false
@@ -79,14 +77,12 @@ extension KeyboardShortcutSettings.Action {
             case .viewerPanel: return focusedBrowserPanel || focusedMarkdownPanel
             case .filePreviewTextEditor: return focusedFilePreviewTextEditor
             case .markdownPanel: return focusedMarkdownPanel
-            case .simulatorPanel: return focusedSimulatorPanel
             case .rightSidebarFocus: return rightSidebarFocused
             case .canvasLayout: return workspaceCanvasLayout
             case .canvasLayoutOutsideFocusedContent:
                 return workspaceCanvasLayout
                     && !focusedBrowserPanel
                     && !focusedMarkdownPanel
-                    && !focusedSimulatorPanel
                     && !focusedFilePreviewTextEditor
             }
         }
@@ -99,7 +95,6 @@ extension KeyboardShortcutSettings.Action {
             return isAvailable(
                 focusedBrowserPanel: false,
                 focusedMarkdownPanel: context.bool(CommandPaletteContextKeys.panelIsMarkdown),
-                focusedSimulatorPanel: context.bool(CommandPaletteContextKeys.panelIsSimulator),
                 focusedFilePreviewTextEditor: context.bool(CommandPaletteContextKeys.panelIsFilePreviewTextEditor),
                 rightSidebarFocused: false,
                 workspaceCanvasLayout: context.bool(CommandPaletteContextKeys.workspaceCanvasLayout)
@@ -118,7 +113,6 @@ extension KeyboardShortcutSettings.Action {
             case .filePreviewTextEditor:
                 return .atom(.filePreviewTextEditorFocus)
             case .markdownPanel: return .atom(.markdownFocus)
-            case .simulatorPanel: return .atom(.simulatorFocus)
             case .rightSidebarFocus: return .atom(.sidebarFocus)
             case .canvasLayout: return .key(ShortcutContextKnownKey.workspaceCanvasLayout.rawValue)
             case .canvasLayoutOutsideFocusedContent:
@@ -128,10 +122,7 @@ extension KeyboardShortcutSettings.Action {
                         .not(.atom(.browserFocus)),
                         .and(
                             .not(.atom(.markdownFocus)),
-                            .and(
-                                .not(.atom(.filePreviewTextEditorFocus)),
-                                .not(.atom(.simulatorFocus))
-                            )
+                            .not(.atom(.filePreviewTextEditorFocus))
                         )
                     )
                 )

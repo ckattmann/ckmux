@@ -502,8 +502,8 @@ struct ControlCommandCoordinatorWorkspaceTests {
         let releaseMainHop = DispatchSemaphore(value: 0)
         let firstFinished = DispatchSemaphore(value: 0)
         let secondFinished = DispatchSemaphore(value: 0)
-        let firstResult = SimulatorResultBox()
-        let secondResult = SimulatorResultBox()
+        let firstResult = ControlCallResultBox()
+        let secondResult = ControlCallResultBox()
         let mainHopCount = OSAllocatedUnfairLock(initialState: 0)
         let setup = await MainActor.run {
             let context = FakeWorkspaceControlCommandContext(

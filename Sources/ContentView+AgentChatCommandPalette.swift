@@ -9,8 +9,6 @@ extension ContentView {
         switch commandId {
         case "palette.newTerminalTab":
             return CmuxSurfaceTabBarBuiltInAction.newTerminal.configID
-        case "palette.newSimulatorPane":
-            return CmuxSurfaceTabBarBuiltInAction.newSimulator.configID
         case "palette.newAgentChat":
             return CmuxSurfaceTabBarBuiltInAction.newAgentChat.configID
         case Self.commandPaletteCopyActionCommandID(.copyWorkingDirectory):

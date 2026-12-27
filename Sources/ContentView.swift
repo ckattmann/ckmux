@@ -6983,7 +6983,6 @@ struct ContentView: View {
             let panelIsRemoteTerminal = false
             snapshot.setBool(CommandPaletteContextKeys.hasFocusedPanel, true)
             snapshot.setString(CommandPaletteContextKeys.panelName, panelDisplayName(workspace: workspace, panelId: panelId, fallback: panelContext.panel.displayTitle))
-            snapshot.setBool(CommandPaletteContextKeys.panelIsSimulator, panelContext.panel.panelType == .simulator)
             // Markdown zoom only affects the rendered preview, so don't surface
             // the zoom commands when the panel is in raw text-edit mode.
             snapshot.setBool(
@@ -7052,7 +7051,6 @@ struct ContentView: View {
         "palette.browserZoomReset",
         "palette.copyPaneID",
         "palette.copyPaneLink",
-        "palette.newSimulatorPane",
         "palette.openFilesPane",
         "palette.openFindPane",
         "palette.openVaultPane",
@@ -7180,8 +7178,6 @@ struct ContentView: View {
                 keywords: ["new", "terminal", "tab"]
             )
         )
-        if CmuxFeatureFlags.shared.isSimulatorEnabled {
-        }
         contributions.append(
             CommandPaletteCommandContribution(
                 commandId: "palette.closeTab",

@@ -10,7 +10,6 @@ public enum PanelType: String, Codable, CaseIterable, Sendable {
     case filePreview = "filepreview"
     case rightSidebarTool
     case customSidebar
-    case simulator
     case agentSession
     case project
     case extensionBrowser

@@ -115,7 +115,6 @@ struct ControlCommandCoordinatorTerminalCreationTests {
         "terminal creation RPCs reject initial input for non-terminal types before creation",
         arguments: [
             ("surface.create", "browser"),
-            ("surface.create", "simulator"),
             ("surface.create", "agent-session"),
         ] as [(String, String)]
     )

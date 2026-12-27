@@ -32,7 +32,6 @@ final class CmuxFeatureFlags {
     private static let agentChatUIDefault = false
     private static let sidebarWorkspaceAgentSpinnerDefault = false
     private static let computerUseUXDefault = true
-    private nonisolated static let simulatorDefault = true
     private static let workspaceTodoControlsDefault = false
     private static let appKitSidebarListDefault = true
     private static let goPlanDefault = false
@@ -62,24 +61,6 @@ final class CmuxFeatureFlags {
             defaultValue: "Renders the workspace sidebar with a native AppKit list and divider for smoother scrolling and resizing with many workspaces."
         ),
         defaultWhenUnavailable: CmuxFeatureFlags.appKitSidebarListDefault
-    )
-
-    // FLAG(key: simulator-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2027-02-16, defaultWhenUnavailable: true)
-    // Controls every Simulator entrypoint and active pane. The enabled
-    // fallback preserves access when PostHog is unavailable, while the
-    // remote value provides a release kill switch.
-    nonisolated static let simulatorFlag = CmuxFeatureFlagDefinition(
-        key: "simulator-enabled-release",
-        title: String(
-            localized: "featureFlags.simulator.title",
-            defaultValue: "Simulator"
-        ),
-        flagDescription: String(
-            localized: "featureFlags.simulator.description",
-            defaultValue: "Enables iPhone and iPad Simulator panes, commands, and automation."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.simulatorDefault
     )
 
     // FLAG(key: go-plan-enabled-release, owner: lawrencecchen,
@@ -246,7 +227,6 @@ final class CmuxFeatureFlags {
             CmuxFeatureFlags.agentChatUIFlag,
             CmuxFeatureFlags.sidebarWorkspaceAgentSpinnerFlag,
             CmuxFeatureFlags.computerUseUXFlag,
-            CmuxFeatureFlags.simulatorFlag,
             CmuxFeatureFlags.workspaceTodoControlsFlag,
             CmuxFeatureFlags.appKitSidebarListFlag,
             CmuxFeatureFlags.goPlanFlag,
@@ -271,9 +251,6 @@ final class CmuxFeatureFlags {
 
     var isComputerUseUXEnabled: Bool {
         effectiveValue(for: Self.computerUseUXFlag)
-    }
-    var isSimulatorEnabled: Bool {
-        effectiveValue(for: Self.simulatorFlag)
     }
     var isWorkspaceTodoControlsEnabled: Bool {
         effectiveValue(for: Self.workspaceTodoControlsFlag)
