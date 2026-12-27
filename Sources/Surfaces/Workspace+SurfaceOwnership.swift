@@ -17,7 +17,7 @@ extension Workspace {
         case .surface:
             guard transfer.isFromCurrentProcess else { return surfaceOwnershipPolicy.rejection(for: nil) }
             // A surface already in this workspace crosses no machine boundary when
-            // it is reordered or split within it. Rejecting it here put the Cloud
+            // it is reordered or split within it. Rejecting it here put the
             // drop gate over the workspace's own tab strips and blocked tab drags.
             if panelIdFromSurfaceId(TabID(uuid: transfer.tabId)) != nil { return nil }
             guard let app = AppDelegate.shared else { return surfaceOwnershipPolicy.rejection(for: nil) }

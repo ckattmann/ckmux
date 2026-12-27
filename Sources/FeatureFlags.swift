@@ -11,8 +11,7 @@ import os
 ///
 /// Resolution semantics (flags must never break the app):
 /// - A remote value is authoritative when present, so rollout and kill-switch
-///   changes cannot be masked by a stale local override. The legacy Cloud
-///   definition is kept only for tagged debug tooling and is not in `allFlags`.
+///   changes cannot be masked by a stale local override.
 /// - Without a remote value, a permitted override applies, then the explicit
 ///   per-flag default.
 /// - Until a payload arrives, the last remote value survives restarts. A flag
@@ -443,16 +442,6 @@ final class CmuxFeatureFlags {
         self.overrideCapability = overrideCapability
         self.publishesOffMainSnapshot = publishesOffMainSnapshot
         self.pinsFlagsToLocalValues = pinsFlagsToLocalValues
-        // Cloud's local value is now a first-use activation marker, so it must
-        // survive tagged debug artifact reloads just like any other persisted
-        // product state. The explicit dogfood marker may still opt a fresh
-        // debug artifact in; only the temporary remote override is reset when
-        // a tagged artifact is reopened.
-        if overrideCapability.enablesCloudDogfood {
-            defaults.set(true, forKey: BetaFeaturesCatalogSection().cloudMachines.userDefaultsKey)
-            if overrideCapability.hasCloudDogfoodMarker {
-            }
-        }
         if let remoteFlagLoader {
             self.remoteFlagLoader = remoteFlagLoader
         } else {
@@ -472,8 +461,6 @@ final class CmuxFeatureFlags {
                 values[definition.key] = value
             }
         }
-        // Cloud is retired from remote delivery but tagged debug artifacts
-        // still use its persisted local override as a compatibility control.
         remoteValuesByKey = pinsFlagsToLocalValues
             ? [:]
             : Self.allFlags.reduce(into: [:]) { values, definition in

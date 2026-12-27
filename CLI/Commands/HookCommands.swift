@@ -80,12 +80,6 @@ struct OMCCommand: AgentLauncherCommand {
     static let configuration = CommandConfiguration(commandName: "omc", helpNames: [])
 }
 
-/// Short form of `cmux vm agent`; not part of the documented usage() surface.
-struct VMAgentShortFormCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "agent", shouldDisplay: false, helpNames: [])
-}
-
 struct AgentHibernationCommand: LegacyHookCommand {
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspace: String?
     @Option(name: .customLong("surface"), completion: surfaceCompletion) var surface: String?

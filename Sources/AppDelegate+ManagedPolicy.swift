@@ -3,7 +3,7 @@ import CmuxSettings
 import Foundation
 
 /// Runtime enforcement for MDM managed policies (`DisableEmbeddedBrowser`,
-/// `DisableRemoteControl`, `DisableCloud`, and `DisableRemoteConnections`):
+/// `DisableRemoteControl`, and `DisableRemoteConnections`):
 /// installs the transition observer and tears down live resources when a
 /// policy activates mid-session.
 extension AppDelegate {
@@ -25,8 +25,6 @@ extension AppDelegate {
             },
             enforceIncomingAccessPolicy: {
             },
-            enforceCloudPolicy: {
-            },
             enforceRemoteConnectionsPolicy: {
             },
             enforceComputerUsePolicy: {
@@ -36,8 +34,4 @@ extension AppDelegate {
             }
         )
     }
-}
-
-extension AppDelegate {
-    func commandPaletteCloudCapabilityAllows(commandId: String, preferredWindow: NSWindow? = nil, tabManager: TabManager? = nil) -> Bool { true }
 }

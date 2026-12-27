@@ -935,10 +935,6 @@ struct ContentView: View {
     @State private var commandPaletteSearchCorpus: [CommandPaletteSearchCorpusEntry<String>] = []
     @State private var commandPaletteSearchCorpusByID: [String: CommandPaletteSearchCorpusEntry<String>] = [:]
     @State private var commandPaletteSearchCommandsByID: [String: CommandPaletteCommand] = [:]
-    @State private var commandPaletteCloudWorkspaceTargetsCache: [CommandPaletteCloudWorkspaceTarget] = []
-    @State private var commandPaletteCloudWorkspaceTargetsFingerprint: Int?
-    @State private var commandPaletteCloudWorkspaceTargetsCacheRevision: UInt64 = 0
-    @State private var commandPaletteCloudWorkspaceTargetsCachedRevision: UInt64?
 
     private var isCommandPalettePresented: Bool {
         commandPaletteOverlayState.isCommandPalettePresented
@@ -2232,7 +2228,7 @@ struct ContentView: View {
             }
             return
         }
-        // SSH and Cloud workspaces show their host after the title (`title · host`).
+        // Remote workspaces show their host after the title (`title · host`).
         let title = tabManager.resolvedWorkspaceWindowTitle(for: tab)
         if titlebarText != title {
             titlebarText = title
@@ -2607,7 +2603,7 @@ struct ContentView: View {
         view = AnyView(view.onReceive(
             NotificationCenter.default.publisher(for: SurfaceCatalog.didChangeNotification, object: SurfaceCatalog.shared)
         ) { _ in
-            invalidateCommandPaletteCloudWorkspaceTargets()
+            refreshPresentedCommandPaletteSwitcher()
         })
 
         view = AnyView(view.onChange(of: tabManager.selectedTabId) { newValue in
@@ -4940,8 +4936,7 @@ struct ContentView: View {
         return commandPaletteEntriesFingerprint(
             for: scope,
             includeSurfaces: commandPaletteSwitcherIncludesSurfaceEntries,
-            commandsContext: scope == .commands ? commandPaletteCachedCommandsContext() : nil,
-            cloudWorkspaceTargets: nil
+            commandsContext: scope == .commands ? commandPaletteCachedCommandsContext() : nil
         )
     }
 
@@ -5019,16 +5014,14 @@ struct ContentView: View {
     private func commandPaletteEntries(
         for scope: CommandPaletteListScope,
         includeSurfaces: Bool,
-        commandsContext: CommandPaletteCommandsContext? = nil,
-        cloudWorkspaceTargets: [CommandPaletteCloudWorkspaceTarget]? = nil
+        commandsContext: CommandPaletteCommandsContext? = nil
     ) -> [CommandPaletteCommand] {
         switch scope {
         case .commands:
             return commandPaletteCommands(commandsContext: commandsContext ?? commandPaletteCachedCommandsContext())
         case .switcher:
             return commandPaletteSwitcherEntries(
-                includeSurfaces: includeSurfaces,
-                cloudWorkspaceTargets: cloudWorkspaceTargets
+                includeSurfaces: includeSurfaces
             )
         }
     }
@@ -5443,8 +5436,7 @@ struct ContentView: View {
     private func commandPaletteEntriesFingerprint(
         for scope: CommandPaletteListScope,
         includeSurfaces: Bool,
-        commandsContext: CommandPaletteCommandsContext? = nil,
-        cloudWorkspaceTargets: [CommandPaletteCloudWorkspaceTarget]? = nil
+        commandsContext: CommandPaletteCommandsContext? = nil
     ) -> Int {
         switch scope {
         case .commands:
@@ -5453,8 +5445,7 @@ struct ContentView: View {
             )
         case .switcher:
             return commandPaletteSwitcherEntriesFingerprint(
-                includeSurfaces: includeSurfaces,
-                cloudWorkspaceTargets: cloudWorkspaceTargets
+                includeSurfaces: includeSurfaces
             )
         }
     }
@@ -5467,8 +5458,7 @@ struct ContentView: View {
     }
 
     private func commandPaletteSwitcherEntriesFingerprint(
-        includeSurfaces: Bool,
-        cloudWorkspaceTargets: [CommandPaletteCloudWorkspaceTarget]? = nil
+        includeSurfaces: Bool
     ) -> Int {
         let workspaceOrder = commandPaletteWorkspaceOrder
         let windowContexts = commandPaletteSwitcherWindowContexts()
@@ -5511,7 +5501,6 @@ struct ContentView: View {
                 fingerprint = fingerprint &* 31 &+ Int(truncatingIfNeeded: context.tabManager.focusHistoryRevision)
             }
         }
-        fingerprint = fingerprint &* 31 &+ (commandPaletteCloudWorkspaceTargetsFingerprint ?? 0)
         return fingerprint
     }
 
@@ -5583,17 +5572,7 @@ struct ContentView: View {
         }
     }
 
-    private struct CommandPaletteCloudWorkspaceTarget {
-        let machine: SurfaceMachineID
-        let workspace: SurfaceRemoteWorkspace
-        let group: SurfaceResourceGroup
-    }
-
-    private func invalidateCommandPaletteCloudWorkspaceTargets() {
-        commandPaletteCloudWorkspaceTargetsCacheRevision &+= 1
-        commandPaletteCloudWorkspaceTargetsCachedRevision = nil
-        commandPaletteCloudWorkspaceTargetsCache = []
-        commandPaletteCloudWorkspaceTargetsFingerprint = nil
+    private func refreshPresentedCommandPaletteSwitcher() {
         guard isCommandPalettePresented,
               commandPaletteListScope == .switcher else { return }
         scheduleCommandPaletteResultsRefresh(
@@ -5603,8 +5582,7 @@ struct ContentView: View {
     }
 
     private func commandPaletteSwitcherEntries(
-        includeSurfaces: Bool,
-        cloudWorkspaceTargets: [CommandPaletteCloudWorkspaceTarget]? = nil
+        includeSurfaces: Bool
     ) -> [CommandPaletteCommand] {
         let windowContexts = commandPaletteSwitcherWindowContexts()
         guard !windowContexts.isEmpty else { return [] }
@@ -5712,8 +5690,6 @@ struct ContentView: View {
                 }
             }
         }
-
-        let cloudWorkspaceKind = String(localized: "commandPalette.kind.cloudWorkspace", defaultValue: "Cloud Workspace")
 
         return entries
     }
@@ -6835,7 +6811,7 @@ struct ContentView: View {
     }
 
     /// Materializes the currently visible, enabled palette commands after
-    /// applying config visibility, Cloud capability, and context gates.
+    /// applying config visibility and context gates.
     private func commandPaletteCommands(
         commandsContext: CommandPaletteCommandsContext
     ) -> [CommandPaletteCommand] {
@@ -6843,7 +6819,6 @@ struct ContentView: View {
         let contributions = commandPaletteCommandContributions()
         var handlerRegistry = CommandPaletteHandlerRegistry()
         registerCommandPaletteHandlers(&handlerRegistry)
-        let cloudCapabilityPolicy = CommandPaletteCloudCapabilityPolicy()
 
         var commands: [CommandPaletteCommand] = []
         commands.reserveCapacity(contributions.count)
@@ -6851,10 +6826,6 @@ struct ContentView: View {
 
         for contribution in contributions {
             guard !Self.removedFeaturePaletteCommandIds.contains(contribution.commandId) else { continue }
-            guard cloudCapabilityPolicy.allows(
-                commandId: contribution.commandId,
-                context: context
-            ) else { continue }
             let configuredPaletteAction = commandPaletteConfigActionID(for: contribution.commandId)
                 .flatMap { cmuxConfigStore.resolvedAction(id: $0) }
             if let configuredPaletteAction, !configuredPaletteAction.palette {
@@ -6987,19 +6958,6 @@ struct ContentView: View {
             let pinState = WorkspaceActionDispatcher.pinState(in: tabManager, target: pinTarget)
             snapshot.setBool(CommandPaletteContextKeys.hasWorkspace, true)
             snapshot.setBool(Self.commandPaletteWorkspaceIsRemoteKey, false)
-            snapshot.setBool(
-                CommandPaletteContextKeys.workspaceIsCloud,
-                workspace.isManagedCloudVMWorkspace || workspace.cloudVMID != nil
-            )
-            let cloudCapabilities = workspace.cloudVMID.flatMap { vmID in
-            }
-            snapshot.setBool(
-                CommandPaletteContextKeys.cloudVMCapabilitiesKnown,
-                cloudCapabilities != nil
-            )
-            // Legacy managed workspaces can predate the surface provider's capability
-            // snapshot. Preserve their existing command visibility until the provider
-            // publishes authoritative server capabilities.
             snapshot.setString(CommandPaletteContextKeys.workspaceName, workspaceDisplayName(workspace))
             snapshot.setBool(CommandPaletteContextKeys.workspaceHasCustomName, workspace.customTitle != nil)
             snapshot.setBool(CommandPaletteContextKeys.workspaceHasCustomDescription, workspace.hasCustomDescription)
@@ -7148,7 +7106,6 @@ struct ContentView: View {
         "palette.newBrowserWorkspace",
         "palette.newPaneAutoLayout",
         "palette.newSimulatorPane",
-        "palette.openCloudPane",
         "palette.openFilesPane",
         "palette.openFindPane",
         "palette.openVaultPane",
@@ -9417,7 +9374,7 @@ struct ContentView: View {
     }
 
     private func openCommandPaletteSwitcher() {
-        invalidateCommandPaletteCloudWorkspaceTargets()
+        refreshPresentedCommandPaletteSwitcher()
         handleCommandPaletteListRequest(scope: .switcher)
     }
 
@@ -14480,7 +14437,7 @@ struct SidebarFooterButtons: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if shows(.account) || shows(.mobileConnect) || shows(.help) || shows(.cloud) {
+            if shows(.account) || shows(.mobileConnect) || shows(.help) {
                 HStack(spacing: 0) {
                     if shows(.account), CmuxFeatureFlags.shared.isSidebarAccountButtonEnabled {
                     }
@@ -14489,10 +14446,6 @@ struct SidebarFooterButtons: View {
                     }
                     if shows(.help) {
                         SidebarHelpMenuButton(onSendFeedback: onSendFeedback)
-                    }
-                    // Right of Help and left of Upgrade, per the footer design.
-                    if shows(.cloud) {
-                        SidebarCloudButton()
                     }
                 }
             }

@@ -169,7 +169,7 @@ enum FileDropTextDropController {
 enum DragOverlayRoutingPolicy {
     static let bonsplitTabTransferType = NSPasteboard.PasteboardType("com.splittabbar.tabtransfer")
     static let filePreviewTransferType = NSPasteboard.PasteboardType("com.cmux.filepreview.transfer")
-    /// A Cloud tree row (a catalog resource: terminal, screen, or browser) dragged into the main view.
+    /// A catalog row (a catalog resource: terminal, screen, or browser) dragged into the main view.
     static let surfaceResourceTransferType = NSPasteboard.PasteboardType("com.cmux.surface-resource")
     static let sidebarTabReorderType = NSPasteboard.PasteboardType(SidebarTabDragPayload.typeIdentifier)
 
@@ -208,7 +208,7 @@ enum DragOverlayRoutingPolicy {
     }
 
     static func hasFileDropPayload(_ pasteboardTypes: [NSPasteboard.PasteboardType]?) -> Bool {
-        // Cloud rows move workspace/surface identities. An incidental URL
+        // Catalog rows move workspace/surface identities. An incidental URL
         // representation must not turn them into Finder-style file drags.
         return hasFileURL(pasteboardTypes) || hasFilePreviewTransfer(pasteboardTypes)
     }

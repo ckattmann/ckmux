@@ -74,98 +74,6 @@ final class CmuxDebugWindowsCoordinator {
 #endif
 }
 
-/// Short-lived helper that watches for the next workspace to appear in a
-/// TabManager and joins it to a target group. Used by group `+` context-menu
-/// actions whose underlying executor creates the workspace asynchronously
-/// (cloudVM in particular launches `cmux vm base open` and returns immediately).
-/// Subscribes to `tabManager.tabsPublisher` (the legacy Combine bridge fed by
-/// every `tabs` mutation, regardless of whether a NotificationCenter event
-/// fired) so VM workspaces, dropped attaches, or any other slow async path
-/// is caught. Self-clears on first match, group disappearance, or a process
-/// completion signal that either names the created workspace or reports launch
-/// failure.
-@MainActor
-final class ConfiguredGroupActionAsyncWorkspaceObserver {
-    static var pending: [ObjectIdentifier: ConfiguredGroupActionAsyncWorkspaceObserver] = [:]
-    private let id = UUID()
-    private weak var tabManager: TabManager?
-    private let storedKey: ObjectIdentifier
-    private let groupId: UUID
-    private let placement: WorkspaceGroupNewPlacement
-    private let referenceWorkspaceId: UUID?
-    private var knownIds: Set<UUID>
-    private var subscription: AnyCancellable?
-
-    @discardableResult
-    static func install(
-        tabManager: TabManager,
-        groupId: UUID,
-        knownIds: Set<UUID>,
-        placement: WorkspaceGroupNewPlacement,
-        referenceWorkspaceId: UUID?
-    ) -> UUID {
-        let key = ObjectIdentifier(tabManager)
-        pending[key]?.dispose()
-        let watcher = ConfiguredGroupActionAsyncWorkspaceObserver(
-            tabManager: tabManager,
-            groupId: groupId,
-            placement: placement,
-            referenceWorkspaceId: referenceWorkspaceId,
-            knownIds: knownIds
-        )
-        pending[key] = watcher
-        watcher.subscription = tabManager.tabsPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak watcher] tabs in
-                watcher?.checkForNewWorkspace(in: tabs)
-            }
-        return watcher.id
-    }
-
-    private init(
-        tabManager: TabManager,
-        groupId: UUID,
-        placement: WorkspaceGroupNewPlacement,
-        referenceWorkspaceId: UUID?,
-        knownIds: Set<UUID>
-    ) {
-        self.tabManager = tabManager
-        self.storedKey = ObjectIdentifier(tabManager)
-        self.groupId = groupId
-        self.placement = placement
-        self.referenceWorkspaceId = referenceWorkspaceId
-        self.knownIds = knownIds
-    }
-
-    private func checkForNewWorkspace(in tabs: [Workspace]) {
-        guard let tabManager else { dispose(); return }
-        guard tabManager.workspaceGroups.contains(where: { $0.id == groupId }) else {
-            dispose()
-            return
-        }
-        for tab in tabs where !knownIds.contains(tab.id) {
-            tabManager.addWorkspaceToGroup(
-                workspaceId: tab.id,
-                groupId: groupId,
-                placement: placement,
-                referenceWorkspaceId: referenceWorkspaceId
-            )
-            dispose()
-            return
-        }
-    }
-
-    private func dispose() {
-        subscription?.cancel()
-        subscription = nil
-        // Remove by the key recorded at install time. The weak `tabManager`
-        // may already be nil here (window closed mid-watch), and walking it
-        // would silently leak the entry in the static `pending` dictionary
-        // for the rest of the app session.
-        Self.pending.removeValue(forKey: storedKey)
-    }
-}
-
 #if DEBUG
 enum CmuxTypingTiming {
     static let isEnabled: Bool = {
@@ -2066,7 +1974,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // service's missed-heartbeat timeout.
         closeAllWebInspectorsBeforeAppTeardown()
         sessionAutosaveCoordinator.stop()
-        // No Cloud session survives the app, so neither does the tunnel.
         caffeineController.setEnabled(false)
         TerminalController.shared.stopAutomationEngine()
         TerminalController.shared.stop(cleanupDiscoveryState: true)
@@ -4895,12 +4802,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         attemptStartupSessionRestoreAndSaveIfNeeded(primaryWindow: window)
-        presentCloudWelcomeIfNeeded(over: window)
     }
-
-    /// In release builds, once per Mac after the first main window is up. Tests
-    /// never see it; debug builds can open it from Help when needed.
-    private func presentCloudWelcomeIfNeeded(over window: NSWindow) {}
 
     /// Lifted to ``CmuxWindowing/MainWindowSummary``; aliased so existing
     /// `AppDelegate.MainWindowSummary` references stay source-identical.
@@ -5765,20 +5667,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 #endif
 
         terminalPanel.hostedView.ensureFocus(for: workspace.id, surfaceId: panelId)
-
-        // The selected Cloud pane owns input before SwiftUI mounts its portal.
-        // AppKit cannot make that view first responder yet; dispatch to the
-        // same view's normal key path (including its bounded cold-runtime
-        // queue) instead of losing the key at the window responder. Keep
-        // command equivalents and other text-entry owners on their usual path.
-        if !normalizedFlags.contains(.command),
-           terminalPanel.surface.ioMode == .manualMirror,
-           terminalPanel.hostedView.surfaceView.window !== window,
-           case .surface = terminalPanel.hostedView.preferredPanelFocusIntentForActivation() {
-            captureCloudMountKeyRelease(window: window, event: event, view: terminalPanel.hostedView.surfaceView)
-            terminalPanel.hostedView.surfaceView.keyDown(with: event)
-            return true
-        }
 
 #if DEBUG
         let after = window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
@@ -7115,13 +7003,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     @discardableResult
     func focusFileSearchInActiveMainWindow(preferredWindow: NSWindow? = nil) -> Bool {
-        guard commandPaletteCloudCapabilityAllows(
-            commandId: "palette.findInDirectory",
-            preferredWindow: preferredWindow
-        ) else {
-            NSSound.beep()
-            return false
-        }
         let context = preferredRegisteredMainWindowContext(preferredWindow: preferredWindow)
 
         guard let context else {
@@ -7420,7 +7301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         // `performNewLocalWorkspaceAction` is the explicit local escape hatch.
         //
         // `localOnly` is Cmd+N and the controls that share it: they never start
-        // a device or Cloud workspace from the selection, but a custom
+        // a remote workspace from the selection, but a custom
         // `ui.newWorkspace.action` is still what they create. `skipConfiguredAction`
         // is the built-in action picked by name, which must not run the
         // configured one in its place.
@@ -7457,7 +7338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     /// Creates a local workspace on this Mac, independent of the selected
-    /// Cloud or remote workspace context.
+    /// remote workspace context.
     @discardableResult
     func performNewLocalWorkspaceAction(
         tabManager preferredTabManager: TabManager? = nil,
@@ -7487,7 +7368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         // Group creation inherits from the live anchor, which can differ from
         // the selected member after a group is reordered or its anchor is
-        // promoted. Keep a local Cmd-N local when that anchor is Cloud or
+        // promoted. Keep a local Cmd-N local when that anchor is
         // remote, even if the selected member itself is local.
         guard let groupID = workspace.groupId,
               let group = tabManager.workspaceGroups.first(where: { $0.id == groupID }),
@@ -7611,15 +7492,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     createdWorkspaceHandler?(workspace)
                     if focusInitialBrowserAddressBarOnCreate {
                     }
-                case .cloudVMLoading:
-                    guard let workspace = context.tabManager.addWorkspaceIfActive(initialSurface: .cloudVMLoading) else {
-                        return false
-                    }
-                    closeInitialWorkspaceIfNeeded(
-                        initialWorkspaceId: initialWorkspace?.id,
-                        in: context
-                    )
-                    context.tabManager.setPinned(workspace, pinned: true)
                 }
             }
             return true
@@ -7803,7 +7675,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let beforeIds = (workspaceGroupTarget != nil || appendsToEnd)
             ? Set(context.tabManager.tabs.map(\.id))
             : nil
-        var asyncObserverId: UUID?
         // Named workspace commands and inline workspace actions both create a
         // workspace, so both must retire the throwaway initial workspace.
         let actionCreatesWorkspace = action.workspaceCommandName != nil || action.action.inlineWorkspace != nil || action.action == .builtIn(.newAgentChat)
@@ -7821,7 +7692,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                let workspaceGroupTarget,
                let beforeIds {
                 let afterIds = context.tabManager.tabs.map(\.id)
-                var newlyCreatedId: UUID?
                 for id in afterIds where !beforeIds.contains(id) {
                     context.tabManager.addWorkspaceToGroup(
                         workspaceId: id,
@@ -7829,17 +7699,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                         placement: workspaceGroupTarget.placement,
                         referenceWorkspaceId: workspaceGroupTarget.referenceWorkspaceId
                     )
-                    newlyCreatedId = id
                     break
-                }
-                if newlyCreatedId == nil, case .builtIn(.cloudVM) = action.action {
-                    asyncObserverId = ConfiguredGroupActionAsyncWorkspaceObserver.install(
-                        tabManager: context.tabManager,
-                        groupId: workspaceGroupTarget.groupId,
-                        knownIds: Set(afterIds),
-                        placement: workspaceGroupTarget.placement,
-                        referenceWorkspaceId: workspaceGroupTarget.referenceWorkspaceId
-                    )
                 }
             }
             if actionCreatesWorkspace {
@@ -7898,14 +7758,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         preferredWindow: NSWindow? = nil,
         tabManager preferredTabManager: TabManager? = nil
     ) {
-        guard commandPaletteCloudCapabilityAllows(
-            commandId: "palette.openFolder",
-            preferredWindow: preferredWindow,
-            tabManager: preferredTabManager
-        ) else {
-            NSSound.beep()
-            return
-        }
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
@@ -10506,10 +10358,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             if startWithHiddenSidebar {
                 context.sidebarState.setVisible(false)
             }
-            if env["CMUX_UI_TEST_BONSPLIT_CLOUD_WORKSPACE"] == "1" {
-                // Binds the workspace to a Cloud machine without a transport, so the
-                // Cloud pane destinations (CloudSurfaceDropGate) cover its tab strips.
-            }
             if showRightSidebar {
                 guard let fileExplorerState = context.fileExplorerState else {
                     self.writeBonsplitTabDragUITestData(["setupError": "Missing right sidebar state"])
@@ -10523,7 +10371,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 "ready": "1",
                 "sidebarVisible": startWithHiddenSidebar ? "0" : "1",
                 "rightSidebarVisible": context.fileExplorerState?.isVisible == true ? "1" : "0",
-                "cloudWorkspace": workspace.isManagedCloudVMWorkspace ? "1" : "0",
                 "workspaceId": workspace.id.uuidString,
                 "workspaceTitle": workspaceTitle,
                 "alphaTitle": alphaTitle,
@@ -13970,8 +13817,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
            tabManager.tabs.contains(where: { $0.id == anchorId }) {
             tabManager.selectedTabId = anchorId
         }
-        var asyncObserverId: UUID?
-        let onExecuted: () -> Void = { [weak tabManager, groupId, beforeIds, previousSelectedId, anchorId, groupPlacement, action] in
+        let onExecuted: () -> Void = { [weak tabManager, groupId, beforeIds, previousSelectedId, anchorId, groupPlacement] in
             guard let tabManager else { return }
             let afterIds = tabManager.tabs.map(\.id)
             var newlyCreatedId: UUID?
@@ -13984,20 +13830,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 )
                 newlyCreatedId = id
                 break
-            }
-            // cloudVM launches a `cmux vm base open` process and returns before the
-            // workspace appears in tabs[]. The synchronous diff above misses
-            // it, so watch the tab list while the process is running. Process
-            // completion also reports the created workspace UUID as an exact
-            // fallback.
-            if newlyCreatedId == nil, case .builtIn(.cloudVM) = action.action {
-                asyncObserverId = ConfiguredGroupActionAsyncWorkspaceObserver.install(
-                    tabManager: tabManager,
-                    groupId: groupId,
-                    knownIds: Set(afterIds),
-                    placement: groupPlacement,
-                    referenceWorkspaceId: anchorId
-                )
             }
             // Restore the prior selection if the action didn't create a new
             // workspace (the gesture wasn't "go work in the new one") and
@@ -14053,7 +13885,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 context.tabManager.newSurface()
                 onExecuted?()
                 return true
-            case .newBrowser, .cloudVM, .mobileConnect, .newCloudMachine, .newCloudWorkspace, .newSimulator:
+            case .newBrowser, .mobileConnect, .newSimulator:
                 return false
             case .splitRight:
                 if shouldSuppressSplitShortcutForTransientTerminalFocusState(
@@ -15350,14 +15182,6 @@ private extension NSWindow {
     }
 
     @objc func cmux_sendEvent(_ event: NSEvent) {
-        let cloudMountKeyEventForwarded =
-            AppDelegate.shared?.forwardCloudMountKeyEvent(window: self, event: event) == true
-        if cloudMountKeyEventForwarded {
-            if event.type == .keyDown {
-                AppDelegate.shared?.recordTypingActivity()
-            }
-            return
-        }
 #if DEBUG
         let typingTimingStart = event.type == .keyDown ? CmuxTypingTiming.start() : nil
         let phaseTotalStart = event.type == .keyDown ? ProcessInfo.processInfo.systemUptime : 0

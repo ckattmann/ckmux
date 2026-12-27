@@ -5,9 +5,7 @@ import SwiftUI
 /// (https://github.com/manaflow-ai/cmux/issues/12134): the one the window
 /// opens on in the first layout pass, the rest one per run-loop turn.
 extension SettingsWindowRoot {
-    /// Sections a window opening now mounts progressively. Cloud stays
-    /// eager while unavailable: it renders nothing, so a placeholder would
-    /// only advertise a section the sidebar hides.
+    /// Sections a window opening now mounts progressively.
     static func mountOrder() -> [SettingsSectionID] {
         SettingsSectionMountModel.displayOrder
     }
@@ -20,7 +18,7 @@ extension SettingsWindowRoot {
     func sectionStack(proxy: ScrollViewProxy) -> some View {
         // Top to bottom in ``SettingsSectionMountModel/displayOrder``, the
         // order sections mount in: Account, App, Themes, Terminal, TextBox, Sleepy Mode, then Mobile,
-        // Cloud, Devices, Networking, the sidebar sections, Beta Features,
+        // Devices, Networking, the sidebar sections, Beta Features,
         // Automation, Computer Use, Browser (with embedded Import), Global
         // Hotkey, Keyboard Shortcuts, Workspace Colors, cmux.json, Reset.
         slot(.app, proxy: proxy) {

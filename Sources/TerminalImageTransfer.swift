@@ -178,8 +178,6 @@ enum TerminalImageTransferPlanner {
         guard !fileURLs.isEmpty else { return .reject }
 
         switch target {
-        case .cloud:
-            return .pasteCloudImages(fileURLs)
         case .local:
             if mode == .drop,
                fileURLs.count > 1,
@@ -210,11 +208,6 @@ enum TerminalImageTransferPlanner {
         onFailure: @escaping (Error) -> Void
     ) -> TerminalImageTransferOperation? {
         switch plan {
-        case .pasteCloudImages:
-            // The native Cloud session owns both upload and remote paste. A
-            // caller without that transport must fail instead of inserting a path.
-            if let operation, !operation.finish() { return operation }
-            return operation
         case .insertText(let text):
             if let operation, !operation.finish() {
                 return operation

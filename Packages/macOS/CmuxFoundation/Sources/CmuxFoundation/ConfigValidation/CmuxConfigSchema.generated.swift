@@ -203,28 +203,6 @@ enum CmuxEmbeddedConfigSchema {
         }
       }
     },
-    "cloud": {
-      "x-cmux-scopes": ["global"],
-      "title": "cloud",
-      "description": "Cloud feature settings.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "beta": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "machines": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": { "type": "boolean", "default": false, "description": "Enable Cloud Machines." }
-              }
-            }
-          }
-        }
-      }
-    },
     "remoteTmux": {
       "x-cmux-scopes": ["global"],
       "title": "remoteTmux",
@@ -1717,12 +1695,6 @@ enum CmuxEmbeddedConfigSchema {
           "default": true,
           "description": "Show the workspace working directory."
         },
-        "showCloudDeviceIcons": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show Cloud machine and device icons beside remote workspace titles independently of Git branch and directory details.",
-          "descriptionKey": "schemaDescriptions.sidebar.showCloudDeviceIcons"
-        },
         "showPullRequests": {
           "type": "boolean",
           "default": true,
@@ -2587,8 +2559,6 @@ enum CmuxEmbeddedConfigSchema {
               "newTab",
               "newLocalWorkspace",
               "newBrowserWorkspace",
-              "newCloudWorkspace",
-              "newCloudMachine",
               "saveLayoutTemplate",
               "openFolder",
               "reopenPreviousSession",
@@ -2614,7 +2584,6 @@ enum CmuxEmbeddedConfigSchema {
               "switchRightSidebarToSessions",
               "switchRightSidebarToFeed",
               "switchRightSidebarToDock",
-              "switchRightSidebarToMachines",
               "triggerFlash",
               "nextSurface",
               "prevSurface",

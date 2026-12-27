@@ -7,7 +7,7 @@ struct PaneTransferSourceResolver {
     enum Source: Equatable {
         case vaultSession(SessionEntry)
         case filePreview(FilePreviewDragEntry)
-        /// A Cloud tree row: catalog resources (terminals, screens, browsers) on this Mac or a
+        /// A catalog row: catalog resources (terminals, screens, browsers) on this Mac or a
         /// machine — one, or a whole workspace's worth.
         case surfaceResources(SurfaceResourceGroup)
         /// A sidebar workspace row: dropping it on a pane merges its tabs there.

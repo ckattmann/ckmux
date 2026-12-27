@@ -5,7 +5,7 @@ struct CurrentCommand {
     static let usage = String(localized: "cli.current.help", defaultValue: """
             Usage: cmux current [--limit <1...200>] [--json]
 
-            Read bounded current-work facts already known to cmux across local and Cloud surfaces.
+            Read bounded current-work facts already known to cmux across surfaces.
             Does not refresh machines, read transcripts, or mutate work.
 
             Flags:

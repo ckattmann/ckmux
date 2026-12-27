@@ -1,4 +1,3 @@
-import CmuxSurfaceCatalogModel
 import Foundation
 import CMUXAgentLaunch
 import CmuxAgentJournal
@@ -4924,11 +4923,6 @@ struct CMUXCLI {
         return (name, String(argument[argument.index(after: equalsIndex)...]))
     }
 
-    private static let vmCreateIdempotencyTTLSeconds: TimeInterval = 10 * 60
-    // Internal (not private): `vm run` in CMUXCLI+VMTransfer.swift provisions
-    // pool machines with the same create timeout.
-    static let vmCreateResponseTimeoutSeconds: TimeInterval = 16 * 60
-    private static let vmAttachResponseTimeoutSeconds: TimeInterval = 16 * 60
     private static let sshPTYTerminalConnectedMaximumRetryDelaySeconds: TimeInterval = 2
     /// Restored terminals start the app and then race its listener bind. Keep
     /// the implicit restore connection alive long enough for that lifecycle,
@@ -4938,32 +4932,6 @@ struct CMUXCLI {
     /// override, so the CLI and the socket package cannot drift apart.
     private static let restoreSocketStartupTimeoutSeconds: TimeInterval =
         SocketClient.appStartupWaitTimeoutSeconds
-    // Stable per-user slot for the pinned Cloud VM. This value is intentionally reused as
-    // both the backend create idempotency key and the local daemon slot so every open,
-    // reconnect, session restore, and mobile attach targets the same provider VM once
-    // creation succeeds. Do not rotate it without a migration.
-    private static let persistentCloudVMWorkspaceName = "sshd"
-    // Machines are requested by kind (`desktop` / `base`, VMMachineKind); the
-    // backend maps the kind to whichever image its deployment supports. The CLI
-    // never pins an image id unless the person passes `--image`: a pinned id
-    // that drifted from the web deploy's manifest failed every create with
-    // `vm_image_config_error`.
-    /// `--size` spellings → memory in MB. The supported base-image ladder is
-    /// 4 GB, 8 GB, 16 GB, 24 GB, 32 GB, and 64 GB of RAM, with disk sizes
-    /// following each image. Disk is per machine; vCPUs and memory come from
-    /// shared vCPU and RAM pools, one per resource, that the plan's active
-    /// machines draw from (the server enforces both).
-    private static let cloudVMSizeAliases: [String: Int] = [
-        "4g": 4096, "4gb": 4096,
-        "8g": 8192, "8gb": 8192,
-        "16g": 16384, "16gb": 16384,
-        "24g": 24576, "24gb": 24576,
-        "32g": 32768, "32gb": 32768,
-        "64g": 65536, "64gb": 65536,
-        // Keep the prior preset parseable so scripts fail only at the server
-        // validation boundary, not in the client parser.
-        "20g": 20480, "20gb": 20480,
-    ]
     static let claudeCodeStatusKey = "claude_code"
     /// The SF Symbol a running-with-subagents row shows: several connected
     /// points, distinct from the git-branch symbol the sidebar already uses.
@@ -6372,18 +6340,11 @@ struct CMUXCLI {
             commandArgs: commandArgs
         )
         try validateWorkspaceLoadingCommandBeforeSocket(command: command, commandArgs: commandArgs)
-        if command == "vpn" {
-            _ = try Self.validatedVPNSubcommand(commandArgs)
-        }
         if ["notify", "list-notifications", "dismiss-notification", "mark-notification-read", "open-notification", "clear-notifications"].contains(command) {
             try validateNotificationCommandArguments(command: command, args: commandArgs)
         }
         try prepareStandardInputBeforeSocket(command: command, commandArgs: commandArgs)
         var client = SocketClient(path: resolvedSocketPath)
-        let defersSocketConnection = Self.commandDefersSocketConnectionUntilRequest(
-            command: command,
-            commandArgs: commandArgs
-        )
         let cursorHookSocketTimeout: TimeInterval? = isCursorShellHookCommand ? 0.35 : nil
         let cursorHookDeadline: Date? = isCursorShellHookCommand
             ? Date.now.addingTimeInterval(3.0)
@@ -6397,24 +6358,20 @@ struct CMUXCLI {
                 ]
             )
         }
-        if !defersSocketConnection {
-            cliTelemetry.breadcrumb(
-                "socket.connect.attempt",
-                data: [
-                    "command": command,
-                    "path": resolvedSocketPath
-                ]
-            )
-        }
+        cliTelemetry.breadcrumb(
+            "socket.connect.attempt",
+            data: [
+                "command": command,
+                "path": resolvedSocketPath
+            ]
+        )
         do {
-            if !defersSocketConnection {
-                if let cursorHookDeadline {
-                    try client.connect(deadline: cursorHookDeadline)
-                } else {
-                    try client.connect()
-                }
-                cliTelemetry.breadcrumb("socket.connect.success", data: ["path": resolvedSocketPath])
+            if let cursorHookDeadline {
+                try client.connect(deadline: cursorHookDeadline)
+            } else {
+                try client.connect()
             }
+            cliTelemetry.breadcrumb("socket.connect.success", data: ["path": resolvedSocketPath])
         } catch {
             cliTelemetry.breadcrumb("socket.connect.failure", data: ["path": resolvedSocketPath])
             cliTelemetry.captureError(stage: "socket_connect", error: error)
@@ -6455,21 +6412,13 @@ struct CMUXCLI {
             }
         }
         defer { client.close() }
-        if defersSocketConnection {
-            // send/sendV2 connects and authenticates immediately before the first request.
-            client.configureAuthentication(password: SocketPasswordResolver.resolve(
-                explicit: socketPasswordArg,
-                socketPath: resolvedSocketPath
-            ))
-        } else {
-            try authenticateClientIfNeeded(
-                client,
-                explicitPassword: socketPasswordArg,
-                socketPath: resolvedSocketPath,
-                responseTimeout: cursorHookSocketTimeout,
-                deadline: cursorHookDeadline
-            )
-        }
+        try authenticateClientIfNeeded(
+            client,
+            explicitPassword: socketPasswordArg,
+            socketPath: resolvedSocketPath,
+            responseTimeout: cursorHookSocketTimeout,
+            deadline: cursorHookDeadline
+        )
         let idFormat = try resolvedIDFormat(jsonOutput: jsonOutput, raw: idFormatArg)
         // Default JSON output is a scripting boundary: keep stable UUIDs beside
         // renumberable refs unless the caller explicitly chooses an ID format.
@@ -8204,16 +8153,6 @@ struct CMUXCLI {
         return FileManager.default.fileExists(atPath: resolvePath(arg))
     }
 
-    /// These VM handlers finish local planning and validation before their first request.
-    static func commandDefersSocketConnectionUntilRequest(
-        command: String,
-        commandArgs: [String]
-    ) -> Bool {
-        guard command == "vm" || command == "cloud",
-              let subcommand = commandArgs.first?.lowercased() else { return false }
-        return ["dev", "layout", "env"].contains(subcommand)
-    }
-
     /// Returns whether a command can reach its own dispatch path without a live
     /// implicit socket. Commands that launch cmux or only touch local state must
     /// validate their arguments before discovery reports a transport failure.
@@ -8222,8 +8161,7 @@ struct CMUXCLI {
         commandArgs: [String],
         environment: [String: String]
     ) -> Bool {
-        if commandCanLaunchAppWhenSocketUnavailable(command)
-            || Self.commandDefersSocketConnectionUntilRequest(command: command, commandArgs: commandArgs) {
+        if commandCanLaunchAppWhenSocketUnavailable(command) {
             return true
         }
 
@@ -8847,7 +8785,7 @@ struct CMUXCLI {
         if droppedRemote > 0 {
             lines.append(
                 "Opened \(droppedRemote) workspace\(droppedRemote == 1 ? "" : "s") without the file's "
-                    + "SSH/cloud connection and environment variables."
+                    + "SSH connection and environment variables."
             )
         }
         return lines
@@ -12143,34 +12081,6 @@ struct CMUXCLI {
             """
         case "automation":
             return CMUXCLI.automationUsage()
-        case "vpn":
-            return """
-            Usage: cmux vpn <up|down|status|revoke>
-
-            The WireGuard tunnel between this Mac and your private Cloud VM
-            network. cmux's own terminals, Ports, and Desktop panes use a
-            user-space WireGuard tunnel that starts automatically and needs no
-            system approval. `cmux vpn up` adds a system-wide route through the
-            signed Network Extension so other apps on this Mac (your browser,
-            ssh, `.internal` hostnames) can reach VM addresses too.
-
-            Only `cmux vpn up` ever asks macOS to load the extension. The first
-            time, macOS asks you to allow it in System Settings › General ›
-            Login Items & Extensions; the Machines panel shows that wait with a
-            button to the right pane. cmux does not run sudo.
-
-            up      Start the system-wide tunnel now and keep it up until
-                    `cmux vpn down`.
-            down    Take the tunnel down. Enrollment is kept.
-            status  Show tunnel state, config path, and backend.
-            revoke  Stop both tunnel roles and remove this Mac's Cloud access.
-
-            `on` and `off` are aliases for `up` and `down`.
-
-            Each role has its own key, generated on this Mac. The private keys
-            never leave this Mac. Signed builds fail closed if the Network
-            Extension is absent. There is no privileged fallback.
-            """
         case "billing":
             return "Usage: cmux billing checkout --plan <go|pro|max> [--no-open]\n\nCreate checkout for the signed-in cmux account. Max is $200/month or $1,920/year ($160/month equivalent). Payment requires browser confirmation. --no-open or --json returns the URL without opening a browser."
         case "auth":
@@ -12193,231 +12103,6 @@ struct CMUXCLI {
             Usage: cmux logout
 
             Alias for `cmux auth logout`.
-            """
-        case "vm", "cloud":
-            let domainsDescription = String(
-                localized: "cli.cloud.domains.helpDescription",
-                defaultValue: "Publish VM ports on generated or custom domains."
-            )
-            let networkDescription = String(
-                localized: "cli.vm.network.helpDescription",
-                defaultValue: "Show or change the machine's outbound network policy; see `cmux vm network --help`."
-            )
-            let agentUpdatesDescription = String(
-                localized: "cli.vm.agentUpdates.helpDescription",
-                defaultValue: "Show or change whether the machine keeps its coding agents up to date; see `cmux vm agent-updates --help`."
-            )
-            let resizeDescription = String(
-                localized: "cli.vm.resize.helpDescription",
-                defaultValue: "Grow an existing machine's CPU, memory, or disk; see `cmux vm resize --help`."
-            )
-            return """
-            Usage: cmux \(command) <base|new|ls|domains|tree|self|status|stats|resize|network|agent-updates|rename|pause|resume|clean|snapshot|fork|restore|rm|run|route|agent|dev|prompt|exec|push|pull|wait|shell|tui|desktop|open|workspace|terminal|tab|layout|env|ports|tools|handoff|promote-template|attach|ssh|ssh-info> [args...]
-
-            `cmux vm <verb> --help` prints that verb's own usage.
-
-            Verbs that open a workspace or pane (new, base open/reset, fork, restore,
-            shell, attach, ssh, tui, open, workspace new/open, agent) take --focus /
-            --no-focus.
-            \(Self.openFocusDefaultHelp)
-
-            Manage cloud VMs. `cloud` is an alias for `vm`. Requires `cmux auth login`.
-            Machines live on your private network with no public ports. Terminal
-            and embedded browser access uses user-space WireGuard automatically.
-            Private Cloud URLs keep their machine's address and original port.
-            The optional system VPN is only needed for access from other apps.
-
-            Subcommands:
-              guide | --skill           \(Self.guideDescription)
-              ls                        List your cloud VMs.
-              domains                   \(domainsDescription)
-              workspace new <machine> [--name <name>] [--reuse] [--focus|--no-focus]
-                                        Create a workspace on the machine (its ⌘N) and
-                                        open it as a new local workspace; --reuse opens
-                                        the one already named so instead of a duplicate.
-              workspace open <machine> <ws-id> [--focus|--no-focus]
-                                        Open a machine workspace here: a new local
-                                        workspace with one pane per terminal.
-              workspace rename <machine> <ws-id> <name>
-                                        Rename a machine workspace.
-              workspace close <machine> <ws-id>
-                                        Close a machine workspace; its terminals keep
-                                        running and detach into the Terminals pool.
-              workspace rm <machine> <ws-id>
-                                        Delete a machine workspace AND kill every
-                                        terminal in it. Permanent.
-              terminal close <machine> <term-id>
-                                        End a terminal on the machine.
-              terminal send <machine> <term-id> [text] [--keys enter,ctrl+c,…]
-                                        Type into a machine terminal headlessly (no
-                                        pane, no focus); --keys presses named keys after.
-              terminal read <machine> <term-id>
-                                        Print the terminal's visible screen.
-              terminal rename <machine> <term-id> <name>
-                                        Rename a terminal for every client.
-              terminal wait <machine> <term-id> --pattern <regex> [--timeout <s>]
-                                        Block until the screen matches; exit 1 on timeout.
-              terminal wait-exit <machine> <term-id> [--timeout <s>]
-                                        Block until the terminal's process exits: prints
-                                        `exited code=<n>`; `pending` + exit 1 if still running.
-              terminal output <machine> <term-id> [--after <offset>] [--max-bytes <n>]
-                                        Print the terminal's retained output (the whole log);
-                                        --json adds next_offset to read only what is new.
-              layout export <machine> [<ws-id|name>] [--raw]
-                                        Print a machine workspace's layout as a declarative
-                                        layout document (the same JSON `cmux layout`,
-                                        `new-workspace --layout`, and cmux.json use);
-                                        --raw prints the daemon's own LayoutDocument.
-              layout apply <machine> (<file>|-|--from-saved <name>) [--workspace <ws-id>] [--name <n>] [--cwd <dir>] [--open]
-                                        Build panes, splits, and tabs on the machine from a
-                                        layout document (a new workspace, or an empty one);
-                                        --open then shows it here with the same geometry.
-              env set <machine> KEY=VALUE… [--from-file <.env>]
-                                        Set environment variables for every terminal, agent,
-                                        and command cmux starts on the machine (persisted in
-                                        its ~/.config/cmux/env; names only are echoed back).
-              env ls <machine> [--show]  List them (names; --show adds values).
-              env rm <machine> KEY…      Remove them.
-              tab rename <machine> <tab-id> <name>
-                                        Rename one daemon tab placement.
-              prompt [--open <agent>]   Install the cmux-cloud skill file and print the
-                                        kickoff prompt for any agent; --open starts a
-                                        local claude|codex|opencode|pi terminal with it.
-              tree [<machine>|local] [--refresh]
-                                        Finder-style view of every surface: This Mac
-                                        (terminals by workspace, browsers), then each
-                                        machine's Workspaces, Ports, VNC Displays,
-                                        and final Terminals index — each with the
-                                        address
-                                        `vm open` / `surface open` accepts.
-              self <machine> [<path>]   Who the machine is, as the platform sees it: the
-                                        reflection `cmux self` prints inside it (name,
-                                        owner, team, plan; paths owner|machine|peers|
-                                        integrations) — read through your session, no
-                                        shell started.
-              status <id>                Print provider, status, and image.
-              base open [--workspace <id>] [--window <id|ref|index>] [--focus|--no-focus] [--detach|-d]
-                                        Open Base, your persistent cloud workspace.
-                                        Reuses the same VM every time. The first
-                                        \(String(localized: "cli.vm.help.baseCreate", defaultValue: "open creates it: the devbox with a VNC screen."))
-                                        --no-focus opens it without switching
-                                        to its workspace.
-              base reset [--reason <text>] [--workspace <id>] [--window <id|ref|index>] [--focus|--no-focus] [--detach|-d]
-                                        Create a new Base generation. The previous
-                                        VM is retained so accidental resets are
-                                        recoverable.
-              new [--size <4g|8g|16g|24g|32g|64g>] [--agent-updates <latest|image>] [--name <label>] [--provider <provider>] [--window <id|ref|index>] [--focus|--no-focus] [--detach|-d]
-                                        \(String(localized: "cli.vm.help.newDevbox", defaultValue: "Create a new machine: the devbox with devtools,"))
-                                        \(String(localized: "cli.vm.help.newDevboxScreen", defaultValue: "coding agents and a VNC screen. The server picks"))
-                                        \(String(localized: "cli.vm.help.newDevboxImage", defaultValue: "the image for the size; --image <id> is an"))
-                                        \(String(localized: "cli.vm.help.newDevboxOverride", defaultValue: "explicit override you normally omit."))
-                                        \(String(localized: "cli.vm.help.newSizesVcpu", defaultValue: "vCPUs follow --size: 4g 2, 8g 4, 16g 8, 24g 12, 32g 16, 64g 32."))
-                                        --no-focus opens the machine without
-                                        switching to its workspace (what the New
-                                        Machine sheet does).
-              snapshot <id> [--name <name>]
-                                        Create a provider snapshot/checkpoint and print its id.
-                                        Alias: `checkpoint`.
-              snapshot ls <id>          List the machine's snapshots, newest first
-                                        (`<id>  <created>  <name|->`).
-              snapshot rm <id> <snapshot-id>
-                                        Delete one of the machine's snapshots. Permanent.
-              fork <id> [--name <name>] [--window <id|ref|index>] [--focus|--no-focus] [--detach|-d]
-                                        Fork a VM as a tracked Cloud VM and open it unless
-                                        --detach is passed.
-              restore <snapshot-id> [--provider <provider>] [--window <id|ref|index>] [--focus|--no-focus] [--detach|-d]
-                                        Restore a snapshot as a tracked Cloud VM.
-              stats <id>                     CPU, memory, and disk right now (sleeping machines stay asleep)
-              resize <id> [--cpu <vCPUs>] [--memory <GiB>] [--disk <GiB>]
-                                        \(resizeDescription)
-              network <id> [set|add-domain|remove-domain|add-range|remove-range|preset] ...
-                                        \(networkDescription)
-              agent-updates <id> [latest|image]
-                                        \(agentUpdatesDescription)
-              tui <id> [--window <id|ref|index>] [--focus|--no-focus]
-                                        Open a workspace attached through the machine's
-                                        cmux-tui remote daemon (enrolls this Mac on first use).
-              shell <id> [--window <id|ref|index>] [--focus|--no-focus]
-                                        Drop into an interactive shell on an existing VM.
-                                        Alias: `attach <id>`. Machines with a desktop image
-                                        also stream their screen into a browser split.
-              desktop <id> [--workspace <id|ref|index>]
-                                        Open the machine's noVNC desktop as a pane in your
-                                        workspace. Alias: `vnc <id>`.
-              open <target> [--workspace <ws>] [--focus|--no-focus]
-                                        Open a tree address: <machine> (its shell),
-                                        <machine>/<ws>[/<term>] (a cmux-tui workspace or one
-                                        terminal — reuses the pane already showing it),
-                                        <machine>:desktop, <machine>:port/<n>.
-              open <id> <port> [--print]
-                                        Mint a private HTTPS URL for an HTTP port on the VM
-                                        and show it in a browser split. --print only prints.
-              ssh <id> [--window <id|ref|index>] [--focus|--no-focus]
-                                        Drop into a cmux-managed SSH workspace for an existing
-                                        VM, using the same session path as `cmux ssh`.
-              ssh-info <id>             Print SSH connection details when the Cloud VM
-                                        exposes SSH.
-              pause <id>                Park the machine: compute stops (and stops billing);
-                                        the volume, workspaces and history stay.
-              resume <id>               Wake a paused machine; the daemon and terminals return.
-              clean <id> [--apply]      Show what disk cleanup would free; --apply removes it.
-                                        Never touches source; see `cmux vm clean --help`.
-              rm <id>                   Destroy a VM.
-              exec [--timeout <s>] <id> -- <command...>
-                                        Run a shell command inside the VM and print stdout;
-                                        --timeout 1…900 seconds (default 30).
-              run [--sync] [--pull <remote>] [--machine <id>] [--new] -- <command...>
-                                        Run a command without naming a machine: the router
-                                        reuses an idle pool machine, wakes a sleeper, or
-                                        provisions a fresh one, then passes the exit code through.
-              route [--cwd <dir>] [--new] [--provision]
-                                        Print the machine `run`/`agent` would use for a
-                                        directory and why, without running anything.
-              agent --agent <claude|codex|opencode|pi> [--machine <id>] [--sync] [--cwd <dir>] [--name <n>] [--no-open] [--focus|--no-focus] [--wait [--output] [--timeout <s>]] -- <prompt or args...>
-                                        Start a coding agent as a detached terminal in a
-                                        machine's cmux-tui session (routed like `run`);
-                                        reattach with `vm open <machine>/<ws>/<term>`.
-                                        --wait blocks until it exits and passes the exit
-                                        code through; --output then prints its whole log.
-              dev <machine> [<dir>] [--name <workspace>] [--layout <file>] [--command <c>] [--port <n>] [--sync|--no-sync] [--no-open]
-                                        One command from a folder to a running dev layout:
-                                        route + sync the folder + detect the dev command +
-                                        a named workspace with a dev pane, a shell, and a
-                                        browser tab on its port, opened here.
-              push <id> <local> [remote] [--exclude <pattern>]... [--no-default-excludes]
-                                        Copy a local file or directory onto the VM over the
-                                        private Cloud link using SCP. Alias: `upload`.
-              push <id> <local> [remote] --watch [--interval <s>]
-                                        Keep pushing: re-sync whenever a local file changes,
-                                        until Ctrl-C.
-              push --secret <id> <local-file> [remote] [--mode <octal>]
-                                        A file that must never transit the control plane
-                                        (token, deploy key, .npmrc): over the machine's link
-                                        into `cmux file receive`, mode 600 by default.
-              pull <id> <remote> [local]
-                                        Copy a file or directory from the VM to local disk.
-                                        Alias: `download`.
-              wait <id> [--timeout <seconds>] [--wake]
-                                        Block until the VM reports a ready status; --wake also
-                                        runs a trivial exec so a sleeping machine is awake.
-              tools <id>                Inspect installed tools inside the VM.
-              ports <id>                Show listening TCP ports inside the VM.
-              handoff <id>              Print a short attach handoff block.
-              promote-template <id>     Snapshot a VM with a template-oriented name.
-
-            Env:
-              CMUX_VM_API_BASE_URL       Override the backend origin (default: the cmux website).
-                                         `bun run dev` derives this from CMUX_PORT/PORT for
-                                         local testing from the web worktree.
-
-            Example:
-              cmux vm base open
-              cmux vm base reset
-              cmux vm new
-              cmux vm ls
-              cmux vm fork <id>
-              cmux cloud exec <id> -- echo hello
-              cmux vm rm <id>
             """
         case "rpc":
             return """
@@ -13549,7 +13234,6 @@ struct CMUXCLI {
             Usage: cmux surface ls [<machine>|local] [--refresh] [--json]
                    cmux surface open <resource> [--workspace <id|ref|index>] [--pane <id|ref>] [--left|--right|--up|--down|--tab] [--new] [--focus|--no-focus]
                    cmux surface new-terminal --machine <id|local> [--cwd <dir>] [--name <name>] [--remote-workspace <ws_…>] [--workspace <id|ref|index>] [--no-open] [--focus|--no-focus] [-- <command...>]
-                   cmux surface new-display --machine <cloud-id> [--workspace <id|ref|index>] [--no-open] [--focus|--no-focus] [--json]
                    cmux surface resume set [flags] -- <argv...>
                    cmux surface resume set [flags] --shell <command>
                    cmux surface resume show [--json] [flags]
@@ -13561,16 +13245,12 @@ struct CMUXCLI {
                    cmux surface size-counts <true|false|auto> [--participant <id>] [--surface <id|ref|index>]
                    cmux surface disconnect-participant <participant-id> [--surface <id|ref|index>]
 
-            ls / open / new-terminal / new-display: the surface catalog. Terminals, VNC screens and browsers
-            on This Mac and on every cloud machine are resources (`<machine>/<kind>/<key>`,
-            e.g. local/terminal/<uuid>, vivid-newt/terminal/term_2f9c…, vivid-newt/display/display:1,
-            vivid-newt/browser/port:3000); panes project them. `open` reuses the pane already
+            ls / open / new-terminal: the surface catalog. Terminals and browsers
+            on This Mac are resources (`<machine>/<kind>/<key>`,
+            e.g. local/terminal/<uuid>); panes project them. `open` reuses the pane already
             showing a resource unless --new; --pane with a side splits that pane on that side,
             --tab adds a tab to it. A local terminal moves to the destination (it is shown once).
-            `new-terminal` creates a terminal on the machine (cloud: in its cmux-tui session).
-            `new-display` creates a new VNC display on a cloud machine and opens it in the
-            selected workspace unless `--no-open` is passed.
-            `cmux vm tree` prints the same catalog.
+            `new-terminal` creates a terminal on the machine.
 
             resume: attach restart command metadata to a terminal surface.
             Public CLI bindings are stored for inspection and manual restore.
@@ -14207,13 +13887,13 @@ struct CMUXCLI {
               show                           Show the right sidebar
               hide                           Hide the right sidebar
               focus                          Focus the current right sidebar mode
-              set <files|find|vault|sessions|feed|dock|cloud|devices|custom> [sidebar-name]
+              set <files|find|vault|sessions|feed|dock|custom> [sidebar-name]
                                              Show, switch mode, and focus. `custom`
                                              renders a JS/Swift sidebar from
                                              ~/.config/cmux/sidebars as a right panel;
                                              the optional name picks which one.
               mode                           Print {"visible":bool,"mode":string}
-              files|find|vault|sessions|feed|dock|cloud|devices|custom
+              files|find|vault|sessions|feed|dock|custom
                                              Alias for show + set + focus
 
             Flags:
@@ -14337,8 +14017,6 @@ struct CMUXCLI {
     /// Dispatch help for a subcommand. Returns true if help was printed.
     private func dispatchSubcommandHelp(command: String, commandArgs: [String]) -> Bool {
         guard commandArgs.contains("--help") || commandArgs.contains("-h") else { return false }
-        // `cmux vm <verb> --help` answers for that verb; the family text stays for
-        // `cmux vm --help` and verbs without their own usage.
         if command == "agent", let text = Self.agentSubcommandHelp(commandArgs.first) {
             print(text)
             return true
@@ -15063,7 +14741,7 @@ struct CMUXCLI {
 
         case "set":
             guard parsed.positional.count == 2 || parsed.positional.count == 3 else {
-                throw CLIError(message: String(localized: "cli.rightSidebar.error.setRequiresMode", defaultValue: "right-sidebar set requires a mode: files, find, vault, sessions, feed, dock, cloud, devices, or custom [sidebar-name]"))
+                throw CLIError(message: String(localized: "cli.rightSidebar.error.setRequiresMode", defaultValue: "right-sidebar set requires a mode: files, find, vault, sessions, feed, dock, or custom [sidebar-name]"))
             }
             let mode = parsed.positional[1].trimmingCharacters(in: .whitespacesAndNewlines)
             guard isRightSidebarCLIMode(mode) else {
@@ -15083,7 +14761,7 @@ struct CMUXCLI {
             }
             return args
 
-        case "files", "find", "vault", "sessions", "feed", "dock", "cloud", "machines", "devices", "custom", "custom-sidebar":
+        case "files", "find", "vault", "sessions", "feed", "dock", "custom", "custom-sidebar":
             guard parsed.positional.count == 1 else {
                 throw CLIError(message: String(localized: "cli.rightSidebar.error.unexpectedArguments", defaultValue: "right-sidebar \(action) received unexpected arguments"))
             }

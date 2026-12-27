@@ -9,7 +9,7 @@ import Foundation
 @MainActor
 protocol PaneDropContainer: AnyObject {
     /// Whether this container accepts pane-transfer payloads (surfaces, Vault
-    /// sessions, Cloud rows, sidebar tools). File drops are routed separately.
+    /// sessions, catalog rows, sidebar tools). File drops are routed separately.
     var acceptsPaneTransfers: Bool { get }
     func surfaceDropRejection(
         _ transfer: PaneDragTransfer,
@@ -45,7 +45,7 @@ protocol PaneDropContainer: AnyObject {
         destination: BonsplitController.ExternalTabDropRequest.Destination
     ) -> Bool
 
-    /// Projects a Cloud tree row (one resource, or a workspace's collection) at this destination.
+    /// Projects a catalog row (one resource, or a workspace's collection) at this destination.
     func performPortalSurfaceResourceDrop(
         group: SurfaceResourceGroup,
         destination: BonsplitController.ExternalTabDropRequest.Destination
@@ -187,7 +187,7 @@ extension PaneDropContainer {
         nil
     }
 
-    /// Declines Cloud rows for containers that cannot host a projected surface (the Dock).
+    /// Declines catalog rows for containers that cannot host a projected surface (the Dock).
     func performPortalSurfaceResourceDrop(
         group _: SurfaceResourceGroup,
         destination _: BonsplitController.ExternalTabDropRequest.Destination
@@ -241,7 +241,7 @@ extension PaneDropContainer {
             return .editor
         case .browser, .markdown, .rightSidebarTool, .customSidebar, .simulator,
              .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide,
-             .notifications, .cloudVMLoading, .mobilePairing, .accountSignIn, .cloudVPNSetup, .chief:
+             .notifications, .mobilePairing, .accountSignIn, .chief:
             return nil
         }
     }
@@ -356,7 +356,7 @@ extension Workspace: PaneDropContainer {
         handleSessionDrop(entry: entry, destination: destination)
     }
 
-    /// Projects a dragged Cloud row through the surface catalog.
+    /// Projects a dragged catalog row through the surface catalog.
     func performPortalSurfaceResourceDrop(
         group: SurfaceResourceGroup,
         destination: BonsplitController.ExternalTabDropRequest.Destination

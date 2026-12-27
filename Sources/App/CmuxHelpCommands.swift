@@ -22,8 +22,6 @@ extension cmuxApp {
             #if DEBUG
             Button(String(localized: "menu.help.previewNativePricing", defaultValue: "Preview Native Pro Pricing…")) {
             }
-            Button(String(localized: "debug.menu.cloudSidebarSpacingLab", defaultValue: "Cloud Sidebar Spacing Lab…")) {
-            }
             Button(String(localized: "menu.help.showProWelcomeChecklist", defaultValue: "Show Pro Welcome Checklist…")) {
             }
             Button(String(localized: "menu.help.featureFlags", defaultValue: "Feature Flags…")) {

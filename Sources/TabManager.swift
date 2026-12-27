@@ -1275,8 +1275,6 @@ class TabManager: ObservableObject {
                 // single-panel title sync keeps the workspace title following
                 // the page title once the user navigates.
                 defaultTitle = String(localized: "browser.newTab", defaultValue: "New tab")
-            case .cloudVMLoading:
-                defaultTitle = String(localized: "workspace.cloudVM.defaultTitle", defaultValue: "Cloud VM")
             }
             let newWorkspace = makeWorkspaceForCreation(
                 id: id,
@@ -4272,10 +4270,6 @@ class TabManager: ObservableObject {
         excludingStableIdentities callerExcludedStableIdentities: Set<UUID> = [],
         excludingWorkspaceIds callerExcludedWorkspaceIds: Set<UUID> = []
     ) -> Bool {
-        guard !managedDevicePolicy.isEnforced(.disableCloud)
-                || !Self.isCloudVMWorkspaceSnapshotForManagedPolicy(entry.snapshot) else {
-            return false
-        }
         let promptBatch = SurfaceResumeRunPromptBatch.shared
         promptBatch.beginRestorePass()
         defer { promptBatch.endRestorePass() }
@@ -5957,55 +5951,6 @@ extension TabManager {
         }
         workspace.retireFromOwningTabManager()
     }
-    /// - Parameter cloudDisabledByPolicy: The `DisableCloud` managed policy.
-    ///   While forced, no Cloud workspace is restored at all: a restored Cloud
-    ///   tab is a dead pane at best and an attach entrypoint at worst.
-    static func normalizedCloudVMSessionRestoreWorkspaces<S: Sequence>(
-        _ snapshots: S,
-        selectedWorkspaceIndex: Int?,
-        cloudDisabledByPolicy: Bool = ManagedDevicePolicy().isEnforced(.disableCloud)
-    ) -> ([SessionWorkspaceSnapshot], Int?) where S.Element == SessionWorkspaceSnapshot {
-        let snapshots = Array(snapshots)
-        if cloudDisabledByPolicy {
-            var indexMap: [Int: Int] = [:]
-            var filtered: [SessionWorkspaceSnapshot] = []
-            for (index, snapshot) in snapshots.enumerated()
-            where !isCloudVMWorkspaceSnapshotForManagedPolicy(snapshot) {
-                indexMap[index] = filtered.count
-                filtered.append(snapshot)
-            }
-            // Selection follows the same local workspace; a dropped Cloud
-            // selection falls back to the first survivor (the caller creates a
-            // fresh local workspace when nothing survives).
-            let remappedSelection = selectedWorkspaceIndex.flatMap { indexMap[$0] }
-                ?? (filtered.isEmpty ? nil : 0)
-            return (filtered, remappedSelection)
-        }
-        let cloudIndexes = snapshots.indices.filter { isCloudVMSessionRestoreWorkspace(snapshots[$0]) }
-        guard !cloudIndexes.isEmpty else {
-            return (snapshots, selectedWorkspaceIndex)
-        }
-
-        let managedCloudIndexes = cloudIndexes.filter { isManagedCloudVMSessionRestoreWorkspace(snapshots[$0]) }
-        let selectedManagedCloudIndex = selectedWorkspaceIndex.flatMap { selected in
-            managedCloudIndexes.contains(selected) ? selected : nil
-        }
-        let keptCloudIndex = selectedManagedCloudIndex ?? managedCloudIndexes.first
-        var indexMap: [Int: Int] = [:]
-        var filtered: [SessionWorkspaceSnapshot] = []
-        for (index, snapshot) in snapshots.enumerated() {
-            if cloudIndexes.contains(index), index != keptCloudIndex {
-                continue
-            }
-            indexMap[index] = filtered.count
-            filtered.append(snapshot)
-        }
-
-        let remappedSelection = selectedWorkspaceIndex.flatMap { indexMap[$0] }
-            ?? keptCloudIndex.flatMap { indexMap[$0] }
-        return (filtered, remappedSelection)
-    }
-
     /// Restores all workspaces, panels, groups, and Dock state from a session snapshot.
     ///
     /// - Parameter deferBrowserPanels: Keeps restored browser tabs lightweight until
@@ -6046,12 +5991,8 @@ extension TabManager {
         // mountedWorkspaceIds empty and cause a frozen blank launch state (#399).
         var newTabs: [Workspace] = []
         var restoredPanelIdsByWorkspaceIndex: [[UUID: UUID]] = []
-        let (normalizedWorkspaceSnapshots, selectedWorkspaceIndex) = Self.normalizedCloudVMSessionRestoreWorkspaces(
-            snapshot.workspaces.prefix(SessionPersistencePolicy.maxWorkspacesPerWindow),
-            selectedWorkspaceIndex: snapshot.selectedWorkspaceIndex,
-            cloudDisabledByPolicy: managedDevicePolicy.isEnforced(.disableCloud)
-        )
-        let workspaceSnapshots = normalizedWorkspaceSnapshots
+        let selectedWorkspaceIndex = snapshot.selectedWorkspaceIndex
+        let workspaceSnapshots = snapshot.workspaces
             .prefix(SessionPersistencePolicy.maxWorkspacesPerWindow)
         prepareLegacyWorkspaceCustomizationMigration(
             afterRestoring: Array(workspaceSnapshots)

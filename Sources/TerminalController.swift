@@ -277,7 +277,6 @@ class TerminalController {
         "workspace.previous",
         "workspace.last",
         "workspace.group.focus",
-        "workspace.cloud_vm_open",
         "surface.focus", "surface.jump_to_last_prompt",
         "pane.focus",
         "pane.last",
@@ -291,7 +290,7 @@ class TerminalController {
         "debug.command_palette.toggle", "debug.pro_welcome_checklist.show",
         "debug.native_pricing.show",
         "debug.notification.focus",
-        "debug.app.activate", "debug.cloudtree.spacing",
+        "debug.app.activate",
         "debug.right_sidebar.focus",
         "feed.jump",
         // Shows Chief Home in the target window, like workspace.select.
@@ -426,9 +425,6 @@ class TerminalController {
             fileManager: socketMarkerFileManager
         )
         self.socketPathMarkerStore = socketPathMarkerStore
-        // Managed Cloud VM daemon endpoints go stale when the machine's preview rotates
-        // (sandbox recreation, preview re-creation). Before each proxy retry, re-mint the
-        // endpoint through the backend so the broker never redials a dead URL forever.
         let serverEventTarget = ServerEventTarget()
         let socketServer = SocketControlServer(
             transport: transport,
@@ -1450,7 +1446,7 @@ class TerminalController {
 #endif
         case "current.list":
             return socketWorkerCurrentWorkResponse(id: request.id, params: request.params)
-        case "surface.catalog", "surface.project", "surface.new_terminal", "surface.new_display":
+        case "surface.catalog", "surface.project", "surface.new_terminal":
             return socketWorkerSurfaceResponse(method: request.method, id: request.id, params: request.params)
         default:
 #if !DEBUG
@@ -1462,7 +1458,6 @@ class TerminalController {
                 || request.method == "debug.global_search.query"
                 || request.method == "debug.window.screenshot"
                 || request.method == "debug.mobile.transport.disconnect"
-                || request.method == "debug.cloudtree.gallery"
                 || request.method == "debug.window_hints" {
                 return v2Error(id: request.id, code: "method_not_found", message: "Unknown method")
             }
@@ -2266,9 +2261,6 @@ class TerminalController {
         case "agent.resolve_delivery_target": return v2Result(id: id, self.v2AgentResolveDeliveryTarget(params: params))
         case "agent.hibernation.session_end": return v2Result(id: id, self.v2AgentHibernationSessionEnd(params: params))
         #if DEBUG
-        case "debug.cloudtree.spacing":
-            // Explicit window presentation needs AppKit; the socket awaits the main-actor lane.
-            return v2Ok(id: id, result: ["window": "cmux.cloudSidebarDebugLab"])
         case "debug.notification.status":
             return v2Ok(id: id, result: notificationDebugStatus())
         case "debug.notification.mode":
@@ -2652,7 +2644,7 @@ class TerminalController {
         ]
     }
 
-    /// Where a `system.top` workspace runs: `kind` is `local`, `ssh` or `cloud`;
+    /// Where a `system.top` workspace runs: `kind` is `local` or `ssh`;
     /// `label` is the host (`big-red`) and `detail` the full target.
     private func v2TopHostNode(_ host: WorkspaceHostLabel) -> [String: Any] {
         [
@@ -2843,22 +2835,15 @@ class TerminalController {
         guard let id else { return .null }
         return JSONValue(foundationObject: id)
     }
-    /// Bridge an async throws closure into a socket RPC response. Runs the work on a detached
-    /// Task (so VMClient's URLSession hops are free to use any actor) and blocks the socket
-    /// worker thread on a semaphore. Mirrors the auth.begin_sign_in pattern above.
-    nonisolated func v2VmCall(
+    /// Bridges an async throws closure into a socket RPC response, blocking the socket
+    /// worker thread on a semaphore while the work runs on a Task.
+    nonisolated func v2SurfaceCatalogCall(
         id: Any?,
-        timeoutSeconds: TimeInterval? = 17 * 60,
-        transportUnsupportedMachineID: String? = nil,
-        daemonUnavailableMessage: String? = nil,
-        mapError: (Error) -> String? = { _ in nil },
+        timeoutSeconds: TimeInterval,
         _ work: @escaping () async throws -> [String: Any]
     ) -> String {
         let semaphore = DispatchSemaphore(value: 0)
         nonisolated(unsafe) var result: Result<[String: Any], Error>?
-        // Control-plane requests inside `work` state the earliest of this
-        // worker's limit and the socket client's budget the dispatcher bound
-        // (the Task inherits it), so the server answers before either gives up.
         let task = Task {
             do {
                 result = .success(try await work())
@@ -2867,27 +2852,18 @@ class TerminalController {
             }
             semaphore.signal()
         }
-        if let timeoutSeconds {
-            if semaphore.wait(timeout: .now() + timeoutSeconds) == .timedOut {
-                task.cancel()
-                return v2Error(
-                    id: id,
-                    code: "timeout",
-                    message: "VM request timed out after \(Int(timeoutSeconds)) seconds"
-                )
-            }
-        } else {
-            // Opt-in for operations that enforce their own lifecycle deadline.
-            semaphore.wait()
+        if semaphore.wait(timeout: .now() + timeoutSeconds) == .timedOut {
+            task.cancel()
+            return v2Error(
+                id: id,
+                code: "timeout",
+                message: "Surface request timed out after \(Int(timeoutSeconds)) seconds"
+            )
         }
         switch result {
         case .success(let payload):
             return v2Ok(id: id, result: payload)
         case .failure(let error):
-            // A caller's own error codes come first; the timeout above never reaches them.
-            if let mapped = mapError(error) { return mapped }
-            // Network policy refusals name the offending entry; the generic
-            // Cloud VM line would hide which domain or range was wrong.
             if let catalogError = error as? SurfaceCatalogError {
                 switch catalogError {
                 case .nothingToOpen:
@@ -2895,24 +2871,20 @@ class TerminalController {
                 case .destinationNotFound:
                     return v2Error(id: id, code: "not_found", message: catalogError.localizedDescription)
                 default:
-                    // Preserve the catalog's actionable ownership or transport detail.
-                    // Falling through to the generic VM message hides whether the
-                    // machine is disconnected, the surface is stale, or the provider
-                    // cannot perform this operation.
-                    return v2Error(id: id, code: "vm_error", message: catalogError.localizedDescription)
+                    return v2Error(id: id, code: "surface_error", message: catalogError.localizedDescription)
                 }
             }
             return v2Error(
                 id: id,
-                code: "vm_error",
+                code: "surface_error",
                 message: String(describing: error),
                 data: nil
             )
         case nil:
             return v2Error(
                 id: id,
-                code: "vm_error",
-                message: "unknown vm error"
+                code: "surface_error",
+                message: "unknown surface error"
             )
         }
     }

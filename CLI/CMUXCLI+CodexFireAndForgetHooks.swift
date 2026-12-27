@@ -93,10 +93,6 @@ extension CMUXCLI {
             telemetry.breadcrumb("codex-hook.native-title-sync.invalid-target")
             return
         }
-        // Capture the Cloud name revision before reading Codex's database.
-        let probe = try? client.sendV2(method: "surface.sync_codex_native_title", params: [
-            "probe": true, "workspace_id": workspaceId, "panel_id": surfaceId
-        ])
         let titleStore = CodexNativeTitleStore(
             codexHome: normalizedHookValue(environment["CODEX_HOME"])
         )
@@ -113,8 +109,7 @@ extension CMUXCLI {
             _ = try client.sendV2(method: "surface.sync_codex_native_title", params: [
                 "workspace_id": workspaceId,
                 "panel_id": surfaceId,
-                "title": title,
-                "cloud_name_context": probe?["cloud_name_context"] ?? NSNull()
+                "title": title
             ])
             telemetry.breadcrumb("codex-hook.native-title-sync.sent")
         } catch {

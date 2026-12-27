@@ -14,7 +14,7 @@ internal import Observation
 /// (the socket worker hopped once via `v2MainSync { processCommand }`). Running
 /// the coordinator on main turns every former per-read `v2MainSync` hop into a
 /// plain in-isolation call, so moved domains shed their hops outright. Worker-
-/// lane methods (`vm.*`, `system.top`, …) that block or await are NOT handled
+/// lane methods (`system.top`, …) that block or await are NOT handled
 /// here; they stay on the app-side worker path.
 ///
 /// ## State ownership

@@ -12,7 +12,7 @@ extension Workspace {
     // MARK: - Title Management
 
     /// Who set a custom title. Auto-naming must not overwrite a user or remote
-    /// title. A remote daemon observation is authoritative for a cloud-bound
+    /// title. A remote daemon observation is authoritative for a remote
     /// projection and may replace a local title after another client changes the
     /// daemon name. The separate source lets reconciliation avoid a write loop.
     enum CustomTitleSource: String, Codable, Sendable {
@@ -159,7 +159,7 @@ extension Workspace {
         guard shouldApplyRestoredPanelTitle(panelId: panelId, rawTitle: trimmed) else {
             return false
         }
-        // A cloud-projected terminal displays the cloud process title, so the
+        // A remote-projected terminal displays the remote process title, so the
         // local PTY's stable title must not leak into panelTitles or the
         // workspace title there.
         let trimmedStable = stableTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -232,7 +232,7 @@ extension Workspace {
     /// Sets, replaces, or clears (empty/nil `title`) the workspace custom title.
     ///
     /// `.auto` writes are rejected when a user or remote title exists, and
-    /// `.auto` never clears. `.remote` is the cloud daemon's canonical value and
+    /// `.auto` never clears. `.remote` is the remote daemon's canonical value and
     /// may replace a local title. Returns whether the write landed.
     @discardableResult
     func setCustomTitle(_ title: String?, source: CustomTitleSource = .user) -> Bool {
@@ -293,21 +293,12 @@ extension Workspace {
     }
 }
 
-// MARK: - Local-only stand-ins for removed remote/cloud/browser helpers
+// MARK: - Local-only stand-ins for remote/browser helpers
 
 struct RemoteTerminalWorkingDirectoryResolution {
     let localWorkingDirectory: String?
     let resolvedWorkingDirectory: String?
     let startupEnvironment: [String: String]
-}
-
-struct LocalCloudVMBinding {
-    let vmID: String
-    let isBase: Bool
-}
-
-struct LocalCloudBindingState {
-    let machineNames: [String: String] = [:]
 }
 
 @MainActor
@@ -346,11 +337,8 @@ extension Workspace {
     func acceptsRestoredSession(_ snapshot: SessionWorkspaceSnapshot) -> Bool { true }
     func acceptsRestoredPanel(_ snapshot: SessionPanelSnapshot, projection: SurfaceProjectionRecord?) -> Bool { true }
 
-    func cloudDirectoryProvenanceRequired(panelId: UUID) -> Bool { false }
     func machineOwningSurface(_ panelID: UUID) -> SurfaceMachineID? { nil }
 
-    var cloudVMBinding: LocalCloudVMBinding? { nil }
-    var cloudBindingState: LocalCloudBindingState { LocalCloudBindingState() }
 
     func browserPortalVisibilityNeedsFollowUp() -> Bool { false }
     func browserSplitZoomExitFocusNeedsFollowUp(panelId: UUID) -> Bool { false }

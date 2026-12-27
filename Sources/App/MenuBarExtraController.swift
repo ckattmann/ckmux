@@ -20,8 +20,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
     private let onOpenPreferences: () -> Void
     private let onQuitApp: () -> Void
     private var notificationMenuSnapshotCancellable: AnyCancellable?
-    private let onCloudMenuWillOpen: @MainActor () -> Void
-    private var cloudModelObserver: NSObjectProtocol?
     private var globalFontObserver: NSObjectProtocol?
     private let buildHintTitle: String?
 
@@ -43,8 +41,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
     private let quitItem = NSMenuItem(title: String(localized: "menu.quitCmux", defaultValue: "Quit cmux"), action: nil, keyEquivalent: "")
 
     private var notificationItems: [NSMenuItem] = []
-    private let cloudSectionSeparator = NSMenuItem.separator()
-    private var cloudItems: [NSMenuItem] = []
     init(
         notificationStore: TerminalNotificationStore,
         caffeineController: CaffeineController,
@@ -57,8 +53,7 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
         onToggleSleepyMode: @escaping () -> Void,
         onCheckForUpdates: @escaping () -> Void,
         onOpenPreferences: @escaping () -> Void,
-        onQuitApp: @escaping () -> Void,
-        onCloudMenuWillOpen: @escaping @MainActor () -> Void = {}
+        onQuitApp: @escaping () -> Void
     ) {
         self.notificationStore = notificationStore
         self.caffeineController = caffeineController
@@ -72,7 +67,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
         self.onCheckForUpdates = onCheckForUpdates
         self.onOpenPreferences = onOpenPreferences
         self.onQuitApp = onQuitApp
-        self.onCloudMenuWillOpen = onCloudMenuWillOpen
         self.buildHintTitle = MenuBarBuildHintFormatter.menuTitle()
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
@@ -97,13 +91,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshUI() }
-        }
-        // A fleet read that lands while the menu is open updates it in place.
-        cloudModelObserver = NotificationCenter.default.addObserver(
-            forName: Notification.Name("cmux.unavailable"),
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
         }
 
         refreshUI()
@@ -143,8 +130,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
         caffeineItem.action = #selector(caffeineAction)
         menu.addItem(caffeineItem)
 
-        cloudSectionSeparator.isHidden = true
-        menu.addItem(cloudSectionSeparator)
         menu.addItem(notificationListSeparator)
         notificationSectionSeparator.isHidden = true
         menu.addItem(notificationSectionSeparator)
@@ -184,7 +169,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         guard menu === self.menu else { return }
-        onCloudMenuWillOpen()
         refreshUI()
     }
 
@@ -198,10 +182,6 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
         if let globalFontObserver {
             NotificationCenter.default.removeObserver(globalFontObserver)
             self.globalFontObserver = nil
-        }
-        if let cloudModelObserver {
-            NotificationCenter.default.removeObserver(cloudModelObserver)
-            self.cloudModelObserver = nil
         }
         statusItem.menu = nil
         NSStatusBar.system.removeStatusItem(statusItem)
@@ -264,7 +244,7 @@ final class MenuBarExtraController: NSObject, NSMenuDelegate {
         }
         notificationItems.removeAll(keepingCapacity: true)
 
-        notificationListSeparator.isHidden = recentNotifications.isEmpty || !cloudItems.isEmpty
+        notificationListSeparator.isHidden = recentNotifications.isEmpty
         notificationSectionSeparator.isHidden = recentNotifications.isEmpty
         guard !recentNotifications.isEmpty else { return }
 

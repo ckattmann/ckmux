@@ -271,10 +271,10 @@ extension Workspace {
         // survive an app restart) inherits it through `newTerminalSurface`.
         workspaceEnvironment = Self.sanitizedWorkspaceEnvironment(snapshot.environment ?? [:])
 
-        let cloudProjectedPanelIDs = Set(
+        let remoteProjectedPanelIDs = Set(
             (snapshot.surfaceProjections ?? []).filter { !$0.resource.machine.isLocal }.map(\.panelID)
         )
-        let cloudProjectionRecordsByPanelID = Dictionary((snapshot.surfaceProjections ?? []).map { ($0.panelID, $0) }, uniquingKeysWith: { first, _ in first })
+        let remoteProjectionRecordsByPanelID = Dictionary((snapshot.surfaceProjections ?? []).map { ($0.panelID, $0) }, uniquingKeysWith: { first, _ in first })
         let panelSnapshotsById = Dictionary(snapshot.panels.map { panel in
             var panel = panel
             return (panel.id, panel)
@@ -303,7 +303,7 @@ extension Workspace {
                 panelSnapshotsById: panelSnapshotsById,
                 deviceProjectionPanelIDs: deviceProjectionPanelIDs,
                 snapshotWorkspaceId: snapshot.workspaceId,
-                restorableAgentIndex: restorableAgentIndex, cloudProjectionRecordsByPanelID: cloudProjectionRecordsByPanelID,
+                restorableAgentIndex: restorableAgentIndex, remoteProjectionRecordsByPanelID: remoteProjectionRecordsByPanelID,
                 oldToNewPanelIds: &oldToNewPanelIds
             )
         }
@@ -339,8 +339,8 @@ extension Workspace {
             )
         }
         progress = snapshot.progress.map { SidebarProgressState(value: $0.value, label: $0.label) }
-        let hasCloudProvenance = cloudVMBinding != nil || (snapshot.surfaceProjections ?? []).contains { !$0.resource.machine.isLocal }
-        gitBranch = hasCloudProvenance
+        let hasRemoteProvenance = (snapshot.surfaceProjections ?? []).contains { !$0.resource.machine.isLocal }
+        gitBranch = hasRemoteProvenance
             ? nil
             : snapshot.gitBranch.map { SidebarGitBranchState(branch: $0.branch, isDirty: $0.isDirty) }
 
@@ -720,16 +720,12 @@ extension Workspace {
             notificationsPanelSnapshot = SessionNotificationsPanelSnapshot()
         case .extensionBrowser:
             return nil
-        case .cloudVMLoading:
-            return nil
         case .mobilePairing:
             return nil
         case .accountSignIn:
             return nil
-        case .cloudVPNSetup:
+        default:
             return nil
-            default:
-                    return nil
         }
         return SessionPanelSnapshot(
             id: panelId,
@@ -894,7 +890,7 @@ extension Workspace {
             inPane: pane,
             snapshotWorkspaceId: nil,
             restorableAgentIndex: restoreAgentIndex(for: [entry.snapshot]),
-            cloudProjectionRecord: entry.projection
+            remoteProjectionRecord: entry.projection
         ) else { return nil }
         let maxIndex = max(0, bonsplitController.tabs(inPane: pane).count - 1)
         _ = reorderSurface(panelId: panelId, toIndex: min(max(entry.tabIndex, 0), maxIndex))
@@ -932,7 +928,7 @@ extension Workspace {
             inPane: pane,
             snapshotWorkspaceId: nil,
             restorableAgentIndex: restoreAgentIndex(for: [entry.snapshot]),
-            cloudProjectionRecord: entry.projection
+            remoteProjectionRecord: entry.projection
         ) else {
             _ = bonsplitController.closeTab(scaffold.tabId)
             return nil
@@ -1221,7 +1217,7 @@ extension Workspace {
         deviceProjectionPanelIDs: Set<UUID>,
         snapshotWorkspaceId: UUID?,
         restorableAgentIndex: RestorableAgentSessionIndex?,
-        cloudProjectionRecordsByPanelID: [UUID: SurfaceProjectionRecord] = [:],
+        remoteProjectionRecordsByPanelID: [UUID: SurfaceProjectionRecord] = [:],
         oldToNewPanelIds: inout [UUID: UUID]
     ) {
         let existingPanelIds = bonsplitController
@@ -1243,7 +1239,7 @@ extension Workspace {
                 inPane: paneId,
                 snapshotWorkspaceId: snapshotWorkspaceId,
                 restorableAgentIndex: restorableAgentIndex,
-                cloudProjectionRecord: cloudProjectionRecordsByPanelID[oldPanelId],
+                remoteProjectionRecord: remoteProjectionRecordsByPanelID[oldPanelId],
                 restoresDeviceProjection: deviceProjectionPanelIDs.contains(oldPanelId)
             ) else { continue }
             createdPanelIds.append(createdPanelId)
@@ -1440,17 +1436,14 @@ extension Workspace {
         inPane paneId: PaneID,
         snapshotWorkspaceId: UUID?,
         restorableAgentIndex: RestorableAgentSessionIndex? = nil,
-        cloudProjectionRecord: SurfaceProjectionRecord? = nil,
+        remoteProjectionRecord: SurfaceProjectionRecord? = nil,
         restoresDeviceProjection: Bool = false
     ) -> UUID? {
         guard !isRetiredFromOwningTabManager else { return nil }
         var snapshot = Self.repairedLegacyHermesSessionPanelSnapshot(snapshot, workspaceId: snapshotWorkspaceId ?? id)
-        guard acceptsRestoredPanel(snapshot, projection: cloudProjectionRecord) else { return nil }
-        // Another Mac's terminal restores through the device link below, never
-        // through the Cloud VM reservation.
-        let restoresUntrustedSavedDirectory = cloudVMBinding != nil ||
-            (snapshot.directoryIsTrustedRemoteReport != true &&
-                (snapshot.directoryRequiresRemoteTrust == true))
+        guard acceptsRestoredPanel(snapshot, projection: remoteProjectionRecord) else { return nil }
+        let restoresUntrustedSavedDirectory = snapshot.directoryIsTrustedRemoteReport != true &&
+            snapshot.directoryRequiresRemoteTrust == true
         switch snapshot.type {
         case .terminal:
             let localTmuxStartCommand = sessionRestorePolicy
@@ -1766,11 +1759,8 @@ extension Workspace {
             // that id (duplicate-workspace / restore-into-live can collide);
             // otherwise fall back to a fresh id and let the old->new remap
             // handle it, exactly as before.
-            // A colliding restore must still present a restore identity: since
-            // #13098, `newTerminalSurfaceOutcome` treats a nil `restoredSurfaceId`
-            // as an interactive create and routes it to the selected pane's Cloud
-            // source, which replaces a legacy managed-Cloud SSH attach with a
-            // remote tab create. A fresh id is free by construction.
+            // A colliding restore must still present a restore identity, because a nil
+            // `restoredSurfaceId` is an interactive create. A fresh id is free by construction.
             let reusableSurfaceId: UUID =
                 GhosttyApp.terminalSurfaceRegistry.surface(id: snapshot.id) == nil ? snapshot.id : UUID()
             guard let terminalPanel = newTerminalSurface(
@@ -2015,16 +2005,12 @@ extension Workspace {
             return notificationsPanel.id
         case .extensionBrowser:
             return nil
-        case .cloudVMLoading:
-            return nil
         case .mobilePairing:
             return nil
         case .accountSignIn:
             return nil
-        case .cloudVPNSetup:
+        default:
             return nil
-            default:
-                    return nil
         }
     }
     func applySessionPanelMetadata(_ snapshot: SessionPanelSnapshot, toPanelId panelId: UUID) {
@@ -2034,7 +2020,7 @@ extension Workspace {
             panelTitles[panelId] = title
         }
 
-        setPanelCustomTitle(panelId: panelId, title: snapshot.customTitle, source: snapshot.effectiveCustomTitleSource ?? .user, propagateToCloud: false)
+        setPanelCustomTitle(panelId: panelId, title: snapshot.customTitle, source: snapshot.effectiveCustomTitleSource ?? .user)
         setPanelPinned(panelId: panelId, pinned: snapshot.isPinned)
 
         // The bonsplit tab header only refreshes when `updateTab` is called; the writes
@@ -2082,8 +2068,7 @@ extension Workspace {
 
         if restoredDirectoryRequiresRemoteTrust {
             clearPanelGitBranch(panelId: panelId)
-        } else if let branch = snapshot.gitBranch,
-                  !cloudDirectoryProvenanceRequired(panelId: panelId) {
+        } else if let branch = snapshot.gitBranch {
             panelGitBranches[panelId] = SidebarGitBranchState(branch: branch.branch, isDirty: branch.isDirty)
         } else {
             panelGitBranches.removeValue(forKey: panelId)
@@ -3546,11 +3531,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // Remove the default "Welcome" tab that bonsplit creates
         let welcomeTabIds = bonsplitController.allTabIds
 
-        // When the workspace boots with an explicit initial command (`cmux ssh` /
-        // `cmux vm new` both funnel their ssh startup script through this path),
-        // hold the PTY open after that command exits. Without this Ghostty
-        // silently respawns a local login shell and the user can't tell a dead
-        // VM apart from a healthy local prompt.
+        // When the workspace boots with an explicit initial command, hold the PTY
+        // open after that command exits instead of respawning a local login shell.
         var resolvedConfigTemplate = configTemplate
         if let trimmedCommand = initialTerminalCommand?.trimmingCharacters(in: .whitespacesAndNewlines),
            !trimmedCommand.isEmpty {
@@ -5396,7 +5378,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     var isRestorableInSessionSnapshot: Bool {
         if panels.values.contains(where: {
             switch $0.panelType {
-            case .cloudVMLoading, .mobilePairing, .accountSignIn, .cloudVPNSetup:
+            case .mobilePairing, .accountSignIn:
                 true
             default:
                 false
@@ -5470,30 +5452,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     nonisolated static let remotePTYSessionEnvironmentKey = "CMUX_REMOTE_PTY_SESSION_ID"
 
-    var isManagedCloudVMWorkspace: Bool {
-        cloudVMID != nil
-    }
-
-    /// The cloud machine this workspace hosts, through either transport: the legacy
-    /// remote configuration (`managedCloudVMID`) or the cmux-tui binding. Nil for
-    /// workspaces that are not cloud machines.
-    var cloudVMID: String? {
-        guard let binding = cloudVMBinding, !SurfaceMachineID(rawValue: binding.vmID).isSSH else { return nil }
-        return binding.vmID
-    }
-
-    /// Where this workspace runs, derived from its Cloud machine or SSH
-    /// destination, never from the title the user typed. Window titles and
-    /// the Task Manager read this one value so they name the host the same way.
-    var hostLabel: WorkspaceHostLabel {
-        if let machineID = cloudVMID {
-            return WorkspaceHostLabel.cloud(
-                machineID: machineID,
-                machineName: cloudBindingState.machineNames[machineID]
-            ) ?? .local
-        }
-        return .local
-    }
+    var hostLabel: WorkspaceHostLabel { .local }
 
     // MARK: - Panel Operations
 
@@ -5888,7 +5847,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // panel — not the pane's selected tab, which is all the bonsplit-level
         // veto in splitTabBar(_:shouldSplitPane:orientation:) can see — keeps
         // programmatic splits aimed at a background window-tab precise.
-        // Cloud ownership precedes option dispatch, including pending panes.
         // Unsupported launch overrides fail closed instead of spawning a local PTY.
         // Auto layout re-tiles every pane itself, so only a plain split is
         // checked against the minimum pane size (#15371).
@@ -7651,7 +7609,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     // MARK: - Focus Management
 
     /// Converges the workspace pane selection when a mounted terminal accepts
-    /// user input. Cloud manual-mirror surfaces can receive an input event
+    /// user input. Manual-mirror surfaces can receive an input event
     /// while their portal focus callback is still being rebound; keeping this
     /// guard at the workspace boundary makes the active pane border and the
     /// keyboard target follow the same selected workspace.
@@ -10208,9 +10166,6 @@ extension Workspace: BonsplitDelegate {
         let sourceTabId = controller.selectedTab(inPane: originalPane)?.id
         let sourcePanelId = sourceTabId.flatMap { panelIdFromSurfaceId($0) }
 
-        // Same rule as Cmd+D: a UI split next to a cloud-projected pane continues on that
-        // machine (Workspace+CloudPaneRouting). The new pane already exists and is empty;
-        // the machine's terminal arrives as its first tab when the projection materializes.
         if let sourcePanelId {
             scheduleTerminalGeometryReconcile()
             return
@@ -10301,7 +10256,7 @@ extension Workspace: BonsplitDelegate {
                     localOnly: true
                 )
             case .newAgentChat: performSurfaceTabBarNewAgentChatAction(presentingWindow: presentingWindow)
-            case .mobileConnect, .cloudVM:
+            case .mobileConnect:
                 break
             case .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
                 if let copyAction = builtInAction.terminalCopyAction {
@@ -10314,8 +10269,7 @@ extension Workspace: BonsplitDelegate {
                             .flatMap { panelIdFromSurfaceId($0.id) }
                     )
                 }
-            case .newTerminal, .newBrowser, .splitRight, .splitDown,
-                 .newCloudMachine, .newCloudWorkspace, .newSimulator:
+            case .newTerminal, .newBrowser, .splitRight, .splitDown, .newSimulator:
                 break
             }
             return

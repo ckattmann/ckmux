@@ -1247,8 +1247,6 @@ final class FilePreviewPanel: Panel, ObservableObject, FilePreviewTextEditingPan
     var lastObservedFileState: FilePreviewFileState?
     var isClosed = false
     weak var textView: NSTextView?
-    var cloudPreviewRemotePath: String?
-    var cloudPreviewProviderIdentity: String?
     var remotePreviewRefresh: (@MainActor () -> Void)?
     let focusCoordinator: FilePreviewFocusCoordinator
     private let selectionReader = NativeTextSurfaceSelectionReader()
@@ -1317,7 +1315,6 @@ final class FilePreviewPanel: Panel, ObservableObject, FilePreviewTextEditingPan
 
     func close() {
         remotePreviewRefresh = nil
-        cloudPreviewProviderIdentity = nil
         isClosed = true
         unbindTabMetadata()
         stopWatchingForFileChanges()

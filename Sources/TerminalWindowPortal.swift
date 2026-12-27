@@ -1235,7 +1235,7 @@ final class WindowTerminalPortal: NSObject {
         // here would turn that bookkeeping flag into a self-echo retry even
         // after the frames have returned to the last settled values.
         // Compare the measured geometry before and after this pass so genuine
-        // Cloud materialization changes still get a follow-up pass.
+        // materialization changes still get a follow-up pass.
         return settled.pendingLayoutViews.isEmpty &&
             settled.withoutPendingLayoutViews == signature.withoutPendingLayoutViews
     }

@@ -35,7 +35,6 @@ enum SidebarFooterButtonMetrics {
     static let profileIconSize = accountAndHelpVisualSize
     static let mobileIconSize: CGFloat = 12
     static let helpIconSize = accountAndHelpVisualSize
-    static let cloudIconSize = accountAndHelpVisualSize
     static let hoverOpacity = 0.08
 }
 
@@ -76,7 +75,6 @@ enum SidebarFooterControl: CaseIterable, Equatable {
     case account
     case mobileConnect
     case help
-    case cloud
     case shortcutDiscovery
     case upgrade
     case extensions
@@ -291,18 +289,6 @@ struct SidebarMobileConnectButton: View {
         // Hidden under a managed remote-control disable: pairing cannot open
         // (chokepoint in performMobileConnectWorkspaceAction), so showing the
         // button would be a dead affordance.
-    }
-}
-
-/// Opens Cloud Machines in the right sidebar, introducing Cloud first while
-/// it is off. Follows the "Show Cloud and Device Icons in Sidebar" setting and
-/// stays hidden when managed policy disables Cloud.
-struct SidebarCloudButton: View {
-    @LiveSetting(\.sidebar.showCloudDeviceIcons) private var showsCloudDeviceIcons
-    @State private var anchorView: NSView?
-    private let title = String(localized: "sidebar.cloud.button", defaultValue: "Cloud")
-
-    var body: some View {
     }
 }
 

@@ -192,14 +192,10 @@ extension Workspace {
             return SurfaceKind.coderouterGuide.rawValue
         case .notifications:
             return SurfaceKind.notifications.rawValue
-        case .cloudVMLoading:
-            return SurfaceKind.cloudVMLoading.rawValue
         case .mobilePairing:
             return SurfaceKind.mobilePairing.rawValue
         case .accountSignIn:
             return SurfaceKind.accountSignIn.rawValue
-        case .cloudVPNSetup:
-            return SurfaceKind.cloudVPNSetup.rawValue
         case .chief:
             return SurfaceKind.chief.rawValue
         }

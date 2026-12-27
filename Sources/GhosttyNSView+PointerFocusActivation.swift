@@ -13,7 +13,7 @@ extension GhosttyNSView {
                 in: window
             )
             // The portal callback normally converges Bonsplit's selected pane
-            // with the AppKit first responder. A manual-mirror (Cloud) portal
+            // with the AppKit first responder. A manual-mirror portal
             // can remain interactive for one reconciliation turn while its
             // callback is being rebound, though. Move the workspace model at
             // pointer-down time as well so input and the visible focus ring

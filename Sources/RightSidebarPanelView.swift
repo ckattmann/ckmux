@@ -29,7 +29,7 @@ enum FileExplorerRootSyncPolicy {
         switch mode {
         case .files, .find:
             return true
-        case .sessions, .feed, .dock, .machines, .customSidebar:
+        case .sessions, .feed, .dock, .customSidebar:
             return false
         }
     }
@@ -88,10 +88,7 @@ struct RightSidebarPanelView: View {
 
     private var featureAvailableModes: [RightSidebarMode] {
         _ = managedPolicyRevision
-        return RightSidebarMode.availableModes(
-            feedEnabled: feedEnabled,
-            machinesEnabled: false
-        )
+        return RightSidebarMode.availableModes(feedEnabled: feedEnabled)
     }
 
     /// Feature-available tabs in the user's order, for the customization
@@ -417,8 +414,6 @@ struct RightSidebarPanelView: View {
     private var contentForMode: some View {
         if RightSidebarContentMountPolicy.shouldMountContent(isRightSidebarVisible: fileExplorerState.isVisible, hasMountedContent: hasMountedRightSidebarContent) {
             switch fileExplorerState.mode {
-            case .machines:
-                EmptyView()
             case .files:
                 FileExplorerPanelView(
                     store: fileExplorerStore,

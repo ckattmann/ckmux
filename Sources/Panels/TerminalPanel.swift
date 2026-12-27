@@ -111,7 +111,7 @@ final class TerminalPanel: Panel, ObservableObject {
     var onTerminalFocus: (() -> Void)?
     /// Optional input hook owned by a manual-mirror session. Workspace routing
     /// composes this hook into its current owner callback so a panel that moves
-    /// between workspaces keeps its Cloud input behavior.
+    /// between workspaces keeps its input behavior.
     var onManualMirrorExplicitInput: (() -> Void)?
 
     private var cancellables = Set<AnyCancellable>()
