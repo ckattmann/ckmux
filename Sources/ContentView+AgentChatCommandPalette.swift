@@ -13,10 +13,6 @@ extension ContentView {
             return CmuxSurfaceTabBarBuiltInAction.newSimulator.configID
         case "palette.newAgentChat":
             return CmuxSurfaceTabBarBuiltInAction.newAgentChat.configID
-        case "palette.terminalSplitRight":
-            return CmuxSurfaceTabBarBuiltInAction.splitRight.configID
-        case "palette.terminalSplitDown":
-            return CmuxSurfaceTabBarBuiltInAction.splitDown.configID
         case Self.commandPaletteCopyActionCommandID(.copyWorkingDirectory):
             return CmuxSurfaceTabBarBuiltInAction.copyWorkingDirectory.configID
         case Self.commandPaletteCopyActionCommandID(.copyProjectRoot):

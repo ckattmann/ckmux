@@ -157,40 +157,11 @@ enum SessionEntryResumeCoordinator {
         return keys
     }
 
-    /// Opens an indexed session in a new split in the selected workspace.
-    ///
-    /// This is intentionally different from ``focusIfActive``: Open Session
-    /// is an explicit second launch, even when the same session is already
-    /// represented by a live pane. Focus Session is the action for reusing an
-    /// existing pane.
+    /// Opens an indexed session in a new workspace, even when the same
+    /// session is already represented by a live pane.
     static func open(_ entry: SessionEntry, tabManager: TabManager) {
         guard let launch = entry.resumeLaunch else { return }
-
-        guard let workspace = tabManager.selectedWorkspace,
-              let paneId = workspace.bonsplitController.focusedPaneId
-                  ?? workspace.bonsplitController.allPaneIds.first else {
-            // A remote workspace cannot safely execute a local Vault restore
-            // command. If there is no usable local pane, fall back to the
-            // same isolated-workspace launch used by Resume.
-            _ = launchInNewWorkspace(launch, tabManager: tabManager)
-            return
-        }
-
-        // A zoomed pane has no room to represent the new split until it is
-        // restored to the normal layout.
-        workspace.clearSplitZoom()
-        if workspace.splitPaneWithNewTerminal(
-            targetPane: paneId,
-            orientation: .horizontal,
-            insertFirst: false,
-            workingDirectory: launch.workingDirectory,
-            initialInput: launch.initialInput,
-            startupRestoreAgent: launch.startupRestoreAgent
-        ) == nil {
-            // Keep the action useful if the selected workspace retires between
-            // menu presentation and invocation.
-            _ = launchInNewWorkspace(launch, tabManager: tabManager)
-        }
+        _ = launchInNewWorkspace(launch, tabManager: tabManager)
     }
 
     /// Focuses the current surface for `entry` when the live agent index still

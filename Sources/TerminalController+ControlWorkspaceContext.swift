@@ -307,25 +307,6 @@ extension TerminalController: ControlWorkspaceContext {
 
     // MARK: - Equalize
 
-    func controlEqualizeWorkspaceSplits(
-        routing: ControlRoutingSelectors,
-        orientationFilter: String?
-    ) -> ControlWorkspaceEqualizeResolution {
-        guard let tabManager = resolveTabManager(routing: routing) else {
-            return .tabManagerUnavailable
-        }
-        guard let ws = resolveWorkspace(routing: routing, tabManager: tabManager) else {
-            return .notFound
-        }
-        let tree = ws.bonsplitController.treeSnapshot()
-        let equalizeResult = tabManager.paneLayout.equalizeSplits(
-            in: tree,
-            controller: ws.bonsplitController,
-            orientationFilter: orientationFilter
-        )
-        return .resolved(workspaceID: ws.id, equalized: equalizeResult.didFullyEqualize)
-    }
-
     /// Mirrors the legacy `v2ResolveWorkspace(params:tabManager:)` precedence
     /// using the pre-resolved routing selectors: workspace, then surface, then
     /// pane (same TabManager), then the selected workspace.

@@ -54,18 +54,6 @@ extension ShortcutAction {
         case .prevSurface: return "Previous Surface"
         case .moveSurfaceLeft: return String(localized: "shortcut.moveSurfaceLeft.label", defaultValue: "Reorder Surface Left")
         case .moveSurfaceRight: return String(localized: "shortcut.moveSurfaceRight.label", defaultValue: "Reorder Surface Right")
-        case .moveSurfaceToPreviousPane:
-            return String(localized: "shortcut.moveSurfaceToPreviousPane.label", defaultValue: "Move Surface to Previous Pane")
-        case .moveSurfaceToNextPane:
-            return String(localized: "shortcut.moveSurfaceToNextPane.label", defaultValue: "Move Surface to Next Pane")
-        case .moveSurfaceToPaneLeft:
-            return String(localized: "shortcut.moveSurfaceToPaneLeft.label", defaultValue: "Move Surface to Pane on Left")
-        case .moveSurfaceToPaneRight:
-            return String(localized: "shortcut.moveSurfaceToPaneRight.label", defaultValue: "Move Surface to Pane on Right")
-        case .moveSurfaceToPaneUp:
-            return String(localized: "shortcut.moveSurfaceToPaneUp.label", defaultValue: "Move Surface to Pane Above")
-        case .moveSurfaceToPaneDown:
-            return String(localized: "shortcut.moveSurfaceToPaneDown.label", defaultValue: "Move Surface to Pane Below")
         case .selectSurfaceByNumber: return "Select Surface 1…9"
         case .nextSidebarTab: return "Next Workspace"
         case .prevSidebarTab: return "Previous Workspace"
@@ -113,21 +101,6 @@ extension ShortcutAction {
             return String(localized: "shortcut.sizeTerminalToMyWindow.label", defaultValue: "Size Terminal to My Window")
         case .clearScreenKeepScrollback:
             return String(localized: "shortcut.clearScreenKeepScrollback.label", defaultValue: "Clear Screen (Keep Scrollback)")
-        case .focusLeft: return "Focus Pane Left"
-        case .focusRight: return "Focus Pane Right"
-        case .focusUp: return "Focus Pane Up"
-        case .focusDown: return "Focus Pane Down"
-        case .focusPreviousPane:
-            return String(localized: "shortcut.focusPreviousPane.label", defaultValue: "Focus Previous Pane")
-        case .focusNextPane:
-            return String(localized: "shortcut.focusNextPane.label", defaultValue: "Focus Next Pane")
-        case .focusPaneByNumber:
-            return String(localized: "shortcut.focusPaneByNumber.label", defaultValue: "Focus Pane 1…9")
-        case .splitRight: return "Split Right"
-        case .splitDown: return "Split Down"
-        case .newPaneAutoLayout:
-            return String(localized: "shortcut.newPaneAutoLayout.label", defaultValue: "New Pane (Auto Layout)")
-        case .toggleSplitZoom: return "Toggle Pane Zoom"
         case .increaseWorkspaceTerminalFontSize:
             return String(
                 localized: "shortcut.increaseWorkspaceTerminalFontSize.label",
@@ -143,11 +116,6 @@ extension ShortcutAction {
                 localized: "shortcut.resetWorkspaceTerminalFontSize.label",
                 defaultValue: "Reset Font Size for Workspace Terminals"
             )
-        case .equalizeSplits: return "Equalize Splits"
-        case .resizePaneLeft: return String(localized: "shortcut.resizePaneLeft.label", defaultValue: "Resize Pane Left")
-        case .resizePaneRight: return String(localized: "shortcut.resizePaneRight.label", defaultValue: "Resize Pane Right")
-        case .resizePaneUp: return String(localized: "shortcut.resizePaneUp.label", defaultValue: "Resize Pane Up")
-        case .resizePaneDown: return String(localized: "shortcut.resizePaneDown.label", defaultValue: "Resize Pane Down")
         case .toggleRightSidebar: return "Toggle Right Sidebar"
         case .fileExplorerOpenSelection:
             return String(localized: "shortcut.fileExplorerOpenSelection.label", defaultValue: "File Explorer: Open Selection")

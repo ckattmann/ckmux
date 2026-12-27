@@ -217,18 +217,6 @@ extension DockSplitStore {
         panelIsSelectedInVisibleDockPane(panelId) && focusedPanelId == panelId
     }
 
-    @discardableResult
-    func toggleDockPaneZoom(inPane paneId: PaneID) -> Bool {
-        guard bonsplitController.togglePaneZoom(inPane: paneId) else { return false }
-        focusPaneFromDockInteraction(
-            paneId,
-            window: NSApp.keyWindow ?? NSApp.mainWindow
-        )
-        applyVisibilityToAllPanels()
-        scheduleDockPortalReconcile(reason: "dock.zoom")
-        return true
-    }
-
     func applyVisibilityToAllPanels() {
         forEachPanel { _, panel in applyVisibility(to: panel) }
     }
@@ -328,43 +316,6 @@ extension DockSplitStore {
             return
         }
         applyDockSelection(tabId: tab.id, inPane: pane)
-    }
-
-    /// Mirrors `Workspace.splitTabBar(_:didSplitPane:…)` so the Dock's split
-    /// buttons (Split Right / Split Down) and drag-to-split behave like the main
-    /// split area. `splitPane` always creates an EMPTY new pane; without this the
-    /// Dock's `autoCloseEmptyPanes` config tears it down immediately, so a split
-    /// appeared to do nothing.
-    func splitTabBar(
-        _ controller: BonsplitController,
-        didSplitPane originalPane: PaneID,
-        newPane: PaneID,
-        orientation: SplitOrientation
-    ) {
-        synchronizeOwnedPaneIds(with: controller)
-        scheduleDockPortalReconcile(reason: "dock.splitPane")
-        // Programmatic splits (config seed, `newSplit`, cross-container transfer)
-        // seed their own new-pane tab, so don't auto-create another.
-        guard !isProgrammaticDockSplit else { return }
-
-        if !controller.tabs(inPane: newPane).isEmpty {
-            // Drag-to-split: an existing tab was dragged to a pane edge. Bonsplit
-            // may leave the source pane holding only a placeholder "Empty" tab —
-            // replace it with a real terminal so we never show a tabless pane.
-            repairPlaceholderOnlyDockPane(originalPane)
-            return
-        }
-
-        // Split button: the new pane is empty. Seed a terminal in it, matching
-        // the main area (which always seeds a terminal on a UI split).
-        let sourcePanelId = (controller.selectedTab(inPane: originalPane)?.id)
-            .flatMap { surfaceIdToPanelId[$0] }
-        _ = newSurfaceFromDockAffordance(
-            kind: .terminal,
-            inPane: newPane,
-            window: NSApp.keyWindow ?? NSApp.mainWindow,
-            sourcePanelId: sourcePanelId
-        )
     }
 
     /// Mirrors `Workspace.splitTabBar(_:didMoveTab:…)`: keep the moved panel

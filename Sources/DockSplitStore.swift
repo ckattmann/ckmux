@@ -122,11 +122,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
     /// Last loaded resolved config identity.
     private var lastLoadedConfigIdentity: DockConfigIdentity?
     @ObservationIgnored var hasAppliedConfigurationSeed = false
-    /// True while a programmatic split (config seed, `newSplit`, cross-container
-    /// transfer) is creating its own panel in the new pane, so the `didSplitPane`
-    /// delegate skips the interactive auto-create / placeholder-repair path.
-    /// Mirrors `Workspace.isProgrammaticSplit`.
-    @ObservationIgnored var isProgrammaticDockSplit = false
     @ObservationIgnored var forceCloseDockTabIds: Set<TabID> = []
     @ObservationIgnored var pendingCloseConfirmDockTabIds: Set<TabID> = []
     @ObservationIgnored var tabCloseButtonCloseDockTabIds: Set<TabID> = []
@@ -248,9 +243,6 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
             // Both pointer close gestures use the explicit tab-close path. This
             // preserves the close warning and closed-surface history behavior.
             self?.tabCloseButtonCloseDockTabIds.insert(tabId)
-        }
-        self.bonsplitController.onTabZoomToggleRequest = { [weak self] _, paneId in
-            self?.toggleDockPaneZoom(inPane: paneId) ?? false
         }
         // Accept tabs dragged in from the main split area or another Dock. A
         // drag that started in a different controller is "external" to this one,
@@ -509,116 +501,9 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         return panel.id
     }
 
-    /// Creates a new surface by splitting an existing Dock pane. Used by
-    /// `pane.create --placement dock`. When the Dock tree is empty, seeds the
-    /// root pane instead of splitting.
-    @discardableResult
-    func newSplit(
-        kind: DockSurfaceKind,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        sourcePanelId: UUID?,
-        command: String? = nil,
-        workingDirectory: String? = nil,
-        environment: [String: String] = [:],
-        tmuxStartCommand: String? = nil,
-        initialInput: String? = nil,
-        startupRestoreAgent: SessionRestorableAgentSnapshot? = nil,
-        initialDividerPosition: CGFloat? = nil,
-        focus: Bool = true
-    ) -> UUID? {
-        guard !isRetired else { return nil }
-        ensureLoaded()
-        let source = resolveSourcePanelId(sourcePanelId)
-        guard let panel = makePanel(
-            kind: kind,
-            command: command,
-            configTemplate: kind == .terminal
-                ? inheritedTerminalFontSizeConfig(sourcePanelId: source)
-                : nil,
-            environment: environment,
-            workingDirectory: resolvedTerminalStartupWorkingDirectory(
-                kind: kind,
-                requestedWorkingDirectory: workingDirectory,
-                sourcePanelId: source
-            ),
-            tmuxStartCommand: tmuxStartCommand,
-            initialInput: initialInput,
-            startupRestoreAgent: startupRestoreAgent
-        ) else {
-            return nil
-        }
-        guard let source, let sourcePaneId = paneId(forPanelId: source) else {
-            // Empty tree: place into the root pane rather than splitting.
-            let previousFocus = focus ? nil : focusedDockPaneSelection()
-            guard let rootPane = bonsplitController.allPaneIds.first,
-                  let tabId = attachPanelAsTab(panel, kind: kind, title: panel.displayTitle, inPane: rootPane) else {
-                return nil
-            }
-            commitStartupRestoreIfNeeded(
-                panel: panel,
-                snapshot: startupRestoreAgent,
-                initialInput: initialInput
-            )
-            recordExplicitPanelCreation()
-            if focus {
-                bonsplitController.focusPane(rootPane)
-                bonsplitController.selectTab(tabId)
-                restoreDockPaneSelection(previousFocus)
-            }
-            return panel.id
-        }
-
-        let previousFocus = focus ? nil : focusedDockPaneSelection()
-        let newTab = Bonsplit.Tab(
-            title: panel.displayTitle,
-            kind: tabKindRaw(kind),
-            isPinned: false
-        )
-        let splitResult = withProgrammaticDockSplit {
-            bonsplitController.splitPane(
-                sourcePaneId,
-                orientation: orientation,
-                withTab: newTab,
-                insertFirst: insertFirst,
-                initialDividerPosition: initialDividerPosition
-            )
-        }
-        guard splitResult != nil else {
-            return nil
-        }
-        installSubscription(for: panel)
-        applyVisibility(to: panel)
-        commitStartupRestoreIfNeeded(
-            panel: panel,
-            snapshot: startupRestoreAgent,
-            initialInput: initialInput
-        )
-        recordExplicitPanelCreation()
-        if focus {
-            // Low-level creation may request visual selection without claiming
-            // the window's keyboard-routing intent. Explicit Dock affordances
-            // call ``focusPanelFromDockInteraction`` after creation.
-            restoreDockPaneSelection(previousFocus)
-        }
-        return panel.id
-    }
-
     func recordExplicitPanelCreation() {
         hasAppliedConfigurationSeed = true
         if configurationLoadTask != nil { configurationSeedSuppressionGeneration = configurationLoadGeneration }
-    }
-
-    /// Runs a programmatic split (which provides its own new-pane tab) with
-    /// `isProgrammaticDockSplit` set so `didSplitPane` skips the interactive
-    /// auto-create / placeholder-repair path. `didSplitPane` fires synchronously
-    /// from `splitPane`, so the flag only needs to cover the call itself.
-    @discardableResult
-    func withProgrammaticDockSplit<T>(_ body: () -> T) -> T {
-        let previous = isProgrammaticDockSplit
-        isProgrammaticDockSplit = true
-        defer { isProgrammaticDockSplit = previous }
-        return body()
     }
 
     @discardableResult
@@ -1192,72 +1077,18 @@ final class DockSplitStore: BonsplitDelegate, FilePreviewTabMetadataHost {
         }
     }
 
-    /// Default per-control height (points) used for divider math when a config
-    /// entry omits `height`. Matches the legacy Dock's minimum terminal height.
-    private static let defaultSeedHeight: Double = 200
-
-    /// Seeds the Dock tree from config. The legacy config is a flat list, so it
-    /// seeds a vertical stack (each entry split below the previous) to mirror the
-    /// Dock's prior top-to-bottom layout; users can then re-tile in-app.
-    ///
-    /// Legacy `height` values are honored as relative sizing: each split's
-    /// initial divider is set from the requested-height ratios (a fractional
-    /// Bonsplit tree cannot pin absolute point heights, but the proportions are
-    /// preserved and remain user-resizable).
+    /// Seeds the Dock from config: one tab per entry, in config order.
     private func seed(definitions: [DockControlDefinition], baseDirectory: String) {
         guard !isRetired else { return }
-        // Build panels first so divider math runs over the entries actually
-        // created (e.g. browser entries are skipped when the browser is disabled).
-        let created: [(definition: DockControlDefinition, panel: any Panel)] = definitions.compactMap { definition in
-            guard let panel = makePanel(for: definition, baseDirectory: baseDirectory) else { return nil }
-            return (definition: definition, panel: panel)
-        }
-        guard !created.isEmpty else { return }
-
-        let heights = created.map { max($0.definition.height ?? Self.defaultSeedHeight, 1) }
         let rootPaneId = bonsplitController.allPaneIds.first
-        var previousPanelId: UUID?
-
-        for (index, entry) in created.enumerated() {
-            let definition = entry.definition
-            let panel = entry.panel
-
-            if let previousPanelId, let sourcePaneId = paneId(forPanelId: previousPanelId) {
-                // Divider = the height share of everything already placed above
-                // this split (the source/top child) within the space remaining
-                // from this entry downward.
-                let remainingTotal = heights[(index - 1)...].reduce(0, +)
-                let divider = CGFloat(min(max(heights[index - 1] / remainingTotal, 0.1), 0.9))
-                panels[panel.id] = panel
-                let newTab = Bonsplit.Tab(
-                    title: definition.title,
-                    icon: panel.displayIcon,
-                    kind: tabKindRaw(definition.kind),
-                    isDirty: panel.isDirty,
-                    isPinned: false
-                )
-                bindSurface(newTab.id, toPanelId: panel.id)
-                let seedSplitResult = withProgrammaticDockSplit {
-                    bonsplitController.splitPane(
-                        sourcePaneId,
-                        orientation: .vertical,
-                        withTab: newTab,
-                        insertFirst: false,
-                        initialDividerPosition: divider
-                    )
-                }
-                guard seedSplitResult != nil else {
-                    discardPanelOwnershipAndClose(panelId: panel.id)
-                    continue
-                }
-                installSubscription(for: panel)
-                applyVisibility(to: panel)
-            } else {
-                guard attachPanelAsTab(panel, kind: definition.kind, title: definition.title, inPane: rootPaneId) != nil else {
-                    continue
-                }
-            }
-            previousPanelId = panel.id
+        var firstTabId: TabID?
+        for definition in definitions {
+            guard let panel = makePanel(for: definition, baseDirectory: baseDirectory) else { continue }
+            let tabId = attachPanelAsTab(panel, kind: definition.kind, title: definition.title, inPane: rootPaneId)
+            firstTabId = firstTabId ?? tabId
+        }
+        if let firstTabId {
+            bonsplitController.selectTab(firstTabId)
         }
         applyVisibilityToAllPanels()
     }

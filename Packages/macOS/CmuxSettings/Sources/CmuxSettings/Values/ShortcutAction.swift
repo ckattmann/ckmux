@@ -61,18 +61,6 @@ public enum ShortcutAction: String, CaseIterable, Sendable, Hashable, SettingCod
     case moveSurfaceLeft
     /// Moves the selected surface one position right.
     case moveSurfaceRight
-    /// Moves the selected surface to the previous pane in spatial order.
-    case moveSurfaceToPreviousPane
-    /// Moves the selected surface to the next pane in spatial order.
-    case moveSurfaceToNextPane
-    /// Moves the selected surface to the pane on the left.
-    case moveSurfaceToPaneLeft
-    /// Moves the selected surface to the pane on the right.
-    case moveSurfaceToPaneRight
-    /// Moves the selected surface to the pane above.
-    case moveSurfaceToPaneUp
-    /// Moves the selected surface to the pane below.
-    case moveSurfaceToPaneDown
     case selectSurfaceByNumber
     case nextSidebarTab
     case prevSidebarTab
@@ -125,33 +113,12 @@ public enum ShortcutAction: String, CaseIterable, Sendable, Hashable, SettingCod
     case clearScreenKeepScrollback
 
     // MARK: Panes
-    case focusLeft
-    case focusRight
-    case focusUp
-    case focusDown
-    case focusPreviousPane
-    case focusNextPane
-    /// Focuses pane 1…9 in spatial order; 9 picks the last pane.
-    case focusPaneByNumber
-    case splitRight
-    case splitDown
-    case newPaneAutoLayout
-    case toggleSplitZoom
     /// Increases every terminal font size in the selected workspace.
     case increaseWorkspaceTerminalFontSize
     /// Decreases every terminal font size in the selected workspace.
     case decreaseWorkspaceTerminalFontSize
     /// Resets every terminal font size in the selected workspace.
     case resetWorkspaceTerminalFontSize
-    case equalizeSplits
-    /// Moves the focused pane's controlling divider left by one resize step.
-    case resizePaneLeft = "resize-pane-left"
-    /// Moves the focused pane's controlling divider right by one resize step.
-    case resizePaneRight = "resize-pane-right"
-    /// Moves the focused pane's controlling divider up by one resize step.
-    case resizePaneUp = "resize-pane-up"
-    /// Moves the focused pane's controlling divider down by one resize step.
-    case resizePaneDown = "resize-pane-down"
     case toggleRightSidebar = "toggleFileExplorer"
     /// Opens the selected File Explorer item from File Explorer focus.
     case fileExplorerOpenSelection
@@ -246,7 +213,7 @@ extension ShortcutAction {
     /// range. All other actions match a single concrete keystroke.
     public var usesNumberedDigitMatching: Bool {
         switch self {
-        case .selectSurfaceByNumber, .selectWorkspaceByNumber, .focusPaneByNumber:
+        case .selectSurfaceByNumber, .selectWorkspaceByNumber:
             return true
         default:
             return false

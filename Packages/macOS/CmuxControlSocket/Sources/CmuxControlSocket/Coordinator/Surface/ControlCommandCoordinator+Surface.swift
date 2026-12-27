@@ -26,8 +26,6 @@ extension ControlCommandCoordinator {
         case "surface.focus":
             return surfaceFocus(request.params)
         case "surface.jump_to_last_prompt": return surfaceJumpToLastPrompt()
-        case "surface.split":
-            return surfaceSplit(request.params)
         case "surface.respawn":
             return surfaceRespawn(request.params)
         case "surface.create":
@@ -299,111 +297,6 @@ extension ControlCommandCoordinator {
     }
 
     // MARK: - split
-
-    /// `surface.split` — split a surface into a new pane.
-    func surfaceSplit(_ params: [String: JSONValue]) -> ControlCallResult {
-        if let error = incompatibleTerminalCreationInputError(params) {
-            return error
-        }
-        let routing = routingSelectors(params)
-        guard context?.controlSurfaceRoutingResolvesTabManager(routing: routing) ?? false else {
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        }
-        // Token set mirrors the app's `parseSplitDirection`; validating it here
-        // preserves the legacy error ORDER (direction → agent-session → divider).
-        guard let directionRaw = string(params, "direction"),
-              ["left", "l", "right", "r", "up", "u", "down", "d"].contains(directionRaw.lowercased()) else {
-            return .err(
-                code: "invalid_params",
-                message: "Missing or invalid direction (left|right|up|down)",
-                data: nil
-            )
-        }
-        // Legacy rejected agent-session BEFORE divider validation (token match
-        // mirrors the app's `v2PanelType` normalized-token mapping).
-        if let typeRaw = string(params, "type"), normalizedToken(typeRaw) == "agentsession" {
-            return .err(
-                code: "invalid_params",
-                message: "agent-session is only supported by surface.create",
-                data: .object(["type": .string("agentSession")])
-            )
-        }
-        let parsedDivider = initialDividerPosition(params)
-        if let error = parsedDivider.error { return error }
-
-        let inputs = ControlSurfaceSplitInputs(
-            directionRaw: directionRaw,
-            typeRaw: string(params, "type"),
-            requestedSourceSurfaceID: uuid(params, "surface_id"),
-            workingDirectory: optionalTrimmedRawString(params, "working_directory"),
-            initialCommand: optionalTrimmedRawString(params, "initial_command"),
-            initialInput: nonBlankRawString(params, "initial_input"),
-            tmuxStartCommand: optionalTrimmedRawString(params, "tmux_start_command"),
-            remotePTYSessionID: optionalTrimmedRawString(params, "remote_pty_session_id"),
-            remoteContextRaw: optionalTrimmedRawString(params, "remote_context"),
-            startupEnvironment: trimmedStringMap(params, keys: ["startup_environment", "initial_env"]),
-            clientUnsupportedRemoteTmuxOptions: stringArray(params, "remote_tmux_unsupported_options") ?? [],
-            requestedFocus: bool(params, "focus") ?? false,
-            initialDividerPosition: parsedDivider.value
-        )
-
-        let resolution = context?.controlSurfaceSplit(routing: routing, inputs: inputs)
-            ?? .tabManagerUnavailable
-        switch resolution {
-        case .tabManagerUnavailable:
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        case .invalidDirection:
-            // Drift-safety net: the coordinator pre-validates the same token set,
-            // so this only fires if the app's parseSplitDirection ever diverges —
-            // and then it still emits the legacy error.
-            return .err(
-                code: "invalid_params",
-                message: "Missing or invalid direction (left|right|up|down)",
-                data: nil
-            )
-        case .agentSessionRejected(let typeRawValue):
-            return .err(
-                code: "invalid_params",
-                message: "agent-session is only supported by surface.create",
-                data: .object(["type": .string(typeRawValue)])
-            )
-        case .workspaceNotFound:
-            return .err(code: "not_found", message: "Workspace not found", data: nil)
-        case .requestedSurfaceNotFound(let id):
-            return .err(
-                code: "not_found",
-                message: "Surface not found",
-                data: .object(["surface_id": .string(id.uuidString)])
-            )
-        case .noFocusedSurface:
-            return .err(code: "not_found", message: "No focused surface", data: nil)
-        case .createFailed:
-            return .err(code: "internal_error", message: "Failed to create split", data: nil)
-        case .noSpace:
-            return noSpaceForNewPaneResult
-        case .mirrorUnsupportedOptions(let unsupported):
-            return mirrorUnsupportedOptionsResult(unsupported)
-        case .routedToRemote(let windowID, let workspaceID, let typeRawValue):
-            return remoteRoutedCreationResult(
-                windowID: windowID,
-                workspaceID: workspaceID,
-                typeRawValue: typeRawValue,
-                operation: .splitWindow
-            )
-        case .created(let windowID, let workspaceID, let paneID, let surfaceID, let typeRawValue):
-            return .ok(.object([
-                "window_id": orNull(windowID?.uuidString),
-                "window_ref": ref(.window, windowID),
-                "workspace_id": .string(workspaceID.uuidString),
-                "workspace_ref": ref(.workspace, workspaceID),
-                "pane_id": orNull(paneID?.uuidString),
-                "pane_ref": ref(.pane, paneID),
-                "surface_id": .string(surfaceID.uuidString),
-                "surface_ref": ref(.surface, surfaceID),
-                "type": orNull(typeRawValue),
-            ]))
-        }
-    }
 
     // MARK: - respawn
 

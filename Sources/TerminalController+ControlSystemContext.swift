@@ -10,10 +10,9 @@ import Foundation
 /// `session.import` / `session.export` session transfer,
 /// `v2SettingsOpen`, and `v2FeedbackOpen`, minus the per-read `v2MainSync` hops (the
 /// coordinator already runs on the main actor inside the socket-command policy
-/// scope). `system.identify` and `surface.split_off` stay shared app-side
-/// bodies (`v2Identify` feeds `system.top` / `system.memory` and the
-/// task-manager snapshot; `v2SurfaceSplitOff` is also driven by the v1
-/// `drag_surface_to_split`), so their witnesses bridge.
+/// scope). `system.identify` stays a shared app-side body (`v2Identify` feeds
+/// `system.top` / `system.memory` and the task-manager snapshot), so its
+/// witness bridges.
 extension TerminalController: ControlSystemContext {
 
     func controlSystemCloseStrings() -> ControlSystemCloseStrings {
@@ -602,18 +601,4 @@ extension TerminalController: ControlSystemContext {
         )
     }
 
-    // MARK: - split_off (bridge to the still-shared v2SurfaceSplitOff)
-
-    func controlSurfaceSplitOff(params: [String: JSONValue]) -> ControlCallResult {
-        // `v2SurfaceSplitOff` stays in TerminalController+MoveTabToNewWorkspace
-        // (shared with the v1 `drag_surface_to_split`). Forward the raw params
-        // and bridge its Foundation result, exactly as `surface.move` does.
-        let foundationParams = params.mapValues(\.foundationObject)
-        switch v2SurfaceSplitOff(params: foundationParams) {
-        case let .ok(payload):
-            return .ok(JSONValue(foundationObject: payload) ?? .object([:]))
-        case let .err(code, message, data):
-            return .err(code: code, message: message, data: data.flatMap { JSONValue(foundationObject: $0) })
-        }
-    }
 }

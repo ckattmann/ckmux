@@ -51,7 +51,7 @@ extension CMUXCLI {
 
         \(CMUXDiffViewerLocalization.string("cli.guide.overview.terminals", defaultValue: "## Work with terminals\n\nCreate a workspace for a task, add panes for parallel work, and read terminal output before sending input. `send` enters text; `send-key` sends keys. Read the screen again to check the result."))
 
-        `cmux new-workspace --help` · `cmux new-pane --help`
+        `cmux new-workspace --help` · `cmux new-surface --help`
         `cmux read-screen --help` · `cmux send --help` · `cmux send-key --help`
 
         \(CMUXDiffViewerLocalization.string("cli.guide.overview.computer", defaultValue: "## Use app windows\n\nUse computer-use tools for native apps or visual controls. cmux provides these tools to Claude Code and Codex sessions launched in cmux. Complete setup in Settings > Computer Use. Read the `cmux-cua` skill for your agent's methods: inspect app or window state, click or type, then inspect again."))

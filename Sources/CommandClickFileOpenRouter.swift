@@ -20,8 +20,9 @@ enum CommandClickFileOpenRouter {
         defaults: UserDefaults = .standard
     ) -> Bool {
         let store = FileRouteSettingsStore(defaults: defaults)
+        guard let paneId = workspace.paneId(forPanelId: sourcePanelId) else { return false }
         if store.shouldRouteMarkdown(path: filePath),
-           workspace.openOrFocusMarkdownSplit(from: sourcePanelId, filePath: filePath) != nil {
+           workspace.openOrFocusMarkdownSurface(inPane: paneId, filePath: filePath) != nil {
             return true
         }
 
@@ -29,8 +30,7 @@ enum CommandClickFileOpenRouter {
             return false
         }
 
-
-        return workspace.openOrFocusFilePreviewSplit(from: sourcePanelId, filePath: filePath) != nil
+        return workspace.openOrFocusFilePreviewSurface(inPane: paneId, filePath: filePath) != nil
     }
 
     /// Resolve the working directory for a terminal surface, preferring the

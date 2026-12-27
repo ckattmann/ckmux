@@ -5,8 +5,7 @@ import CmuxPanes
 import CmuxTerminal
 
 /// The live-app half of the v1 bonsplit pane commands (`list_panes` /
-/// `list_pane_surfaces` / `focus_pane` / `focus_surface_by_panel` /
-/// `drag_surface_to_split` / `new_pane`) and the misc v1 surface ops
+/// `list_pane_surfaces` / `focus_pane` / `focus_surface_by_panel`) and the misc v1 surface ops
 /// (`new_surface` / `close_surface` / `reload_config` / `refresh_surfaces` /
 /// `surface_health`): the exact bodies the former `TerminalController` v1
 /// handlers ran.
@@ -118,87 +117,6 @@ extension TerminalController {
 
     // MARK: - Drag to split / new pane
 
-    func controlSidebarRefreshKnownRefs() {
-        // Forward to the unified `v2RefreshKnownRefs()` which gates on `needsHandleTopologyRefresh`
-        // and records `markHandleTopologyRefreshCompleted()` (#5757).
-        v2RefreshKnownRefs()
-    }
-
-    func controlSidebarSplitOffSurface(surfaceID: UUID, directionRawValue: String) -> ControlSidebarSplitOffOutcome {
-        switch v2SurfaceSplitOff(params: [
-            "surface_id": surfaceID.uuidString,
-            "direction": directionRawValue,
-            "focus": false
-        ]) {
-        case .ok(let payload):
-            let dict = payload as? [String: Any]
-            return .ok(paneID: (dict?["pane_id"] as? String) ?? "")
-        case .err(_, let message, _):
-            return .error(message: message)
-        }
-    }
-
-    func controlSidebarDragSurfaceToSplit(
-        surfaceArg: String,
-        orientationIsHorizontal: Bool,
-        insertFirst: Bool
-    ) -> ControlSidebarDragToSplitResolution {
-        guard let tabManager,
-              let tabId = tabManager.selectedTabId,
-              let tab = tabManager.tabs.first(where: { $0.id == tabId }) else {
-            return .noTabSelected
-        }
-
-        guard let panelId = controlSidebarResolveSurfaceId(from: surfaceArg, tab: tab),
-              let bonsplitTabId = tab.surfaceIdFromPanelId(panelId) else {
-            return .surfaceNotFound
-        }
-
-        let orientation: SplitOrientation = orientationIsHorizontal ? .horizontal : .vertical
-        guard let newPaneId = tab.splitPaneMovingTab(
-            orientation: orientation,
-            movingTab: bonsplitTabId,
-            insertFirst: insertFirst,
-            focusIntent: .preserveCurrent
-        ) else {
-            return .splitFailed
-        }
-
-        return .moved(newPaneID: newPaneId.id)
-    }
-
-    func controlSidebarCreatePaneSplit(
-        orientationIsHorizontal: Bool,
-        insertFirst: Bool
-    ) -> ControlSidebarPaneSplitResolution {
-        let focus = Self.socketCommandAllowsInAppFocusMutations()
-        guard let tabManager,
-              let tabId = tabManager.selectedTabId,
-              let tab = tabManager.tabs.first(where: { $0.id == tabId }),
-              let focusedPanelId = tab.focusedPanelId else {
-            return .failed
-        }
-
-        let orientation: SplitOrientation = orientationIsHorizontal ? .horizontal : .vertical
-        switch tab.newTerminalSplitOutcome(
-            from: focusedPanelId,
-            orientation: orientation,
-            insertFirst: insertFirst,
-            focus: focus,
-            allowTextBoxFocusDefault: false,
-            inheritStartupWork: false
-        ) {
-        case .created(let panel):
-            return .created(panel.id)
-        case .routedToRemote:
-            return .routedToRemote
-        case .noSpace:
-            return .noSpace
-        case .failed:
-            return .failed
-        }
-    }
-
     // MARK: - New / close surface
 
     func controlSidebarNewSurface(paneArg: String?) -> ControlSidebarNewSurfaceResolution {
@@ -239,7 +157,7 @@ extension TerminalController {
             return .created(panel.id)
         case .routedToRemote:
             return .routedToRemote
-        case .failed, .noSpace:
+        case .failed:
             return .failed
         }
     }

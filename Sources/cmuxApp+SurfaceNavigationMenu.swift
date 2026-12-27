@@ -64,20 +64,5 @@ extension cmuxApp {
             }
             activeTabManager.selectedWorkspace?.moveSelectedSurface(by: 1)
         }
-        ForEach(SurfacePaneMovement.allCases, id: \.self) { movement in
-            splitCommandButton(
-                title: movement.title,
-                shortcut: menuShortcut(for: movement.shortcutAction)
-            ) {
-                let manager = activeTabManager
-                if AppDelegate.shared?.performSurfacePaneMovement(
-                    movement,
-                    tabManager: manager,
-                    preferredWindow: NSApp.keyWindow ?? NSApp.mainWindow
-                ) != true {
-                    NSSound.beep()
-                }
-            }
-        }
     }
 }

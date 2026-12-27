@@ -32,7 +32,7 @@ extension DockSplitStore {
         hasAppliedConfigurationSeed = true
 
         let layoutCodec = SessionSplitContainerLayoutCodec(controller: bonsplitController)
-        let scaffold = withProgrammaticDockSplit { layoutCodec.restoreScaffold(snapshot.layout) }
+        let leaves = layoutCodec.restoreLeaves(snapshot.layout)
         let panelSnapshotsById = Dictionary(
             snapshot.panels.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -51,7 +51,7 @@ extension DockSplitStore {
         var oldToNewPanelIds: [UUID: UUID] = [:]
         var restoredPanelIds: Set<UUID> = []
 
-        for leaf in scaffold.leaves {
+        for leaf in leaves {
             _ = bonsplitController.setFullWidthTabMode(false, inPane: leaf.paneId)
             var restoredPanelIdsInLeaf: Set<UUID> = []
             let desiredPanelIds = leaf.snapshot.panelIds.filter {
@@ -94,17 +94,8 @@ extension DockSplitStore {
             }
         }
 
-        forceCloseDockTabIds.formUnion(scaffold.placeholderTabIds)
-        for tabId in scaffold.placeholderTabIds {
-            _ = bonsplitController.closeTab(tabId)
-        }
-        forceCloseDockTabIds.subtract(scaffold.placeholderTabIds)
         reconcilePanels()
 
-        layoutCodec.applyDividerPositions(
-            snapshotNode: snapshot.layout,
-            liveNode: bonsplitController.treeSnapshot()
-        )
         if let focusedOldPanelId = snapshot.focusedPanelId,
            let focusedPanelId = oldToNewPanelIds[focusedOldPanelId] {
             focusDockController(panelId: focusedPanelId)

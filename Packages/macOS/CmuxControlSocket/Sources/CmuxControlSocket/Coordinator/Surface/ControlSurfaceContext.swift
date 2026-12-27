@@ -80,17 +80,6 @@ public protocol ControlSurfaceContext: AnyObject {
     /// (`surface.jump_to_last_prompt`). Nil when no live surface has one.
     func controlSurfaceJumpToLastPrompt() -> ControlSurfaceFocusResolution?
 
-    /// Creates a split surface for `surface.split`.
-    ///
-    /// - Parameters:
-    ///   - routing: The routing selectors.
-    ///   - inputs: The pre-parsed (and pre-validated) split inputs.
-    /// - Returns: The split resolution.
-    func controlSurfaceSplit(
-        routing: ControlRoutingSelectors,
-        inputs: ControlSurfaceSplitInputs
-    ) -> ControlSurfaceSplitResolution
-
     /// Respawns a terminal surface for `surface.respawn`. The coordinator selects
     /// each localized error message from ``controlSurfaceRespawnStrings()``; this
     /// returns only the discriminator and ids.

@@ -41,9 +41,9 @@ extension AppDelegate {
         case .insert(let pane, let index):
             leadMoved = moveSurface(panelId: lead, toWorkspace: targetId, targetPane: pane, targetIndex: index,
                                     focus: false, focusWindow: false)
-        case .split(let pane, let orientation, let insertFirst):
+        case .split(let pane, _, _):
             leadMoved = moveSurface(panelId: lead, toWorkspace: targetId, targetPane: pane,
-                                    splitTarget: (orientation, insertFirst), focus: false, focusWindow: false)
+                                    focus: false, focusWindow: false)
         }
         guard leadMoved, let landedPane = target.paneId(forPanelId: lead) else { return false }
         // The rest follow the lead, in order, into the pane it landed in.

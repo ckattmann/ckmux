@@ -23,3 +23,20 @@ extension SessionWorkspaceLayoutSnapshot {
         }
     }
 }
+
+extension SessionWorkspaceLayoutSnapshot {
+    /// Every saved panel as tabs of one pane, in spatial order.
+    public var flattenedPane: SessionPaneLayoutSnapshot {
+        switch self {
+        case .pane(let pane):
+            return pane
+        case .split(let split):
+            let first = split.first.flattenedPane
+            let second = split.second.flattenedPane
+            return SessionPaneLayoutSnapshot(
+                panelIds: first.panelIds + second.panelIds,
+                selectedPanelId: first.selectedPanelId ?? second.selectedPanelId
+            )
+        }
+    }
+}

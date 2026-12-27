@@ -439,101 +439,6 @@ extension DockSplitStore {
         return detached.panelId
     }
 
-    /// Attaches a detached live panel directly into a newly split Dock pane.
-    ///
-    /// Unlike attaching to `paneId` and then moving that tab into a split, this
-    /// publishes exactly one portal host for the transferred panel. Registering
-    /// ownership before the single Bonsplit mutation also lets the synchronous
-    /// split delegate and portal reconciler resolve the live panel immediately.
-    @discardableResult
-    func attachDetachedSurface(
-        _ detached: Workspace.DetachedSurfaceTransfer,
-        bySplitting paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        focus: Bool = true
-    ) -> UUID? {
-        guard !isRetired, acceptsDetachedSurface(detached) else { return nil }
-        guard containsPane(paneId.id), panels[detached.panelId] == nil else {
-            return nil
-        }
-        let panel = detached.panel
-        prepareDetachedPanelForDockAttachment(panel)
-
-        let kind = detached.kind ?? Self.surfaceKind(for: panel)
-        let tab = Bonsplit.Tab(
-            title: detached.customTitle ?? detached.title,
-            hasCustomTitle: detached.customTitle != nil,
-            icon: detached.icon,
-            iconImageData: panel is TerminalPanel ? nil : detached.iconImageData,
-            kind: kind,
-            isDirty: panel.isDirty,
-            showsNotificationBadge: detached.manuallyUnread,
-            isLoading: detached.isLoading,
-            isAudioMuted: resolvedAudioMuted(for: panel),
-            isPinned: detached.isPinned
-        )
-
-        panels[detached.panelId] = panel
-        setDetachedSurfaceTransfer(detached, forPanelID: detached.panelId)
-        adoptSessionRestoreState(from: detached)
-        bindSurface(tab.id, toPanelId: detached.panelId)
-
-        let newPane = withProgrammaticDockSplit {
-            bonsplitController.splitPane(
-                paneId,
-                orientation: orientation,
-                withTab: tab,
-                insertFirst: insertFirst
-            )
-        }
-        guard let newPane else {
-            (panel as? any FileContentChangeObservingPanel)?.stopWatchingForFileChanges()
-            removeSurfaceMapping(forSurfaceId: tab.id)
-            removeDetachedSurfaceTransfer(forPanelID: detached.panelId)
-            panels.removeValue(forKey: detached.panelId)
-            clearSessionRestoreState(panelId: detached.panelId)
-            return nil
-        }
-        bindDetachedPanelToDock(panel)
-        adoptManualUnreadState(
-            detached.manuallyUnread,
-            panelId: detached.panelId
-        )
-        AgentHibernationController.shared.transferTrackingStateForMovedPanel(
-            panelId: detached.panelId,
-            from: detached.sourceWorkspaceId,
-            to: workspaceId
-        )
-
-        repairPlaceholderOnlyDockPane(paneId)
-        finishAttachingDetachedSurface(
-            panel,
-            tabId: tab.id,
-            inPane: newPane,
-            focus: focus,
-            reconcileReason: "dock.attachDetachedSurface.split"
-        )
-        if let terminalPanel = panel as? TerminalPanel {
-            if let owningWorkspace =
-                    terminalFontSizeOwningWorkspace {
-                terminalPanel.fontSizePanelTransfer?.attach(
-                    to: owningWorkspace
-                )
-            } else {
-                terminalPanel.fontSizePanelTransfer?.attach(
-                    to: self
-                )
-            }
-            terminalFontSizeChangeCoordinator?
-                .terminalDidEnterDock(
-                    terminalPanel,
-                    dock: self
-                )
-        }
-        return detached.panelId
-    }
-
     private func finishAttachingDetachedSurface(
         _ panel: any Panel,
         tabId: TabID,
@@ -621,7 +526,6 @@ extension DockSplitStore {
                 toWorkspace: workspaceId,
                 targetPane: nil,
                 targetIndex: nil,
-                splitTarget: nil,
                 focus: true,
                 focusWindow: true
             )

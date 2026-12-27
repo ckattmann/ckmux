@@ -7,7 +7,6 @@ extension AppDelegate {
         toWorkspace targetWorkspaceId: UUID,
         targetPane: PaneID? = nil,
         targetIndex: Int? = nil,
-        splitTarget: (orientation: SplitOrientation, insertFirst: Bool)? = nil,
         focus: Bool = true,
         focusWindow: Bool = true
     ) -> Bool {
@@ -33,7 +32,6 @@ extension AppDelegate {
                     toWorkspace: targetWorkspaceId,
                     targetPane: targetPane,
                     targetIndex: targetIndex,
-                    splitTarget: splitTarget,
                     focus: focus,
                     focusWindow: focusWindow
                 )
@@ -57,7 +55,6 @@ extension AppDelegate {
             toWorkspace: targetWorkspaceId,
             targetPane: targetPane,
             targetIndex: targetIndex,
-            splitTarget: splitTarget,
             focus: focus,
             focusWindow: focusWindow
         )

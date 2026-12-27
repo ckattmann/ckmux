@@ -23,14 +23,6 @@ protocol PaneDropContainer: AnyObject {
     /// Returns whether this container can move the resolved live surface.
     func canPerformPortalSurfaceDrop(_ transfer: PaneDragTransfer) -> Bool
 
-    /// Resolves the effective target zone for a portal transfer.
-    func portalPaneDropZone(
-        tabId: UUID,
-        sourcePaneId: UUID,
-        targetPane paneId: PaneID,
-        proposedZone: DropZone
-    ) -> DropZone
-
     /// Performs a live surface transfer within or into this container.
     func performPortalSurfaceDrop(
         tabId: UUID,

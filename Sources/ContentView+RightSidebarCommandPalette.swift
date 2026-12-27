@@ -6,9 +6,6 @@ import CmuxSwiftRender
 
 extension ContentView {
     static func commandPaletteShortcutAction(forCommandID commandId: String) -> KeyboardShortcutSettings.Action? {
-        if let movement = SurfacePaneMovement(commandID: commandId) {
-            return movement.shortcutAction
-        }
         if let rightSidebarModeAction = commandPaletteRightSidebarModeShortcutAction(forCommandID: commandId) {
             return rightSidebarModeAction
         }
@@ -65,10 +62,6 @@ extension ContentView {
             return .nextSurface
         case "palette.previousTabInPane":
             return .prevSurface
-        case "palette.terminalSplitRight":
-            return .splitRight
-        case "palette.terminalSplitDown":
-            return .splitDown
         case "palette.findInDirectory":
             return .findInDirectory
         case "palette.terminalFind":
@@ -93,20 +86,6 @@ extension ContentView {
             return .sizeTerminalToMyWindow
         case "palette.terminalClearScreenKeepScrollback":
             return .clearScreenKeepScrollback
-        case "palette.toggleSplitZoom":
-            return .toggleSplitZoom
-        case "palette.equalizeSplits":
-            return .equalizeSplits
-        case "palette.newPaneAutoLayout":
-            return .newPaneAutoLayout
-        case "palette.resizePaneLeft":
-            return .resizePaneLeft
-        case "palette.resizePaneRight":
-            return .resizePaneRight
-        case "palette.resizePaneUp":
-            return .resizePaneUp
-        case "palette.resizePaneDown":
-            return .resizePaneDown
         case "palette.triggerFlash":
             return .triggerFlash
         case "palette.showAllTerminals":

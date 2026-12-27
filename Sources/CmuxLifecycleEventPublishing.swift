@@ -20,13 +20,6 @@ private enum CmuxSelectionEventState {
         focusedSurfaceByWorkspace.removeValue(forKey: workspaceId)
     }
 
-    static func clearPane(workspaceId: UUID, paneId: UUID) {
-        selectedSurfaceByWorkspacePane.removeValue(forKey: paneKey(workspaceId: workspaceId, paneId: paneId))
-        if focusedPaneByWorkspace[workspaceId] == paneId {
-            focusedPaneByWorkspace.removeValue(forKey: workspaceId)
-        }
-    }
-
     static func clearSurface(workspaceId: UUID, surfaceId: UUID) {
         selectedSurfaceByWorkspacePane = selectedSurfaceByWorkspacePane.filter { $0.value != surfaceId }
         if focusedSurfaceByWorkspace[workspaceId] == surfaceId {
@@ -91,28 +84,6 @@ extension Workspace {
         customTitle ?? title
     }
 
-    func publishCmuxSplitCreated(
-        _ paneId: PaneID,
-        sourcePaneId: PaneID?,
-        orientation: SplitOrientation,
-        surfaceId: UUID?,
-        kind: String,
-        origin: String,
-        focused: Bool
-    ) {
-        CmuxEventBus.shared.publishPaneCreated(
-            workspaceId: id,
-            paneId: paneId.id,
-            sourcePaneId: sourcePaneId?.id,
-            orientation: orientation.rawValue,
-            surfaceId: surfaceId,
-            origin: origin
-        )
-        if let surfaceId {
-            publishCmuxSurfaceCreated(surfaceId, paneId: paneId, kind: kind, origin: origin, focused: focused)
-        }
-    }
-
     func publishCmuxSurfaceCreated(
         _ surfaceId: UUID,
         paneId: PaneID?,
@@ -139,16 +110,6 @@ extension Workspace {
             origin: origin
         )
         CmuxSelectionEventState.clearSurface(workspaceId: id, surfaceId: surfaceId)
-    }
-
-    func publishCmuxPaneClosed(_ paneId: PaneID, closedPanelIds: [UUID], origin: String) {
-        CmuxEventBus.shared.publishPaneClosed(
-            workspaceId: id,
-            paneId: paneId.id,
-            closedSurfaceIds: closedPanelIds,
-            origin: origin
-        )
-        CmuxSelectionEventState.clearPane(workspaceId: id, paneId: paneId.id)
     }
 
     func publishCmuxFocusedSelection(paneId: PaneID, surfaceId: UUID, origin: String) {

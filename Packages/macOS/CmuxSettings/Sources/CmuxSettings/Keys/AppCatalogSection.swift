@@ -102,35 +102,12 @@ public struct AppCatalogSection: SettingCatalogSection {
         userDefaultsKey: "paneFirstClickFocus.enabled"
     )
 
-    /// Number of points moved by each keyboard pane-resize step.
-    public let paneResizeStepPixels = DefaultsKey<Int>(
-        id: "app.paneResizeStepPixels",
-        defaultValue: PaneResizeStepSettings.defaultPixels,
-        userDefaultsKey: PaneResizeStepSettings.key
-    )
-
     /// Whether focus history includes pane and tab changes within a workspace.
     /// Defaults to workspace-only navigation.
     public let focusHistoryIncludesPanesAndTabs = DefaultsKey<Bool>(
         id: "app.focusHistoryIncludesPanesAndTabs",
         defaultValue: false,
         userDefaultsKey: "focusHistoryIncludesPanesAndTabs"
-    )
-
-    /// Whether creating a split rebalances the panes along the new split's
-    /// axis so they share the space evenly. Defaults to off, which keeps the
-    /// halve-the-source-pane behavior.
-    public let equalizeSplitsOnCreate = DefaultsKey<Bool>(
-        id: "app.equalizeSplitsOnCreate",
-        defaultValue: false,
-        userDefaultsKey: "equalizeSplitsOnCreate"
-    )
-
-    /// Whether double-clicking a divider equalizes its containing row or column.
-    public let equalizeSplitsOnDividerDoubleClick = DefaultsKey<Bool>(
-        id: "app.equalizeSplitsOnDividerDoubleClick",
-        defaultValue: true,
-        userDefaultsKey: "equalizeSplitsOnDividerDoubleClick"
     )
 
     public let preferredEditor = DefaultsKey<String>(

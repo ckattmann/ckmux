@@ -4,8 +4,8 @@ public import Foundation
 /// the ``ControlCommandContext`` umbrella): `system.identify`, `system.tree`,
 /// `auth.login`, `session.restore_previous`, `session.import`,
 /// `session.export`, `settings.open`, `feedback.open`,
-/// `extension.sidebar.snapshot`, `workspace.action`, `surface.action` /
-/// `tab.action`, and `surface.drag_to_split` / `surface.split_off`.
+/// `extension.sidebar.snapshot`, `workspace.action`, and `surface.action` /
+/// `tab.action`.
 ///
 /// Every method is `@MainActor`: the conformer (the interim composition owner)
 /// and the coordinator both live on the main actor, so these are plain
@@ -135,13 +135,4 @@ public protocol ControlSystemContext: AnyObject {
 
     /// App-bundle-resolved message for active-process batch close refusal.
     func controlSystemCloseStrings() -> ControlSystemCloseStrings
-
-    /// Splits a surface off into its own pane for `surface.split_off` /
-    /// `surface.drag_to_split`, delegating to the shared app-side
-    /// `v2SurfaceSplitOff` (also driven by the v1 `drag_surface_to_split`
-    /// command) and bridging its fully-shaped result.
-    ///
-    /// - Parameter params: The raw command params.
-    /// - Returns: The fully shaped call result.
-    func controlSurfaceSplitOff(params: [String: JSONValue]) -> ControlCallResult
 }

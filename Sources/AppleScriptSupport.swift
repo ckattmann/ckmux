@@ -18,10 +18,6 @@ private enum AppleScriptStrings {
         localized: "applescript.error.missingTerminalTarget",
         defaultValue: "Missing terminal target."
     )
-    static let missingSplitDirection = String(
-        localized: "applescript.error.missingSplitDirection",
-        defaultValue: "Missing or unknown split direction."
-    )
     static let windowUnavailable = String(
         localized: "applescript.error.windowUnavailable",
         defaultValue: "Window is no longer available."
@@ -41,10 +37,6 @@ private enum AppleScriptStrings {
     static let failedToCreateWorkspace = String(
         localized: "applescript.error.failedToCreateWorkspace",
         defaultValue: "Failed to create workspace."
-    )
-    static let failedToCreateSplit = String(
-        localized: "applescript.error.failedToCreateSplit",
-        defaultValue: "Failed to create split."
     )
 }
 
@@ -560,36 +552,6 @@ final class ScriptTerminal: NSObject {
         return terminal?.performBindingAction(action) ?? false
     }
 
-    @objc(handleSplitCommand:)
-    func handleSplit(_ command: NSScriptCommand) -> Any? {
-        guard NSApp.validateScript(command: command) else { return nil }
-
-        guard let directionCode = command.evaluatedArguments?["direction"] as? UInt32,
-              let direction = ScriptSplitDirection(code: directionCode)?.splitDirection else {
-            command.scriptErrorNumber = errAEParamMissed
-            command.scriptErrorString = AppleScriptStrings.missingSplitDirection
-            return nil
-        }
-
-        guard let state,
-              let workspace,
-              terminal != nil else {
-            command.scriptErrorNumber = errAEEventFailed
-            command.scriptErrorString = AppleScriptStrings.terminalUnavailable
-            return nil
-        }
-
-
-        guard let newPanelId = state.tabManager.newSplit(tabId: workspaceId, surfaceId: terminalId, direction: direction),
-              workspace.scriptingTerminalPanel(for: newPanelId) != nil else {
-            command.scriptErrorNumber = errAEEventFailed
-            command.scriptErrorString = AppleScriptStrings.failedToCreateSplit
-            return nil
-        }
-
-        return ScriptTerminal(workspaceId: workspaceId, terminalId: newPanelId)
-    }
-
     @objc(handleFocusCommand:)
     func handleFocus(_ command: NSScriptCommand) -> Any? {
         guard NSApp.validateScript(command: command) else { return nil }
@@ -688,31 +650,5 @@ final class ScriptInputTextCommand: NSScriptCommand {
             return nil
         }
         return nil
-    }
-}
-
-private enum ScriptSplitDirection {
-    case right
-    case left
-    case down
-    case up
-
-    init?(code: UInt32) {
-        switch code {
-        case "GSrt".fourCharCode: self = .right
-        case "GSlf".fourCharCode: self = .left
-        case "GSdn".fourCharCode: self = .down
-        case "GSup".fourCharCode: self = .up
-        default: return nil
-        }
-    }
-
-    var splitDirection: SplitDirection {
-        switch self {
-        case .right: return .right
-        case .left: return .left
-        case .down: return .down
-        case .up: return .up
-        }
     }
 }

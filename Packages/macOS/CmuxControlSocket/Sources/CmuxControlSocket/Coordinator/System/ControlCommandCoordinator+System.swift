@@ -3,8 +3,8 @@ internal import Foundation
 /// The system/misc domain (`system.identify`, `system.tree`, `auth.login`,
 /// `session.restore_previous`, `session.import`, `session.export`,
 /// `settings.open`, `feedback.open`,
-/// `extension.sidebar.snapshot`, `workspace.action`, `surface.action` /
-/// `tab.action`, and `surface.drag_to_split` / `surface.split_off`), lifted byte-faithfully from
+/// `extension.sidebar.snapshot`, `workspace.action`, and `surface.action` /
+/// `tab.action`), lifted byte-faithfully from
 /// the former `TerminalController` bodies.
 extension ControlCommandCoordinator {
     /// The system-domain slice of the seam. A typed view of ``context`` so the
@@ -44,8 +44,6 @@ extension ControlCommandCoordinator {
             return workspaceAction(request.params)
         case "surface.action", "tab.action":
             return tabAction(request.params)
-        case "surface.drag_to_split", "surface.split_off":
-            return surfaceSplitOff(request.params)
         default:
             return nil
         }

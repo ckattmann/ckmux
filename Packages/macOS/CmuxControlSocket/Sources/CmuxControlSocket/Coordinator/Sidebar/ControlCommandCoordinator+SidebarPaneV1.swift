@@ -1,8 +1,7 @@
 internal import Foundation
 
 /// The v1 bonsplit pane commands (`list_panes` / `list_pane_surfaces` /
-/// `focus_pane` / `focus_surface_by_panel` / `drag_surface_to_split` /
-/// `new_pane`) and the misc v1 surface ops (`new_surface` / `close_surface` /
+/// `focus_pane` / `focus_surface_by_panel`) and the misc v1 surface ops (`new_surface` / `close_surface` /
 /// `reload_config` / `refresh_surfaces` / `surface_health`), lifted
 /// byte-faithfully from the former `TerminalController` bodies.
 extension ControlCommandCoordinator {
@@ -82,105 +81,6 @@ extension ControlCommandCoordinator {
             return "ERROR: Panel not found"
         }
         return "OK"
-    }
-
-    // MARK: - Drag to split / new pane
-
-    /// `drag_surface_to_split` — move a surface into a new pane (stable-ref
-    /// targets forward to the shared app-side `v2SurfaceSplitOff` body).
-    func sidebarDragSurfaceToSplit(_ args: String) -> String {
-        guard sidebarContext?.controlSidebarTabManagerAvailable() ?? false else {
-            return "ERROR: TabManager not available"
-        }
-
-        let trimmed = args.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = trimmed.split(separator: " ").map(String.init)
-        guard parts.count >= 2 else { return "ERROR: Usage: drag_surface_to_split <id|idx> <left|right|up|down>" }
-
-        let surfaceArg = parts[0]
-        let directionArg = parts[1]
-        guard let direction = ControlSidebarSplitDirectionV1.parse(directionArg) else {
-            return "ERROR: Invalid direction. Use left, right, up, or down."
-        }
-
-        let orientationIsHorizontal = direction.isHorizontal
-        let insertFirst = direction.insertFirst
-
-        sidebarContext?.controlSidebarRefreshKnownRefs()
-        if let stableSurfaceId = uuid(["surface_id": .string(surfaceArg)], "surface_id") {
-            switch sidebarContext?.controlSidebarSplitOffSurface(
-                surfaceID: stableSurfaceId,
-                directionRawValue: directionArg
-            ) {
-            case .ok(let paneID):
-                return paneID.isEmpty ? "OK" : "OK \(paneID)"
-            case .error(let message):
-                return "ERROR: \(message)"
-            case nil:
-                return "ERROR: Failed to move surface"
-            }
-        }
-
-        switch sidebarContext?.controlSidebarDragSurfaceToSplit(
-            surfaceArg: surfaceArg,
-            orientationIsHorizontal: orientationIsHorizontal,
-            insertFirst: insertFirst
-        ) {
-        case .noTabSelected:
-            return "ERROR: No tab selected"
-        case .surfaceNotFound:
-            return "ERROR: Surface not found"
-        case .splitFailed:
-            return "ERROR: Failed to split pane"
-        case .moved(let newPaneID):
-            return "OK \(newPaneID.uuidString)"
-        case nil:
-            return "ERROR: Failed to move surface"
-        }
-    }
-
-    /// `new_pane` — split a new terminal pane off the focused panel.
-    func sidebarNewPane(_ args: String) -> String {
-        guard sidebarContext?.controlSidebarTabManagerAvailable() ?? false else {
-            return "ERROR: TabManager not available"
-        }
-
-        // Parse arguments: --direction=left|right|up|down
-        var direction: ControlSidebarSplitDirectionV1 = .right
-        var invalidDirection = false
-
-        let parts = args.split(separator: " ")
-        for part in parts {
-            let partStr = String(part)
-            if partStr.hasPrefix("--direction=") {
-                let dirStr = String(partStr.dropFirst(12))
-                if let parsed = ControlSidebarSplitDirectionV1.parse(dirStr) {
-                    direction = parsed
-                } else {
-                    invalidDirection = true
-                }
-            }
-        }
-
-        if invalidDirection {
-            return "ERROR: Invalid direction. Use left, right, up, or down."
-        }
-
-        switch sidebarContext?.controlSidebarCreatePaneSplit(
-            orientationIsHorizontal: direction.isHorizontal,
-            insertFirst: direction.insertFirst
-        ) ?? .failed {
-        case .created(let newPanelID):
-            return "OK \(newPanelID.uuidString)"
-        case .routedToRemote:
-            return "OK routed-to-remote-tmux"
-        case .mirrorInsertFirstRejected:
-            return "ERROR: direction left/up is not supported in a remote tmux mirror workspace"
-        case .failed:
-            return "ERROR: Failed to create pane"
-        case .noSpace:
-            return "ERROR: No space for new pane"
-        }
     }
 
     // MARK: - New / close surface

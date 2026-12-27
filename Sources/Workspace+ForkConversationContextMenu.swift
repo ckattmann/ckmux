@@ -110,15 +110,6 @@ extension Workspace {
         anchorTabId: TabID,
         paneId: PaneID
     ) -> Bool {
-
-        if let direction = destination.splitDirection {
-            return forkAgentConversation(
-                fromPanelId: mutationPanelId,
-                snapshot: snapshot,
-                direction: direction
-            ) != nil
-        }
-
         switch destination {
         case .newTab:
             return forkAgentConversationToNewTab(
@@ -132,8 +123,6 @@ extension Workspace {
                 fromPanelId: mutationPanelId,
                 snapshot: snapshot
             )
-        case .right, .left, .top, .bottom:
-            return false
         }
     }
 

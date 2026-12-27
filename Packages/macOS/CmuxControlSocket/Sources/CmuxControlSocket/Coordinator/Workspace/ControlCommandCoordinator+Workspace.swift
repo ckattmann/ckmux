@@ -47,8 +47,6 @@ extension ControlCommandCoordinator {
             return workspacePrevious(request.params)
         case "workspace.last":
             return workspaceLast(request.params)
-        case "workspace.equalize_splits":
-            return workspaceEqualizeSplits(request.params)
         case "workspace.remote.configure":
             return workspaceRemoteConfigure(request.params)
         case "workspace.remote.foreground_auth_ready":
@@ -744,28 +742,6 @@ extension ControlCommandCoordinator {
             context?.controlSelectLastWorkspace(routing: routingSelectors(params)),
             notFoundMessage: "No previous workspace in history"
         )
-    }
-
-    // MARK: - Equalize
-
-    /// `workspace.equalize_splits` — equalize the resolved workspace's splits.
-    func workspaceEqualizeSplits(_ params: [String: JSONValue]) -> ControlCallResult {
-        let resolution = context?.controlEqualizeWorkspaceSplits(
-            routing: routingSelectors(params),
-            orientationFilter: string(params, "orientation")
-        ) ?? .tabManagerUnavailable
-        switch resolution {
-        case .tabManagerUnavailable:
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        case .notFound:
-            return .err(code: "not_found", message: "Workspace not found", data: nil)
-        case .resolved(let workspaceID, let equalized):
-            return .ok(.object([
-                "workspace_id": .string(workspaceID.uuidString),
-                "workspace_ref": ref(.workspace, workspaceID),
-                "equalized": .bool(equalized),
-            ]))
-        }
     }
 
     // MARK: - Remote

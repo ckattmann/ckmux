@@ -16,18 +16,6 @@ extension CMUXCLI {
         try applyFocusOption(focusOpt, defaultValue: false, to: &params)
     }
 
-    func validatedSplitDirection(_ raw: String?, commandName: String) throws -> String {
-        guard let direction = raw, !direction.hasPrefix("--") else {
-            throw CLIError(message: "\(commandName) requires a direction")
-        }
-        switch direction.lowercased() {
-        case "left", "right", "up", "down", "l", "r", "u", "d":
-            return direction
-        default:
-            throw CLIError(message: "\(commandName): direction must be left|right|up|down")
-        }
-    }
-
     func rejectConflictingFocusFlags(_ commandArgs: [String]) throws {
         if commandArgs.contains("--focus"), commandArgs.contains("--no-focus") {
             throw CLIError(message: "--focus and --no-focus cannot be used together")
@@ -140,41 +128,6 @@ extension CMUXCLI {
 
         let payload = try client.sendV2(method: "surface.move", params: params)
         let summary = "OK surface=\(formatHandle(payload, kind: "surface", idFormat: idFormat) ?? "unknown") pane=\(formatHandle(payload, kind: "pane", idFormat: idFormat) ?? "unknown") workspace=\(formatHandle(payload, kind: "workspace", idFormat: idFormat) ?? "unknown") window=\(formatHandle(payload, kind: "window", idFormat: idFormat) ?? "unknown")"
-        printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: summary)
-    }
-
-    func runSplitOff(
-        commandName: String,
-        commandArgs: [String],
-        client: SocketClient,
-        jsonOutput: Bool,
-        idFormat: CLIIDFormat
-    ) throws {
-        let (surfaceArg, rem0) = parseOption(commandArgs, name: "--surface")
-        let (panelArg, rem1) = parseOption(rem0, name: "--panel")
-        let (workspaceArg, rem2) = parseOption(rem1, name: "--workspace")
-        let (focusOpt, rem3) = parseOption(rem2, name: "--focus")
-        let (windowArg, rem4) = parseOption(rem3, name: "--window")
-
-        guard let surfaceRaw = surfaceArg ?? panelArg else {
-            throw CLIError(message: "\(commandName) requires --surface <id|ref|index>")
-        }
-        let direction = try validatedSplitDirection(rem4.first, commandName: commandName)
-        if let unknown = rem4.dropFirst().first(where: { $0.hasPrefix("--") }) {
-            throw CLIError(message: "\(commandName): unknown flag '\(unknown)'")
-        }
-
-        var params: [String: Any] = ["direction": direction]
-        let windowHandle = try normalizeWindowHandle(windowArg, client: client)
-        if let windowHandle { params["window_id"] = windowHandle }
-        let workspaceHandle = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: windowHandle)
-        if let workspaceHandle { params["workspace_id"] = workspaceHandle }
-        let surfaceHandle = try normalizeSurfaceHandle(surfaceRaw, client: client, workspaceHandle: workspaceHandle, windowHandle: windowHandle)
-        if let surfaceHandle { params["surface_id"] = surfaceHandle }
-        try applyFocusOption(focusOpt, defaultValue: false, to: &params)
-
-        let payload = try client.sendV2(method: "surface.split_off", params: params)
-        let summary = v2OKSummary(payload, idFormat: idFormat, kinds: ["surface", "pane", "workspace", "window"])
         printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: summary)
     }
 

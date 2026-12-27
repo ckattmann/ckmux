@@ -27,8 +27,6 @@ public struct CommandPaletteContextKeys: Hashable, Sendable {
     public static let workspaceShouldPin = CommandPaletteContextKeys(rawValue: "workspace.shouldPin")
     /// Whether the workspace has pull requests.
     public static let workspaceHasPullRequests = CommandPaletteContextKeys(rawValue: "workspace.hasPullRequests")
-    /// Whether the workspace has splits.
-    public static let workspaceHasSplits = CommandPaletteContextKeys(rawValue: "workspace.hasSplits")
     /// Whether the workspace uses the canvas layout mode.
     public static let workspaceCanvasLayout = CommandPaletteContextKeys(rawValue: "workspace.canvasLayout")
     /// Whether the workspace has sibling workspaces.

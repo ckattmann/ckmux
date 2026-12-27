@@ -13,35 +13,9 @@ import Foundation
 /// main split area). `PaneDropTargetView` now diverts tab drops whose target
 /// pane belongs to a Dock here instead.
 extension DockSplitStore {
-    /// Mirrors `Workspace.portalPaneDropZone`: collapse an edge drop that targets
-    /// the source pane's immediate neighbour to a center insert (avoids creating
-    /// a redundant split when re-docking adjacent panes).
-    func portalPaneDropZone(
-        tabId: UUID,
-        sourcePaneId: UUID,
-        targetPane paneId: PaneID,
-        proposedZone: DropZone
-    ) -> DropZone {
-        let sourcePane = PaneID(id: sourcePaneId)
-        // Only collapse an adjacent-pane edge drop to a center insert for terminal
-        // tabs, matching `Workspace.portalPaneDropZone`. Browser tabs must keep the
-        // edge zone so dragging a browser onto an adjacent pane's shared edge still
-        // creates a split. (Dock tab kinds are the raw "terminal"/"browser" strings.)
-        guard sourcePane != paneId,
-              containsPane(sourcePane.id),
-              bonsplitController.tab(TabID(uuid: tabId))?.kind == "terminal" else { return proposedZone }
-        if proposedZone == .left, bonsplitController.adjacentPane(to: sourcePane, direction: .right) == paneId {
-            return .center
-        }
-        if proposedZone == .right, bonsplitController.adjacentPane(to: sourcePane, direction: .left) == paneId {
-            return .center
-        }
-        return proposedZone
-    }
-
     /// Performs a tab drop targeting a Dock pane.
-    /// - Internal drag (source pane is in this Dock): move or split within the
-    ///   Dock's own controller, so drag-to-split stays in the Dock.
+    /// - Internal drag (source pane is in this Dock): move within the Dock's
+    ///   own controller.
     /// - External drag (source is the main area or another Dock): route through
     ///   `moveSurfaceIntoDock` so the live panel transfers in.
     @discardableResult
@@ -70,30 +44,8 @@ extension DockSplitStore {
         let focusWindow = NSApp.keyWindow ?? NSApp.mainWindow
         noteKeyboardFocusIntent(window: focusWindow)
         let movedTab = TabID(uuid: tabId)
-        let didMove: Bool
-        switch zone {
-        case .center:
-            didMove = bonsplitController.moveTab(movedTab, toPane: paneId)
-        case .left:
-            didMove = bonsplitController.splitPane(paneId, orientation: .horizontal, movingTab: movedTab, insertFirst: true) != nil
-        case .right:
-            didMove = bonsplitController.splitPane(paneId, orientation: .horizontal, movingTab: movedTab, insertFirst: false) != nil
-        case .top:
-            didMove = bonsplitController.splitPane(paneId, orientation: .vertical, movingTab: movedTab, insertFirst: true) != nil
-        case .bottom:
-            didMove = bonsplitController.splitPane(paneId, orientation: .vertical, movingTab: movedTab, insertFirst: false) != nil
-        }
+        let didMove = bonsplitController.moveTab(movedTab, toPane: paneId)
         if didMove {
-            // Bonsplit's moving-tab split emits only didSplitPane, so the moved
-            // panel needs an explicit focus transaction after the split callback
-            // has repaired any source-pane placeholder.
-            if zone != .center,
-               let movedPanel = panel(for: movedTab) {
-                focusPanelFromDockInteraction(
-                    movedPanel.id,
-                    window: focusWindow
-                )
-            }
             scheduleDockPortalReconcile(reason: "dock.portalPaneDrop")
         }
         return didMove
@@ -105,41 +57,24 @@ extension DockSplitStore {
         destination: BonsplitController.ExternalTabDropRequest.Destination
     ) -> Bool {
         guard let launch = entry.resumeLaunch else { return false }
+        let paneId: PaneID
         switch destination {
-        case .insert(let paneId, _):
-            noteKeyboardFocusIntent(window: NSApp.keyWindow ?? NSApp.mainWindow)
-            guard let panelId = newSurface(
-                kind: .terminal,
-                inPane: paneId,
-                workingDirectory: launch.workingDirectory,
-                initialInput: launch.initialInput,
-                startupRestoreAgent: launch.startupRestoreAgent,
-                focus: false
-            ) else { return false }
-            focusPanelFromDockInteraction(
-                panelId,
-                window: NSApp.keyWindow ?? NSApp.mainWindow
-            )
-            return true
-        case .split(let paneId, let orientation, let insertFirst):
-            let sourcePanelId = selectedPanelForPaneDrop(in: paneId)?.panelId
-            noteKeyboardFocusIntent(window: NSApp.keyWindow ?? NSApp.mainWindow)
-            guard let panelId = newSplit(
-                kind: .terminal,
-                orientation: orientation,
-                insertFirst: insertFirst,
-                sourcePanelId: sourcePanelId,
-                workingDirectory: launch.workingDirectory,
-                initialInput: launch.initialInput,
-                startupRestoreAgent: launch.startupRestoreAgent,
-                focus: false
-            ) else { return false }
-            focusPanelFromDockInteraction(
-                panelId,
-                window: NSApp.keyWindow ?? NSApp.mainWindow
-            )
-            return true
+        case .insert(let pane, _), .split(let pane, _, _): paneId = pane
         }
+        noteKeyboardFocusIntent(window: NSApp.keyWindow ?? NSApp.mainWindow)
+        guard let panelId = newSurface(
+            kind: .terminal,
+            inPane: paneId,
+            workingDirectory: launch.workingDirectory,
+            initialInput: launch.initialInput,
+            startupRestoreAgent: launch.startupRestoreAgent,
+            focus: false
+        ) else { return false }
+        focusPanelFromDockInteraction(
+            panelId,
+            window: NSApp.keyWindow ?? NSApp.mainWindow
+        )
+        return true
     }
 
     /// Opens Finder files in the Dock-owned split tree. A file drop must never
@@ -163,28 +98,12 @@ extension DockSplitStore {
                 targetIndex: index
             ).isEmpty
 
-        case .split(let sourcePaneId, let orientation, let insertFirst):
-            let remainingPaths = Array(filePaths.dropFirst())
-            guard let firstPath = filePaths.first,
-                  let splitResult = splitPaneWithFilePreview(
-                      targetPane: sourcePaneId,
-                      orientation: orientation,
-                      insertFirst: insertFirst,
-                      filePath: firstPath,
-                      focus: remainingPaths.isEmpty
-                  ) else {
-                return false
-            }
-            guard !remainingPaths.isEmpty else { return true }
-            let remainingPanels = openFilePreviewSurfaces(
-                inPane: splitResult.pane,
-                filePaths: remainingPaths,
+        case .split(let paneId, _, _):
+            return !openFilePreviewSurfaces(
+                inPane: paneId,
+                filePaths: filePaths,
                 focus: true
-            )
-            if remainingPanels.isEmpty {
-                focusPanelFromDockInteraction(splitResult.panel.id, window: nil)
-            }
-            return true
+            ).isEmpty
         }
     }
 
@@ -255,48 +174,5 @@ extension DockSplitStore {
         installSubscription(for: panel)
         recordExplicitPanelCreation()
         return panel
-    }
-
-    /// Creates the first preview in a new pane and returns that exact pane.
-    private func splitPaneWithFilePreview(
-        targetPane paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        filePath: String,
-        focus: Bool
-    ) -> (panel: FilePreviewPanel, pane: PaneID)? {
-        guard !isRetired, containsPane(paneId.id) else { return nil }
-        let panel = FilePreviewPanel(
-            workspaceId: workspaceId,
-            filePath: filePath,
-            fileContentChangeCoordinator: fileContentChangeCoordinator
-        )
-        let tab = Bonsplit.Tab(
-            title: panel.displayTitle,
-            icon: RenderableSystemSymbol.resolvedSurfaceTabIcon(panel.displayIcon),
-            kind: SurfaceKind.filePreview.rawValue,
-            isDirty: panel.isDirty,
-            isPinned: false
-        )
-        panels[panel.id] = panel
-        bindSurface(tab.id, toPanelId: panel.id)
-        let newPane = withProgrammaticDockSplit {
-            bonsplitController.splitPane(
-                paneId,
-                orientation: orientation,
-                withTab: tab,
-                insertFirst: insertFirst
-            )
-        }
-        guard let newPane else {
-            discardPanelOwnershipAndClose(panelId: panel.id)
-            return nil
-        }
-        installSubscription(for: panel)
-        recordExplicitPanelCreation()
-        if focus {
-            focusPanelFromDockInteraction(panel.id, window: nil)
-        }
-        return (panel, newPane)
     }
 }

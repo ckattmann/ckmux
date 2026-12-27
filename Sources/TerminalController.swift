@@ -245,7 +245,6 @@ class TerminalController {
         "workspace.group.focus",
         "surface.focus", "surface.jump_to_last_prompt",
         "pane.focus",
-        "pane.last",
         "file.open", "workspace.todo.open",
         "notification.open",
         "notification.jump_to_unread",
@@ -1800,9 +1799,6 @@ class TerminalController {
 	        case "new_workspace":
 	            return newWorkspace(args)
 
-	        case "new_split":
-	            return newSplit(args)
-
         case "list_surfaces":
             return listSurfaces(args)
 
@@ -1925,10 +1921,9 @@ class TerminalController {
             return helpText()
 
         // The bonsplit pane/surface commands (list_panes/list_pane_surfaces/focus_pane/
-        // focus_surface_by_panel/drag_surface_to_split/new_pane/new_surface/
+        // focus_surface_by_panel/new_surface/
         // close_surface/reload_config/refresh_surfaces/surface_health) handled by
-        // ControlCommandCoordinator (drag_surface_to_split forwards to the
-        // still-shared v2SurfaceSplitOff).
+        // ControlCommandCoordinator.
 
             default:
                 return "ERROR: Unknown command '\(cmd)'. Use 'help' for available commands."
@@ -2091,7 +2086,7 @@ class TerminalController {
         // prompt_submit/rename) + workspace.group.* handled by ControlCommandCoordinator.
         // workspace.action (forwards to the still-shared v2WorkspaceAction) and
         // extension.sidebar.snapshot handled by ControlCommandCoordinator.
-        // workspace.next/previous/last/equalize_splits + workspace.remote.* (configure/
+        // workspace.next/previous/last + workspace.remote.* (configure/
         // foreground_auth_ready/reconnect/disconnect/status/pty_attach_end/
         // terminal_session_launching/terminal_session_connected/
         // terminal_session_end) handled by
@@ -2112,9 +2107,8 @@ class TerminalController {
 
         // Surfaces / input: surface.list/current/focus/split/respawn/create/close/move/
         // reorder handled by ControlCommandCoordinator (surface.move forwards to the
-        // still-shared v2SurfaceMove). surface.action/tab.action and
-        // surface.drag_to_split/surface.split_off (the latter forwarding to the
-        // still-shared v2SurfaceSplitOff) handled by ControlCommandCoordinator too.
+        // still-shared v2SurfaceMove). surface.action/tab.action handled by
+        // ControlCommandCoordinator too.
         // surface.refresh/health/resume.set/get/clear, debug.terminals, surface.send_text/
         // send_key/report_tty/report_pwd/report_shell_state/ports_kick/clear_history/
         // trigger_flash/read_text handled by ControlCommandCoordinator.
@@ -4799,10 +4793,7 @@ class TerminalController {
           current_workspace           - Get current workspace ID
           close_workspace <id>        - Close workspace by ID
 
-        Split & surface commands:
-          new_split <direction> [panel]   - Split panel (left/right/up/down)
-          drag_surface_to_split <id|idx> <direction> - Move surface into a new split (drag-to-edge)
-          new_pane [--direction=left|right|up|down]
+        Surface commands:
           new_surface [--pane=<pane-id|index>]
           list_surfaces [workspace]       - List surfaces for workspace (current if omitted)
           list_panes                      - List all panes with IDs
@@ -4810,7 +4801,7 @@ class TerminalController {
           focus_surface <id|idx>          - Focus surface by ID or index
           focus_pane <pane-id|index>      - Focus a pane
           focus_surface_by_panel <panel_id> - Focus surface by panel ID
-          close_surface [id|idx]          - Close surface (collapse split)
+          close_surface [id|idx]          - Close surface
           reload_config                   - Reload Ghostty config, cmux settings, and refresh terminals
           refresh_surfaces                - Force refresh all terminals
           surface_health [workspace]      - Check view health of all surfaces
@@ -5728,67 +5719,6 @@ class TerminalController {
             return "ERROR: Failed to create workspace"
         }
         return "OK \(newTabId.uuidString)"
-    }
-
-    private func newSplit(_ args: String) -> String {
-        guard let tabManager = tabManager else { return "ERROR: TabManager not available" }
-
-        let trimmed = args.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = trimmed.split(separator: " ", maxSplits: 1).map(String.init)
-        guard !parts.isEmpty else {
-            return "ERROR: Invalid direction. Use left, right, up, or down."
-        }
-
-        let directionArg = parts[0]
-        let panelArg = parts.count > 1 ? parts[1] : ""
-
-        guard let direction = parseSplitDirection(directionArg) else {
-            return "ERROR: Invalid direction. Use left, right, up, or down."
-        }
-
-        var result = "ERROR: Failed to create split"
-        v2MainSync {
-            guard let tabId = tabManager.selectedTabId,
-                  let tab = tabManager.tabs.first(where: { $0.id == tabId }) else {
-                return
-            }
-
-            // If panel arg provided, resolve it; otherwise use focused panel
-            let surfaceId: UUID?
-            if !panelArg.isEmpty {
-                surfaceId = resolveSurfaceId(from: panelArg, tab: tab)
-                if surfaceId == nil {
-                    result = "ERROR: Panel not found"
-                    return
-                }
-            } else {
-                surfaceId = tab.focusedPanelId
-            }
-
-            guard let targetSurface = surfaceId else {
-                result = "ERROR: No surface to split"
-                return
-            }
-
-            switch tab.newTerminalSplitOutcome(
-                from: targetSurface,
-                orientation: direction.orientation,
-                insertFirst: direction.insertFirst,
-                allowTextBoxFocusDefault: false,
-                inheritStartupWork: false
-            ) {
-            case .created(let panel):
-                tab.equalizeSplitsAfterCreatingSplitIfEnabled(newPanelId: panel.id)
-                result = "OK \(panel.id.uuidString)"
-            case .routedToRemote:
-                result = "OK routed-to-remote-tmux"
-            case .noSpace:
-                result = "ERROR: No space for new pane"
-            case .failed:
-                break
-            }
-        }
-        return result
     }
 
     /// The `list_surfaces` hop outcome: the (id, focused) value pairs, or the
@@ -6781,21 +6711,6 @@ class TerminalController {
     }
 
 #endif
-
-    func parseSplitDirection(_ value: String) -> SplitDirection? {
-        switch value.lowercased() {
-        case "left", "l":
-            return .left
-        case "right", "r":
-            return .right
-        case "up", "u":
-            return .up
-        case "down", "d":
-            return .down
-        default:
-            return nil
-        }
-    }
 
     private func resolveTab(from arg: String, tabManager: TabManager) -> Tab? {
         let trimmed = arg.trimmingCharacters(in: .whitespacesAndNewlines)

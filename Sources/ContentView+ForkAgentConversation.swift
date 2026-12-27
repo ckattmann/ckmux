@@ -4,30 +4,6 @@ import CmuxPanes
 import Foundation
 
 extension ContentView {
-    func forkFocusedAgentConversationRight() {
-        Task { @MainActor in
-            await forkFocusedAgentConversation(.right)
-        }
-    }
-
-    func forkFocusedAgentConversationLeft() {
-        Task { @MainActor in
-            await forkFocusedAgentConversation(.left)
-        }
-    }
-
-    func forkFocusedAgentConversationTop() {
-        Task { @MainActor in
-            await forkFocusedAgentConversation(.top)
-        }
-    }
-
-    func forkFocusedAgentConversationBottom() {
-        Task { @MainActor in
-            await forkFocusedAgentConversation(.bottom)
-        }
-    }
-
     func forkFocusedAgentConversationToNewTab() {
         Task { @MainActor in
             await forkFocusedAgentConversation(.newTab)
@@ -267,8 +243,6 @@ extension ContentView {
                     inheritWorkingDirectory: launch.workingDirectory != nil,
                     autoWelcomeIfNeeded: false
                 ) != nil
-            case .right, .left, .top, .bottom:
-                didFork = false
             }
         }
 
@@ -482,10 +456,6 @@ extension ContentView {
 }
 
 enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Sendable {
-    case right
-    case left
-    case top
-    case bottom
     case newTab
     case newWorkspace
 
@@ -495,18 +465,8 @@ enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Senda
 
     init(tabContextAction: TabContextAction) {
         switch tabContextAction {
-        case .forkConversationLeft:
-            self = .left
-        case .forkConversationTop:
-            self = .top
-        case .forkConversationBottom:
-            self = .bottom
-        case .forkConversationNewTab:
-            self = .newTab
         case .forkConversationNewWorkspace:
             self = .newWorkspace
-        case .forkConversationRight:
-            self = .right
         default:
             self = .defaultDestination
         }
@@ -514,14 +474,6 @@ enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Senda
 
     var tabContextAction: TabContextAction {
         switch self {
-        case .right:
-            return .forkConversationRight
-        case .left:
-            return .forkConversationLeft
-        case .top:
-            return .forkConversationTop
-        case .bottom:
-            return .forkConversationBottom
         case .newTab:
             return .forkConversationNewTab
         case .newWorkspace:
@@ -531,14 +483,6 @@ enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Senda
 
     var title: String {
         switch self {
-        case .right:
-            return String(localized: "command.forkAgentConversationRight.title", defaultValue: "Fork Conversation to the Right")
-        case .left:
-            return String(localized: "command.forkAgentConversationLeft.title", defaultValue: "Fork Conversation to the Left")
-        case .top:
-            return String(localized: "command.forkAgentConversationTop.title", defaultValue: "Fork Conversation to the Top")
-        case .bottom:
-            return String(localized: "command.forkAgentConversationBottom.title", defaultValue: "Fork Conversation to the Bottom")
         case .newTab:
             return String(localized: "command.forkAgentConversationNewTab.title", defaultValue: "Fork Conversation to New Tab")
         case .newWorkspace:
@@ -548,33 +492,10 @@ enum AgentConversationForkDestination: String, CaseIterable, Identifiable, Senda
 
     var settingsTitle: String {
         switch self {
-        case .right:
-            return String(localized: "forkConversation.destination.right", defaultValue: "Right Split")
-        case .left:
-            return String(localized: "forkConversation.destination.left", defaultValue: "Left Split")
-        case .top:
-            return String(localized: "forkConversation.destination.top", defaultValue: "Top Split")
-        case .bottom:
-            return String(localized: "forkConversation.destination.bottom", defaultValue: "Bottom Split")
         case .newTab:
             return String(localized: "forkConversation.destination.newTab", defaultValue: "New Tab")
         case .newWorkspace:
             return String(localized: "forkConversation.destination.newWorkspace", defaultValue: "New Workspace")
-        }
-    }
-
-    var splitDirection: SplitDirection? {
-        switch self {
-        case .right:
-            return .right
-        case .left:
-            return .left
-        case .top:
-            return .up
-        case .bottom:
-            return .down
-        case .newTab, .newWorkspace:
-            return nil
         }
     }
 }
@@ -585,8 +506,7 @@ enum AgentConversationForkDefaultSettings {
 
     static func current(defaults: UserDefaults = .standard) -> AgentConversationForkDestination {
         guard let raw = defaults.string(forKey: key),
-              let destination = AgentConversationForkDestination(rawValue: raw),
-              [.newTab, .newWorkspace].contains(destination) else {
+              let destination = AgentConversationForkDestination(rawValue: raw) else {
             return defaultDestination
         }
         return destination

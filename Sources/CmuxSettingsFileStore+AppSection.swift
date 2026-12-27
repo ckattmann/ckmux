@@ -81,15 +81,6 @@ extension CmuxSettingsFileStore {
         } else if section.keys.contains("globalFontMagnification") {
             logInvalid("app.globalFontMagnification", sourcePath: sourcePath)
         }
-        if let value = jsonInt(section["paneResizeStepPixels"]) {
-            if (PaneResizeStepSettings.minimumPixels...PaneResizeStepSettings.maximumPixels).contains(value) {
-                snapshot.managedUserDefaults[PaneResizeStepSettings.key] = .int(value)
-            } else {
-                logInvalid("app.paneResizeStepPixels", sourcePath: sourcePath)
-            }
-        } else if section.keys.contains("paneResizeStepPixels") {
-            logInvalid("app.paneResizeStepPixels", sourcePath: sourcePath)
-        }
         if let raw = jsonString(section["forkConversationDefaultDestination"]) {
             if let destination = AgentConversationForkDestination(rawValue: raw) {
                 snapshot.managedUserDefaults[AgentConversationForkDefaultSettings.key] = .string(destination.rawValue)

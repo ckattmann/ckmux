@@ -50,19 +50,6 @@ extension AppDelegate {
             routedTabs?.selectedWorkspace?.moveSelectedSurface(by: 1)
             return true
         }
-        for movement in SurfacePaneMovement.allCases
-        where matchesSurfacePaneMovementShortcut(event: event, movement: movement) {
-            // Repeats may traverse existing panes but must not recursively create splits.
-            if !performSurfacePaneMovement(
-                movement,
-                tabManager: routedTabs,
-                preferredWindow: event.window,
-                allowMissingDestinationSplit: !event.isARepeat
-            ) {
-                NSSound.beep()
-            }
-            return true
-        }
         if matchConfiguredShortcut(event: event, action: .moveWorkspaceUp) {
             routedTabs?.moveSelectedWorkspace(by: -1)
             return true
@@ -72,56 +59,5 @@ extension AppDelegate {
             return true
         }
         return false
-    }
-
-    /// Applies the shared Dock-focus gate used by shortcuts, the command
-    /// palette, and the View menu.
-    @discardableResult
-    func performSurfacePaneMovement(
-        _ movement: SurfacePaneMovement,
-        tabManager: TabManager?,
-        preferredWindow: NSWindow?,
-        allowMissingDestinationSplit: Bool = true
-    ) -> Bool {
-        if let dock = focusedDockStoreForShortcut(
-            action: movement.shortcutAction,
-            preferredWindow: preferredWindow
-        ) {
-            return dock.performShortcutCommand(
-                .moveSurfaceToPane(
-                    movement,
-                    allowMissingDestinationSplit:
-                        allowMissingDestinationSplit
-                )
-            )
-        }
-        return tabManager?.selectedWorkspace?.moveFocusedSurface(
-            to: movement,
-            allowMissingDestinationSplit: allowMissingDestinationSplit
-        ) == true
-    }
-
-    private func matchesSurfacePaneMovementShortcut(
-        event: NSEvent,
-        movement: SurfacePaneMovement
-    ) -> Bool {
-        let configuredShortcut = KeyboardShortcutSettings.shortcut(
-            for: movement.shortcutAction
-        )
-        let configuredKey =
-            configuredShortcut.secondStroke?.key ??
-            configuredShortcut.firstStroke.key
-        let arrowRoute: (glyph: String, keyCode: UInt16) = switch configuredKey {
-        case "→": ("→", 124)
-        case "↑": ("↑", 126)
-        case "↓": ("↓", 125)
-        default: ("←", 123)
-        }
-        return matchConfiguredDirectionalShortcut(
-            event: event,
-            action: movement.shortcutAction,
-            arrowGlyph: arrowRoute.glyph,
-            arrowKeyCode: arrowRoute.keyCode
-        )
     }
 }

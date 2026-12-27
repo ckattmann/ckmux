@@ -13,15 +13,6 @@ enum DockShortcutCommand {
     case selectPreviousSurface
     case selectSurface(number: Int)
     case moveSurface(offset: Int)
-    case moveSurfaceToPane(
-        SurfacePaneMovement,
-        allowMissingDestinationSplit: Bool
-    )
-    case focusPane(NavigationDirection)
-    case cyclePaneFocus(forward: Bool)
-    case togglePaneZoom
-    case resizePane(ResizeDirection)
-    case equalizeSplits
     case focusHistoryBack
     case focusHistoryForward
     case focusHistoryLast
@@ -71,28 +62,6 @@ extension DockSplitStore {
             return selectDockSurface(number: number)
         case .moveSurface(let offset):
             return moveSelectedDockSurface(by: offset)
-        case let .moveSurfaceToPane(
-            movement,
-            allowMissingDestinationSplit
-        ):
-            return moveFocusedDockSurface(
-                to: movement,
-                allowMissingDestinationSplit:
-                    allowMissingDestinationSplit
-            )
-        case .focusPane(let direction):
-            bonsplitController.navigateFocus(direction: direction)
-            applyFocusedShortcutSelection()
-            return true
-        case .cyclePaneFocus(let forward):
-            return cycleDockPaneFocus(forward: forward)
-        case .togglePaneZoom:
-            guard let pane = bonsplitController.focusedPaneId else { return false }
-            return toggleDockPaneZoom(inPane: pane)
-        case .resizePane(let direction):
-            return resizeFocusedPane(direction: direction)
-        case .equalizeSplits:
-            return equalizeDockSplits()
         case .focusHistoryBack:
             return focusHistoryNavigation.navigateBack()
         case .focusHistoryForward:
@@ -262,156 +231,6 @@ extension DockSplitStore {
             hasCustomTitle: !customTitle.isEmpty
         )
         return true
-    }
-
-    private func cycleDockPaneFocus(forward: Bool) -> Bool {
-        let orderedPaneIds = bonsplitController.treeSnapshot()
-            .orderedPaneIds
-            .compactMap(UUID.init(uuidString:))
-        guard let targetPaneId = PaneCycleNavigator().targetPane(
-            orderedPaneIds: orderedPaneIds,
-            livePaneIds: bonsplitController.allPaneIds,
-            focusedPaneId: bonsplitController.focusedPaneId,
-            forward: forward
-        ) else {
-            return false
-        }
-        focusPaneFromDockInteraction(
-            targetPaneId,
-            window: NSApp.keyWindow ?? NSApp.mainWindow
-        )
-        applyFocusedShortcutSelection()
-        return true
-    }
-
-    private func moveFocusedDockSurface(
-        to movement: SurfacePaneMovement,
-        allowMissingDestinationSplit: Bool
-    ) -> Bool {
-        guard let panelId = focusedPanelId,
-              let tabId = surfaceId(forPanelId: panelId),
-              let sourcePaneId = paneId(forPanelId: panelId) else {
-            return false
-        }
-
-        let destinationPaneId = dockDestinationPane(
-            from: sourcePaneId,
-            for: movement
-        )
-        let directionalSplit = allowMissingDestinationSplit
-            ? dockDirectionalSplit(for: movement)
-            : nil
-        guard destinationPaneId != nil || directionalSplit != nil else {
-            return false
-        }
-
-        let zoomedPaneId = bonsplitController.zoomedPaneId
-        if let zoomedPaneId {
-            _ = toggleDockPaneZoom(inPane: zoomedPaneId)
-        }
-
-        noteKeyboardFocusIntent(window: NSApp.keyWindow ?? NSApp.mainWindow)
-        let didMove: Bool
-        if let destinationPaneId {
-            let destinationTabs =
-                bonsplitController.tabs(inPane: destinationPaneId)
-            let insertionIndex: Int
-            if let selectedTabId = bonsplitController
-                .selectedTab(inPane: destinationPaneId)?.id,
-               let selectedIndex = destinationTabs.firstIndex(
-                   where: { $0.id == selectedTabId }
-               ) {
-                insertionIndex = selectedIndex + 1
-            } else {
-                insertionIndex = destinationTabs.count
-            }
-            didMove = bonsplitController.moveTab(
-                tabId,
-                toPane: destinationPaneId,
-                atIndex: insertionIndex
-            )
-            if didMove {
-                focusPaneFromDockInteraction(
-                    destinationPaneId,
-                    window: NSApp.keyWindow ?? NSApp.mainWindow
-                )
-                bonsplitController.selectTab(tabId)
-                applyFocusedShortcutSelection()
-            }
-        } else if let directionalSplit,
-                  let newPaneId = bonsplitController.splitPane(
-                      sourcePaneId,
-                      orientation: directionalSplit.orientation,
-                      movingTab: tabId,
-                      insertFirst: directionalSplit.insertFirst
-                  ) {
-            focusPaneFromDockInteraction(
-                newPaneId,
-                window: NSApp.keyWindow ?? NSApp.mainWindow
-            )
-            bonsplitController.selectTab(tabId)
-            applyFocusedShortcutSelection()
-            didMove = true
-        } else {
-            didMove = false
-        }
-
-        if !didMove, let zoomedPaneId {
-            _ = toggleDockPaneZoom(inPane: zoomedPaneId)
-        }
-        return didMove
-    }
-
-    private func dockDestinationPane(
-        from sourcePaneId: PaneID,
-        for movement: SurfacePaneMovement
-    ) -> PaneID? {
-        if let direction =
-            dockDirectionalSplit(for: movement)?.direction {
-            return bonsplitController.adjacentPane(
-                to: sourcePaneId,
-                direction: direction
-            )
-        }
-
-        let orderedPaneIds = bonsplitController.treeSnapshot()
-            .orderedPaneIds
-            .compactMap(UUID.init(uuidString:))
-        guard orderedPaneIds.count > 1,
-              let sourceIndex = orderedPaneIds.firstIndex(
-                  of: sourcePaneId.id
-              ) else {
-            return nil
-        }
-        let offset = movement == .previous ? -1 : 1
-        let destinationIndex =
-            (sourceIndex + offset + orderedPaneIds.count)
-            % orderedPaneIds.count
-        let destinationId = orderedPaneIds[destinationIndex]
-        return bonsplitController.allPaneIds.first {
-            $0.id == destinationId
-        }
-    }
-
-    private func dockDirectionalSplit(
-        for movement: SurfacePaneMovement
-    ) -> (
-        direction: NavigationDirection,
-        orientation: SplitOrientation,
-        insertFirst: Bool
-    )? {
-        switch movement {
-        case .left:
-            (.left, .horizontal, true)
-        case .right:
-            (.right, .horizontal, false)
-        case .up:
-            (.up, .vertical, true)
-        case .down:
-            (.down, .vertical, false)
-        case .previous, .next:
-            nil
-        }
     }
 
     private func closeOtherDockTabsInFocusedPane() -> Bool {

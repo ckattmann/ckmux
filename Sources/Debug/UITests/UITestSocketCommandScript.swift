@@ -9,7 +9,7 @@ import Foundation
 ///
 /// - `CMUX_UI_TEST_SOCKET_COMMANDS`: newline-separated commands, run in
 ///   order. `{last}` is replaced by the id the most recent `new_*` command
-///   returned (`new_workspace`, `new_split`, ...). `wait <ms>` pauses without
+///   returned (`new_workspace`, `new_surface`, ...). `wait <ms>` pauses without
 ///   sending anything, e.g. to let a new workspace's terminal panel appear
 ///   before per-panel reports (`set_agent_lifecycle`, `report_git_branch`).
 ///   `let <name>` saves the current `{last}` as `{<name>}`, to address that

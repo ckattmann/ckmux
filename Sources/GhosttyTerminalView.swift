@@ -2970,36 +2970,6 @@ class GhosttyApp {
         }
     }
 
-    private func splitDirection(from direction: ghostty_action_split_direction_e) -> SplitDirection? {
-        switch direction {
-        case GHOSTTY_SPLIT_DIRECTION_RIGHT: return .right
-        case GHOSTTY_SPLIT_DIRECTION_LEFT: return .left
-        case GHOSTTY_SPLIT_DIRECTION_DOWN: return .down
-        case GHOSTTY_SPLIT_DIRECTION_UP: return .up
-        default: return nil
-        }
-    }
-
-    private func focusDirection(from direction: ghostty_action_goto_split_e) -> NavigationDirection? {
-        switch direction {
-        case GHOSTTY_GOTO_SPLIT_UP: return .up
-        case GHOSTTY_GOTO_SPLIT_DOWN: return .down
-        case GHOSTTY_GOTO_SPLIT_LEFT: return .left
-        case GHOSTTY_GOTO_SPLIT_RIGHT: return .right
-        default: return nil
-        }
-    }
-
-    private func resizeDirection(from direction: ghostty_action_resize_split_direction_e) -> ResizeDirection? {
-        switch direction {
-        case GHOSTTY_RESIZE_SPLIT_UP: return .up
-        case GHOSTTY_RESIZE_SPLIT_DOWN: return .down
-        case GHOSTTY_RESIZE_SPLIT_LEFT: return .left
-        case GHOSTTY_RESIZE_SPLIT_RIGHT: return .right
-        default: return nil
-        }
-    }
-
     static func callbackContext(from userdata: UnsafeMutableRawPointer?) -> GhosttySurfaceCallbackContext? {
         guard let userdata else { return nil }
         return Unmanaged<GhosttySurfaceCallbackContext>.fromOpaque(userdata).takeUnretainedValue()
@@ -3128,19 +3098,6 @@ class GhosttyApp {
         }
 
         switch action.tag {
-        case GHOSTTY_ACTION_NEW_SPLIT:
-            guard let tabId = surfaceView.tabId,
-                  let surfaceId = surfaceView.terminalSurface?.id,
-                  let direction = splitDirection(from: action.action.new_split) else {
-                return false
-            }
-            return performOnMain {
-                guard let app = AppDelegate.shared,
-                      let tabManager = app.tabManagerFor(tabId: tabId) ?? app.tabManager else {
-                    return false
-                }
-                return tabManager.createSplitOutcome(tabId: tabId, surfaceId: surfaceId, direction: direction).isAccepted
-            }
         case GHOSTTY_ACTION_RING_BELL:
             performOnMain {
                 self.ringBell(
@@ -3196,67 +3153,6 @@ class GhosttyApp {
                 workspace.applyProgramStatus(report, panelId: callbackContext.surfaceId)
             }
             return true
-        case GHOSTTY_ACTION_GOTO_SPLIT:
-            let gotoDirection = action.action.goto_split
-            // Previous/next use cycle-based navigation through all panes in tree order
-            if gotoDirection == GHOSTTY_GOTO_SPLIT_PREVIOUS || gotoDirection == GHOSTTY_GOTO_SPLIT_NEXT {
-                guard let tabId = surfaceView.tabId else { return false }
-                let forward = gotoDirection == GHOSTTY_GOTO_SPLIT_NEXT
-                return performOnMain {
-                    guard let app = AppDelegate.shared,
-                          let tabManager = app.tabManagerFor(tabId: tabId) ?? app.tabManager else { return false }
-                    let result = tabManager.cycleSplitFocus(tabId: tabId, forward: forward)
-#if DEBUG
-                    if result {
-                    }
-#endif
-                    return result
-                }
-            }
-            // Directional navigation uses spatial positioning
-            guard let tabId = surfaceView.tabId,
-                  let surfaceId = surfaceView.terminalSurface?.id,
-                  let direction = focusDirection(from: gotoDirection) else {
-                return false
-            }
-            return performOnMain {
-                guard let app = AppDelegate.shared,
-                      let tabManager = app.tabManagerFor(tabId: tabId) ?? app.tabManager else { return false }
-                return tabManager.moveSplitFocus(tabId: tabId, surfaceId: surfaceId, direction: direction)
-            }
-        case GHOSTTY_ACTION_RESIZE_SPLIT:
-            guard let tabId = surfaceView.tabId,
-                  let surfaceId = surfaceView.terminalSurface?.id,
-                  let direction = resizeDirection(from: action.action.resize_split.direction) else {
-                return false
-            }
-            let amount = action.action.resize_split.amount
-            return performOnMain {
-                guard let tabManager = AppDelegate.shared?.tabManager else { return false }
-                return tabManager.resizeSplit(
-                    tabId: tabId,
-                    surfaceId: surfaceId,
-                    direction: direction,
-                    amount: amount
-                )
-            }
-        case GHOSTTY_ACTION_EQUALIZE_SPLITS:
-            guard let tabId = surfaceView.tabId else {
-                return false
-            }
-            return performOnMain {
-                guard let tabManager = AppDelegate.shared?.tabManager else { return false }
-                return tabManager.equalizeSplits(tabId: tabId)
-            }
-        case GHOSTTY_ACTION_TOGGLE_SPLIT_ZOOM:
-            guard let tabId = surfaceView.tabId,
-                  let surfaceId = surfaceView.terminalSurface?.id else {
-                return false
-            }
-            return performOnMain {
-                guard let tabManager = AppDelegate.shared?.tabManager else { return false }
-                return tabManager.toggleSplitZoom(tabId: tabId, surfaceId: surfaceId)
-            }
         case GHOSTTY_ACTION_RENDER:
             return false
         case GHOSTTY_ACTION_MOUSE_SHAPE:
@@ -6604,10 +6500,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
             return GhosttyApp.terminalPasteboard.hasString(for: GHOSTTY_CLIPBOARD_STANDARD)
         case #selector(pasteAsOneLine(_:)):
             return multiLineClipboardPlainText != nil
-        case #selector(splitHorizontally(_:)), #selector(splitVertically(_:)):
-            return canSplitCurrentSurface()
-        case #selector(beginPaneSwapSelection(_:)):
-            return PaneSwapSelectionController().canBegin(from: terminalSurface)
         case #selector(copyWorkspaceAndSurfaceIdentifiers(_:)):
             return terminalSurface != nil
         default:
@@ -9509,46 +9401,6 @@ class GhosttyNSView: NSView, NSUserInterfaceValidations {
             observeContextMenuEnd(menu, session: contextMenuSession)
         }
         return menu
-    }
-
-    private func canSplitCurrentSurface() -> Bool {
-        guard let surfaceId = terminalSurface?.id else { return false }
-        // Mirror panes are not workspace panels, but their split command routes
-        // to tmux and the resulting layout change rebuilds the mirrored panes.
-        guard let tabId,
-              let app = AppDelegate.shared,
-              let manager = app.tabManagerFor(tabId: tabId) ?? app.tabManager,
-              let workspace = manager.tabs.first(where: { $0.id == tabId }) else {
-            return false
-        }
-        return workspace.panels[surfaceId] != nil
-    }
-
-    @objc private func splitHorizontally(_ sender: Any?) {
-        _ = splitCurrentSurface(direction: .down)
-    }
-
-    @objc private func splitVertically(_ sender: Any?) {
-        _ = splitCurrentSurface(direction: .right)
-    }
-
-    @objc private func beginPaneSwapSelection(_ sender: Any?) {
-        if !PaneSwapSelectionController().begin(from: terminalSurface, in: window) {
-            NSSound.beep()
-        }
-    }
-
-    @discardableResult
-    private func splitCurrentSurface(direction: SplitDirection) -> Bool {
-        guard let surfaceId = terminalSurface?.id else { return false }
-        // Remote tmux mirror pane: never fall through to a local split. The tmux
-        // command either reaches the live stream, or the action reports false.
-        guard let tabId,
-              let app = AppDelegate.shared,
-              let manager = app.tabManagerFor(tabId: tabId) ?? app.tabManager else {
-            return false
-        }
-        return manager.createSplitOutcome(tabId: tabId, surfaceId: surfaceId, direction: direction).isAccepted
     }
 
     @objc private func triggerFlash(_ sender: Any?) {

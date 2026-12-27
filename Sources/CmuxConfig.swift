@@ -1019,13 +1019,9 @@ struct CmuxSurfaceTabBarButton: Codable, Sendable, Hashable, Identifiable {
 
     static let newTerminal = actionReference(CmuxSurfaceTabBarBuiltInAction.newTerminal.configID)
     static let newSimulator = actionReference(CmuxSurfaceTabBarBuiltInAction.newSimulator.configID)
-    static let splitRight = actionReference(CmuxSurfaceTabBarBuiltInAction.splitRight.configID)
-    static let splitDown = actionReference(CmuxSurfaceTabBarBuiltInAction.splitDown.configID)
 
     static let defaults: [CmuxSurfaceTabBarButton] = [
-        .newTerminal,
-        .splitRight,
-        .splitDown
+        .newTerminal
     ]
 
     static func builtIn(
@@ -2259,9 +2255,7 @@ final class CmuxConfigStore: ObservableObject {
         let defaultResolvedButtons = (try? CmuxSurfaceTabBarButton.defaults.map {
             try $0.resolved(actions: resolvedActionLookup, codingPath: [])
         }) ?? [
-            .builtIn(.newTerminal),
-            .builtIn(.splitRight),
-            .builtIn(.splitDown)
+            .builtIn(.newTerminal)
         ]
         let resolvedButtons = resolvedSurfaceTabBarButtons(
             configuredButtons,

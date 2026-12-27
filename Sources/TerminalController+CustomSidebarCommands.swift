@@ -143,9 +143,6 @@ extension TerminalController {
             v2MaybeSelectWorkspace(tabManager, workspace: workspace)
 
             let focus = v2FocusAllowed(requested: v2Bool(params, "focus") ?? false)
-            if focus {
-                workspace.clearSplitZoom()
-            }
             var panel: CustomSidebarPanel?
             if focus, let focusedPanelId = workspace.focusedPanelId {
                 panel = workspace.openOrFocusCustomSidebarSplit(from: focusedPanelId, name: name)
