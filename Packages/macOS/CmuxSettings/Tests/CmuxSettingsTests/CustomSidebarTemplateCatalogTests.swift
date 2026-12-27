@@ -5,46 +5,11 @@ import Testing
 @Suite
 struct CustomSidebarTemplateCatalogTests {
     @Test
-    func bundledManifestMatchesExamplesFolder() throws {
+    func bundledManifestListsCuratedTemplates() throws {
         let catalog = CustomSidebarTemplateCatalog()
         let curatedIDs = ["agents-board", "btop-agents", "panel-sessions", "panel-subagents", "panel-todo", "workspaces"]
-        let examplesDirectory = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("Examples/CustomSidebars", isDirectory: true)
-        let exampleFiles = try FileManager.default.contentsOfDirectory(
-            at: examplesDirectory,
-            includingPropertiesForKeys: nil
-        ).filter { ["js", "swift", "json"].contains($0.pathExtension.lowercased()) }
-            .map { $0.lastPathComponent }
-            .filter { $0 != "manifest.json" }
-            .sorted()
-        let bundledFiles = catalog.templates.map(\.file).sorted()
         #expect(catalog.templates.map(\.id) == curatedIDs)
-        #expect(Set(bundledFiles).isSubset(of: Set(exampleFiles)))
-        #expect(catalog.templates.count == curatedIDs.count)
         for descriptor in catalog.templates {
-            let exampleSource = try String(
-                contentsOf: examplesDirectory.appendingPathComponent(descriptor.file),
-                encoding: .utf8
-            )
-            let bundledSource = try String(
-                contentsOf: URL(fileURLWithPath: #filePath)
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .deletingLastPathComponent()
-                    .appendingPathComponent("Packages/macOS/CmuxSettings/Sources/CmuxSettings/Resources/CustomSidebarTemplates")
-                    .appendingPathComponent(descriptor.file),
-                encoding: .utf8
-            )
-            #expect(exampleSource == bundledSource)
             #expect(catalog.template(id: descriptor.id)?.source.isEmpty == false)
             #expect(CustomSidebarTemplateCatalog.isValidInstallationName(descriptor.id))
         }

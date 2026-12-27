@@ -14,7 +14,6 @@ import CmuxSidebarInterpreterClient
 import CmuxTerminal
 @_spi(CmuxHostTransport) import CmuxExtensionKit
 import CmuxSidebarProviderKit
-import CmuxExtensionSidebarExamples
 import CmuxSettingsUI
 import CmuxSidebar
 import CmuxSurfaceCatalogModel
@@ -11859,12 +11858,6 @@ struct VerticalTabsSidebar: View, Equatable {
                 refreshExtensionSidebarSnapshot()
             }
             .onReceive(extensionSidebarDebouncedObservationPublisher) { _ in
-                refreshExtensionSidebarSnapshot()
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: BrowserStackSidebar.stateDidLoadNotification)
-                    .receive(on: RunLoop.main)
-            ) { _ in
                 refreshExtensionSidebarSnapshot()
             }
         }

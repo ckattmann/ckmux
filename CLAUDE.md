@@ -33,7 +33,7 @@ render-grid types (used for agent screen detection) and a no-op `DiagnosticLog` 
 ## Layout
 
 - `Sources/` app target, `CLI/` the `cmux` socket CLI, `Packages/{macOS,Shared}` local SwiftPM
-  packages, `vendor/bonsplit` the split/tab engine, `Examples/` sidebar extension examples.
+  packages, `vendor/bonsplit` the split/tab engine.
 - Sidebar code lives in `Sources/Sidebar*`, `Sources/ContentView*.swift` and `Packages/macOS/CmuxSidebar`.
 - Remote/cloud/browser call sites were replaced by local-only stubs rather than rewritten; see
   `Sources/Surfaces/SurfaceCatalog+Ownership.swift`, `Sources/Workspace+TitleOwnership.swift`,

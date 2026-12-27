@@ -94,18 +94,6 @@ struct CustomSidebarValidationTests {
         #expect(report.entries.first?.errorMessage == "Sidebar file is missing.")
     }
 
-    @Test("downloadable custom sidebar examples validate")
-    func downloadableCustomSidebarExamplesValidate() throws {
-        let directory = examplesDirectory()
-        let report = validator.validate(directory: directory, dataContext: Self.richSidebarContext)
-        // manifest.json is the built-in template catalog's index, not a sidebar.
-        let sidebars = report.entries.filter { $0.name != "manifest" }
-
-        #expect(sidebars.map(\.name).sorted() == ["activity", "agents-board", "agents-cards", "agents-dense", "agents-focus", "agents-timeline", "btop-agents", "clock", "compact", "finder", "focus", "kitchen-sink", "panel-info", "panel-sessions", "panel-subagents", "panel-todo", "ports", "status-board", "workspaces"])
-        #expect(sidebars.filter(\.isValid).count == 19)
-        #expect(sidebars.filter { !$0.isValid }.map(\.name) == [])
-    }
-
     @MainActor
     @Test("model re-resolves preferred file kind on reload")
     func modelReresolvesPreferredFileKind() throws {
@@ -149,16 +137,6 @@ struct CustomSidebarValidationTests {
             .appendingPathComponent("cmux-sidebar-validation-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
-    }
-
-    private func examplesDirectory() -> URL {
-        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        for _ in 0..<8 {
-            let candidate = directory.appendingPathComponent("Examples/CustomSidebars", isDirectory: true)
-            if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-            directory.deleteLastPathComponent()
-        }
-        return directory.appendingPathComponent("Examples/CustomSidebars", isDirectory: true)
     }
 
     private static let richSidebarContext: [String: SwiftValue] = [
