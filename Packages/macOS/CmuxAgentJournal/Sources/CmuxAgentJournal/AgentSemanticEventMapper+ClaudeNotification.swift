@@ -10,11 +10,6 @@ extension AgentSemanticEventMapper {
 
     /// Whether a Claude `Notification` only reports progress the Stop hook
     /// owns (a finished subagent, or an older client's completion cue).
-    ///
-    /// - Parameters:
-    ///   - notificationType: The payload's structured `notification_type`.
-    ///   - cue: The prose classifier's verdict.
-    /// - Returns: `true` when the notification must stay silent.
     public func claudeNotificationReportsTurnProgress(
         notificationType: String?,
         cue: ClaudeNotificationCue
@@ -26,19 +21,8 @@ extension AgentSemanticEventMapper {
         }
     }
 
-    /// Resolves the semantic kind of a Claude `Notification` hook.
-    ///
-    /// The structured `notification_type` decides first and the prose cue is
-    /// the fallback. A type cmux does not know still reaches the user as a
-    /// published message when it carries text of its own.
-    ///
-    /// - Parameters:
-    ///   - notificationType: The payload's structured `notification_type`.
-    ///   - cue: The prose classifier's verdict.
-    ///   - hasMessage: The payload itself carries a non-empty message.
-    ///   - followsStopFailure: The session's last recorded hook was a StopFailure.
-    ///   - suppressesWaitingState: A waiting cue must not raise needs-input.
-    /// - Returns: The semantic kind for the notification candidate.
+    /// Resolves the semantic kind of a Claude `Notification` hook: the structured
+    /// type decides first, the prose cue is the fallback, and unknown types with text are published.
     public func claudeNotificationKind(
         notificationType: String?,
         cue: ClaudeNotificationCue,

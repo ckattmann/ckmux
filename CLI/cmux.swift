@@ -22497,8 +22497,7 @@ struct CMUXCLI {
             default:
                 // No (or unknown) notification_type: fall back to the summarizer's
                 // cue classification so older clients still gate under the right
-                // setting. Unclassified alerts stay .other: they are delivered as
-                // a published message when the payload carries its own text.
+                // setting. Unclassified alerts stay .other and deliver only with a message.
                 switch classifiedSubtitle {
                 case "Permission":
                     notifyCategory = .needsPermission
@@ -32609,6 +32608,11 @@ export default {
                reason.caseInsensitiveCompare("idle_prompt") == .orderedSame {
                 event["reason"] = "idle_prompt"
             }
+        }
+        if hookEventName == "SessionStart",
+           let startSource = firstString(in: fallbackObject, keys: ["source"]),
+           startSource.caseInsensitiveCompare("compact") == .orderedSame {
+            event["source"] = "compact"
         }
         enrichUserPromptSubmitFeedEvent(
             &event,

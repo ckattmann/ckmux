@@ -1,18 +1,15 @@
 internal import CoreGraphics
 public import Foundation
 
-/// Decides whether a focused pane still has the user's attention.
-///
-/// A pane that is selected in the key window only suppresses a banner and its
-/// sound while the user is actually at the machine.
+/// Decides whether a focused pane still has the user's attention: it only
+/// suppresses a banner and its sound while the user is at the machine.
 public struct NotificationUserPresence: Sendable {
     /// System-wide input idle time after which a focused pane counts as unattended.
     public static let focusedPaneIdleThresholdSeconds: TimeInterval = 60
 
     private let idleDurationSeconds: @Sendable () -> TimeInterval
 
-    /// Creates a presence reader.
-    /// - Parameter idleDurationSeconds: Seconds since the last system-wide input event.
+    /// Creates a presence reader from the seconds since the last system-wide input event.
     public init(
         idleDurationSeconds: @escaping @Sendable () -> TimeInterval = NotificationUserPresence.systemIdleDurationSeconds
     ) {
@@ -25,7 +22,6 @@ public struct NotificationUserPresence: Sendable {
     }
 
     /// Whether the app counts as focused when deciding how to deliver a notification.
-    /// - Parameter isAppFocused: A main window is key in the active app.
     public func isAppFocusedForDelivery(isAppFocused: Bool) -> Bool {
         isAppFocused && !isUserAway
     }
