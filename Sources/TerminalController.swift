@@ -2263,6 +2263,13 @@ class TerminalController {
         #if DEBUG
         case "debug.notification.status":
             return v2Ok(id: id, result: notificationDebugStatus())
+        case "debug.terminal_overview.toggle":
+            let isVisible: Bool = v2MainSync {
+                guard let state = AppDelegate.shared?.sidebarSelectionState else { return false }
+                state.selection = state.selection == .home ? .tabs : .home
+                return state.selection == .home
+            }
+            return v2Ok(id: id, result: ["visible": isVisible])
         case "debug.notification.mode":
             guard let enabled = notificationDebugBoolParam(params, "enabled") else {
                 return v2Error(
@@ -4360,7 +4367,28 @@ class TerminalController {
         )
     }
 
+    nonisolated func v2RecordAgentInboxMessage(for event: WorkstreamEvent) {
+        guard let message = event.agentInboxMessage,
+              let rawWorkspaceId = event.workspaceId?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rawWorkspaceId.isEmpty,
+              let surfaceId = event.surfaceId
+        else { return }
+        let receivedAt = event.receivedAt
+        Task { @MainActor [weak self, rawWorkspaceId, surfaceId, message, receivedAt] in
+            guard let self,
+                  let workspaceId = self.v2UUIDAny(rawWorkspaceId),
+                  let tabManager = AppDelegate.shared?.tabManagerFor(tabId: workspaceId) else { return }
+            tabManager.recordAgentMessage(
+                workspaceId: workspaceId,
+                surfaceId: surfaceId,
+                message: message,
+                receivedAt: receivedAt
+            )
+        }
+    }
+
     nonisolated func v2ApplyIMessageModeSideEffects(for event: WorkstreamEvent) {
+        v2RecordAgentInboxMessage(for: event)
         guard event.hookEventName == .userPromptSubmit || event.hookEventName == .stop,
               let rawWorkspaceId = event.workspaceId?.trimmingCharacters(in: .whitespacesAndNewlines),
               !rawWorkspaceId.isEmpty

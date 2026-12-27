@@ -211,4 +211,65 @@ private final class InvalidationCounter: @unchecked Sendable {
         #expect(invalidations.count == 3)
         #expect(model.manualPullRequest == nil)
     }
+
+    @Test func recordAgentMessageTrimsCapsAndPublishes() {
+        let model = makeModel()
+        let panelId = UUID()
+        var emissions: [[UUID: SidebarPanelAgentMessageState]] = []
+        let cancellable = model.panelAgentMessagesPublisher.sink { emissions.append($0) }
+        defer { cancellable.cancel() }
+        let receivedAt = Date(timeIntervalSince1970: 10)
+
+        #expect(!model.recordAgentMessage("  \n ", panelId: panelId, receivedAt: receivedAt))
+        #expect(!model.recordAgentMessage(nil, panelId: panelId, receivedAt: receivedAt))
+        #expect(model.panelAgentMessages.isEmpty)
+
+        #expect(model.recordAgentMessage("  Done.\n\nTwo files changed.  ", panelId: panelId, receivedAt: receivedAt))
+        #expect(model.panelAgentMessages[panelId]?.message == "Done.\n\nTwo files changed.")
+        #expect(model.panelAgentMessages[panelId]?.receivedAt == receivedAt)
+        #expect(!model.recordAgentMessage("Done.\n\nTwo files changed.", panelId: panelId, receivedAt: receivedAt))
+        #expect(emissions.count == 2)
+
+        let long = String(repeating: "x", count: SidebarPanelAgentMessageState.maxMessageLength + 50)
+        #expect(model.recordAgentMessage(long, panelId: panelId, receivedAt: receivedAt))
+        #expect(model.panelAgentMessages[panelId]?.message.count == SidebarPanelAgentMessageState.maxMessageLength + 1)
+        #expect(model.panelAgentMessages[panelId]?.message.hasSuffix("…") == true)
+    }
+
+    @Test func agentMessageStateRoundTripsThroughCodable() throws {
+        let state = try #require(SidebarPanelAgentMessageState(
+            rawMessage: "hello",
+            receivedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        ))
+        let decoded = try JSONDecoder().decode(
+            SidebarPanelAgentMessageState.self,
+            from: JSONEncoder().encode(state)
+        )
+        #expect(decoded == state)
+    }
+
+    @Test func agentInboxOrdersNeedsInputThenUnreadThenNewestMessage() {
+        func key(_ needsInput: Bool, _ isUnread: Bool, _ at: TimeInterval?) -> SidebarAgentInboxSortKey {
+            SidebarAgentInboxSortKey(
+                needsInput: needsInput,
+                isUnread: isUnread,
+                lastMessageAt: at.map(Date.init(timeIntervalSince1970:))
+            )
+        }
+        let items: [(name: String, key: SidebarAgentInboxSortKey)] = [
+            ("noMessageA", key(false, false, nil)),
+            ("old", key(false, false, 10)),
+            ("unreadOld", key(false, true, 5)),
+            ("new", key(false, false, 20)),
+            ("needsInputNoMessage", key(true, false, nil)),
+            ("noMessageB", key(false, false, nil)),
+            ("needsInputNew", key(true, false, 30)),
+            ("unreadNew", key(false, true, 15)),
+        ]
+        let sorted = SidebarAgentInboxSortKey.sorted(items, key: \.key).map(\.name)
+        #expect(sorted == [
+            "needsInputNew", "needsInputNoMessage", "unreadNew", "unreadOld",
+            "new", "old", "noMessageA", "noMessageB",
+        ])
+    }
 }

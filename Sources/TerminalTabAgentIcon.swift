@@ -5,24 +5,43 @@ import Foundation
 /// definitions used by process and hook detection.
 struct TerminalTabAgentIconResolver {
     func assetName(forStatusKey statusKey: String) -> String? {
+        definition(forStatusKey: statusKey)?.assetName
+    }
+
+    func displayName(forStatusKey statusKey: String) -> String? {
+        definition(forStatusKey: statusKey)?.displayName
+    }
+
+    private func definition(forStatusKey statusKey: String) -> CmuxTaskManagerCodingAgentDefinition? {
         let normalized = statusKey.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalized.isEmpty else { return nil }
         return CmuxTaskManagerCodingAgentDefinition.builtIns.first { definition in
             definition.id == normalized
                 || definition.launchKinds.contains(normalized)
                 || definition.directBasenames.contains(normalized)
-        }?.assetName
+        }
     }
 }
 
 extension Workspace {
-    /// Returns the current provider mark for one terminal panel, if known.
-    func terminalTabAgentIconAsset(forPanelId panelId: UUID) -> String? {
-        let resolver = TerminalTabAgentIconResolver()
-        let statusKeys = Set(agentPIDKeysByPanelId[panelId, default: []].map(agentStatusKey(forAgentPIDKey:)))
+    private func terminalAgentStatusKeys(forPanelId panelId: UUID) -> [String] {
+        Set(agentPIDKeysByPanelId[panelId, default: []].map(agentStatusKey(forAgentPIDKey:)))
             .union(agentStatusEntriesByPanelId[panelId].map { Array($0.keys) } ?? [])
             .union(agentLifecycleStatesByPanelId[panelId].map { Array($0.keys) } ?? [])
             .sorted()
+    }
+
+    /// Returns the display name of the agent in one terminal panel, if one is known.
+    func terminalAgentDisplayName(forPanelId panelId: UUID) -> String? {
+        let resolver = TerminalTabAgentIconResolver()
+        let statusKeys = terminalAgentStatusKeys(forPanelId: panelId)
+        return statusKeys.compactMap(resolver.displayName(forStatusKey:)).first ?? statusKeys.first
+    }
+
+    /// Returns the current provider mark for one terminal panel, if known.
+    func terminalTabAgentIconAsset(forPanelId panelId: UUID) -> String? {
+        let resolver = TerminalTabAgentIconResolver()
+        let statusKeys = terminalAgentStatusKeys(forPanelId: panelId)
         if let asset = statusKeys.compactMap(resolver.assetName(forStatusKey:)).first {
             return asset
         }

@@ -52,6 +52,7 @@ extension Workspace {
         /// sidebar keeps it. Unlike ``Workspace/panelGitBranches``, nothing
         /// re-reports a prompt after the move, so dropping it here loses it.
         var promptState: SidebarPanelPromptState? = nil
+        var agentMessageState: SidebarPanelAgentMessageState? = nil
         /// OSC 7501 records belong to the terminal, so they follow it across
         /// workspace and Dock moves instead of waiting for the next report.
         var programStatusStore: ProgramStatusRecordStore? = nil

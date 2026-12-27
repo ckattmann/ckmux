@@ -47,6 +47,32 @@ extension WorkstreamEvent {
             ?? Self.messageText(fromJSON: toolInputJSON, keys: Self.assistantMessageKeys)
     }
 
+    /// Full text for the agent inbox: a finished turn's reply, or what a blocked agent is asking.
+    var agentInboxMessage: String? {
+        switch hookEventName {
+        case .stop:
+            return Self.rawString(fromJSON: toolInputJSON, key: "reason") ?? assistantFinalMessage
+        case .askUserQuestion:
+            let questions = WorkstreamQuestionPrompt.parse(toolInputJSON: toolInputJSON)
+                .map(\.prompt)
+                .filter { !$0.isEmpty }
+                .joined(separator: "\n")
+            return questions.isEmpty ? context?.assistantPreamble : questions
+        case .permissionRequest, .exitPlanMode:
+            return context?.assistantPreamble
+        default:
+            return nil
+        }
+    }
+
+    private static func rawString(fromJSON jsonString: String?, key: String) -> String? {
+        guard let data = jsonString?.data(using: .utf8),
+              let dict = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let value = dict[key] as? String,
+              !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return value
+    }
+
     private static let promptMessageKeys = ["prompt", "text", "message", "body"]
     private static let assistantMessageKeys = [
         "last_assistant_message",
@@ -174,6 +200,18 @@ extension TabManager {
             reorderWithoutMessage: false,
             surfaceId: nil
         )
+    }
+
+    @discardableResult
+    func recordAgentMessage(
+        workspaceId: UUID,
+        surfaceId: String?,
+        message: String?,
+        receivedAt: Date = Date()
+    ) -> Bool {
+        guard let workspace = tabs.first(where: { $0.id == workspaceId }),
+              let panelId = Self.panelId(in: workspace, forSurfaceId: surfaceId) else { return false }
+        return workspace.sidebarMetadata.recordAgentMessage(message, panelId: panelId, receivedAt: receivedAt)
     }
 
     private func handleConversationMessage(

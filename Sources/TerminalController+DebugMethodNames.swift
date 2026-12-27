@@ -7,6 +7,7 @@ extension TerminalController {
         "remote.tmux.sizing_settled",
         "debug.shortcut.set",
         "debug.shortcut.simulate",
+        "debug.terminal_overview.toggle",
         "debug.type",
         "debug.textbox.inline_fixture",
         "debug.textbox.interact",

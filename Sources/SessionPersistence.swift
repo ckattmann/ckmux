@@ -4,6 +4,7 @@ import CoreGraphics
 import CmuxCore
 import Foundation
 import CmuxPanes
+import CmuxSidebar
 import Bonsplit
 import CmuxWorkspaces
 #if canImport(CryptoKit)
@@ -1721,6 +1722,7 @@ struct SessionPanelSnapshot: Codable, Sendable {
     var hasUnreadIndicator: Bool? = nil
     var restoredUnreadContributesToWorkspace: Bool? = nil
     var notifications: [SessionNotificationSnapshot]? = nil
+    var lastAgentMessage: SidebarPanelAgentMessageState? = nil
     var gitBranch: SessionGitBranchSnapshot?
     var listeningPorts: [Int]
     var ttyName: String?

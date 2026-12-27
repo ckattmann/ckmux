@@ -28,6 +28,17 @@ struct TerminalOverviewRow: Identifiable, Equatable {
     let agentStatus: AgentStatus?
     let status: TabStatus?
     let createdAt: Date
+    let agentName: String?
+    let needsInput: Bool
+    let isUnread: Bool
+    let lastMessage: String?
+    let lastMessageAt: Date?
+
+    var belongsInInbox: Bool { agentName != nil || lastMessage != nil }
+
+    var inboxSortKey: SidebarAgentInboxSortKey {
+        SidebarAgentInboxSortKey(needsInput: needsInput, isUnread: isUnread, lastMessageAt: lastMessageAt)
+    }
 }
 
 struct TerminalOverviewWorkspaceSection: Identifiable, Equatable {
@@ -52,6 +63,10 @@ final class TerminalOverviewModel: ObservableObject {
         sections.flatMap(\.rows).sorted { $0.createdAt > $1.createdAt }
     }
 
+    var inboxRows: [TerminalOverviewRow] {
+        SidebarAgentInboxSortKey.sorted(sections.flatMap(\.rows).filter(\.belongsInInbox), key: \.inboxSortKey)
+    }
+
     func attach(_ tabManager: TabManager) {
         guard self.tabManager !== tabManager || managerCancellables.isEmpty else { return }
         detach()
@@ -66,6 +81,9 @@ final class TerminalOverviewModel: ObservableObject {
             .sink { [weak self] _ in self?.scheduleRebuild() }
             .store(in: &managerCancellables)
         tabManager.selectedTabIdPublisher
+            .sink { [weak self] _ in self?.scheduleRebuild() }
+            .store(in: &managerCancellables)
+        AppDelegate.shared?.notificationStore?.objectWillChange
             .sink { [weak self] _ in self?.scheduleRebuild() }
             .store(in: &managerCancellables)
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -87,6 +105,11 @@ final class TerminalOverviewModel: ObservableObject {
                 workspace.objectWillChange.sink { [weak self] _ in self?.scheduleRebuild() },
                 workspace.panelsPublisher.sink { [weak self] _ in self?.scheduleRebuild() },
                 workspace.paneLayoutVersionPublisher.sink { [weak self] _ in self?.scheduleRebuild() },
+                workspace.sidebarMetadata.panelAgentMessagesPublisher
+                    .dropFirst()
+                    .sink { [weak self] _ in self?.scheduleRebuild() },
+                workspace.sidebarAgentRuntimeObservation.changePublisher
+                    .sink { [weak self] _ in self?.scheduleRebuild() },
             ]
         }
     }
@@ -144,6 +167,17 @@ final class TerminalOverviewModel: ObservableObject {
         if groups != nextGroups { groups = nextGroups }
     }
 
+    private static func inboxPreviewText(_ message: String) -> String {
+        message.split(whereSeparator: \.isNewline)
+            .map { line in
+                String(line.drop { $0 == "#" }.drop { $0 == " " })
+                    .replacingOccurrences(of: "**", with: "")
+                    .replacingOccurrences(of: "`", with: "")
+            }
+            .filter { !$0.allSatisfy(\.isWhitespace) }
+            .joined(separator: "\n")
+    }
+
     private func row(
         terminal: TerminalPanel,
         in workspace: Workspace,
@@ -165,6 +199,7 @@ final class TerminalOverviewModel: ObservableObject {
         let agentStatus = workspace.agentStatusEntriesByPanelId[panelId]?.values
             .max { $0.priority < $1.priority }
             .map { TerminalOverviewRow.AgentStatus(text: $0.value, icon: $0.icon, colorHex: $0.color) }
+        let agentMessage = workspace.panelAgentMessages[panelId]
         return TerminalOverviewRow(
             id: panelId,
             workspaceId: workspace.id,
@@ -176,7 +211,12 @@ final class TerminalOverviewModel: ObservableObject {
             activity: activity,
             agentStatus: agentStatus,
             status: workspace.terminalTabStatus(forPanelId: panelId),
-            createdAt: terminal.createdAt
+            createdAt: terminal.createdAt,
+            agentName: workspace.terminalAgentDisplayName(forPanelId: panelId),
+            needsInput: workspace.agentLifecycleStatesByPanelId[panelId]?.values.contains(.needsInput) == true,
+            isUnread: workspace.panelIsUnread(panelId),
+            lastMessage: agentMessage.map { Self.inboxPreviewText($0.message) },
+            lastMessageAt: agentMessage?.receivedAt
         )
     }
 }
