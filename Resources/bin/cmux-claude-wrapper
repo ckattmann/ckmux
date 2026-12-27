@@ -475,10 +475,17 @@ cmux_socket_available() {
     [[ -x "$cmux_bin" ]] || cmux_bin="$(command -v cmux || true)"
     [[ -n "$cmux_bin" ]] || return 1
 
-    # Keep stale/hung socket checks bounded so claude startup does not block
-    # behind the CLI default timeout (15s).
-    CMUXTERM_CLI_RESPONSE_TIMEOUT_SEC=0.75 \
-        "$cmux_bin" --socket "$socket" ping >/dev/null 2>&1
+    # Keep stale/hung socket checks bounded (about 2s in total) so claude
+    # startup does not block behind the CLI default timeout (15s).
+    local attempt
+    for attempt in 1 2 3; do
+        if CMUXTERM_CLI_RESPONSE_TIMEOUT_SEC=0.6 \
+            "$cmux_bin" --socket "$socket" ping >/dev/null 2>&1; then
+            return 0
+        fi
+        (( attempt < 3 )) && sleep 0.1
+    done
+    return 1
 }
 
 resolve_hook_cmux_bin() {
@@ -1782,6 +1789,9 @@ if (( cmux_claude_wrapper_reexec_hops == 0 )) &&
 fi
 if [[ "$cmux_claude_app_restore_owned" != "1" ]] \
       && ! cmux_socket_available; then
+    if [[ -S "${CMUX_SOCKET_PATH:-}" ]]; then
+        printf '%s\n' "cmux: the app socket did not answer; cmux notifications are disabled for this Claude session." >&2
+    fi
     clear_inherited_claude_session_identity_env
     clear_inherited_claude_auth_selection_env
     reconcile_claude_config_dir_for_resume "$cmux_claude_resume_sid"
