@@ -743,6 +743,7 @@ extension Workspace {
             hasUnreadIndicator: hasUnreadIndicator,
             restoredUnreadContributesToWorkspace: restoredUnreadContributesToWorkspace,
             notifications: panelNotificationSnapshots.isEmpty ? nil : panelNotificationSnapshots,
+            lastAgentMessage: panelAgentMessages[panelId],
             gitBranch: branchSnapshot,
             listeningPorts: listeningPorts,
             ttyName: ttyName,
@@ -2052,6 +2053,12 @@ extension Workspace {
             clearRestoredUnreadIndicator(panelId: panelId)
         }
 
+        if let lastAgentMessage = snapshot.lastAgentMessage {
+            panelAgentMessages[panelId] = lastAgentMessage
+        } else {
+            panelAgentMessages.removeValue(forKey: panelId)
+        }
+
         let restoredDirectoryRequiresRemoteTrust = snapshot.directoryIsTrustedRemoteReport != true && (
             snapshot.directoryRequiresRemoteTrust == true ||
                 remoteDirectoryTrustRequiredPanelIds.contains(panelId)
@@ -2832,6 +2839,10 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     var panelPrompts: [UUID: SidebarPanelPromptState] {
         get { sidebarMetadata.panelPrompts }
         set { sidebarMetadata.panelPrompts = newValue }
+    }
+    var panelAgentMessages: [UUID: SidebarPanelAgentMessageState] {
+        get { sidebarMetadata.panelAgentMessages }
+        set { sidebarMetadata.panelAgentMessages = newValue }
     }
     var pullRequest: SidebarPullRequestState? {
         get { sidebarMetadata.pullRequest }
@@ -5208,6 +5219,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         gitBranch = nil
         panelGitBranches.removeAll()
         panelPrompts.removeAll()
+        panelAgentMessages.removeAll()
         pullRequest = nil
         manualPullRequest = nil
         panelPullRequests.removeAll()
@@ -5236,6 +5248,9 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         restoredUnreadPanelIndicators = restoredUnreadPanelIndicators.filter { validSurfaceIds.contains($0.key) }
         panelGitBranches = panelGitBranches.filter { validSurfaceIds.contains($0.key) }
         panelPrompts = panelPrompts.filter { validSurfaceIds.contains($0.key) }
+        if panelAgentMessages.keys.contains(where: { !validSurfaceIds.contains($0) }) {
+            panelAgentMessages = panelAgentMessages.filter { validSurfaceIds.contains($0.key) }
+        }
         manualUnreadMarkedAt = manualUnreadMarkedAt.filter { validSurfaceIds.contains($0.key) }
         surfaceListeningPorts = surfaceListeningPorts.filter { validSurfaceIds.contains($0.key) }
         surfaceTTYNames = surfaceTTYNames.filter { validSurfaceIds.contains($0.key) }
@@ -7444,6 +7459,11 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         } else {
             panelPrompts.removeValue(forKey: detached.panelId)
         }
+        if let agentMessageState = detached.agentMessageState {
+            panelAgentMessages[detached.panelId] = agentMessageState
+        } else {
+            panelAgentMessages.removeValue(forKey: detached.panelId)
+        }
         let detachedBrowserMuted = false
         let detachedBrowserPlayingAudio = false
         let detachedIconImageData = detached.panel is TerminalPanel ? nil : detached.iconImageData
@@ -7482,6 +7502,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             restoredUnreadPanelIndicators.removeValue(forKey: detached.panelId)
             manualUnreadMarkedAt.removeValue(forKey: detached.panelId)
             panelPrompts.removeValue(forKey: detached.panelId)
+            panelAgentMessages.removeValue(forKey: detached.panelId)
             panelSubscriptions.removeValue(forKey: detached.panelId)
             if let agentPanel = detached.panel as? AgentSessionPanel {
                 agentPanel.onDisplayStateChanged = nil
@@ -9831,6 +9852,7 @@ extension Workspace: BonsplitDelegate {
                 manuallyUnread: manualUnreadPanelIds.contains(panelId),
                 restoredUnreadIndicator: restoredUnreadPanelIndicators[panelId],
                 promptState: panelPrompts[panelId],
+                agentMessageState: panelAgentMessages[panelId],
                 programStatusStore: programStatusStoresByPanelId[panelId],
                 restorableAgent: restorableAgent,
                 restorableAgentResumeState: restorableAgentResumeState,

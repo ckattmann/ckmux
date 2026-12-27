@@ -300,10 +300,13 @@ enum AgentInboxProjection {
         }
         for item in items where item.kind == .stop {
             let related = grouped[item.workstreamId, default: []]
-            let assistantText = related.reversed().compactMap { relatedItem -> String? in
-                guard case .assistantMessage(let text) = relatedItem.payload else { return nil }
-                return text
-            }.first
+            let stopText = item.fullText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let assistantText = stopText.isEmpty
+                ? related.reversed().compactMap { relatedItem -> String? in
+                    guard case .assistantMessage(let text) = relatedItem.payload else { return nil }
+                    return text
+                }.first
+                : stopText
             let promptText = item.context?.lastUserMessage ?? related.reversed().compactMap { relatedItem -> String? in
                 guard case .userPrompt(let text) = relatedItem.payload else { return nil }
                 return text

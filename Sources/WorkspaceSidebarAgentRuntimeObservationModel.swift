@@ -1,4 +1,5 @@
 import CmuxFoundation
+import Combine
 import Darwin
 import Foundation
 import Observation
@@ -28,6 +29,12 @@ final class WorkspaceSidebarAgentRuntimeObservationModel {
     /// state instead of waiting for a later agent event.
     @ObservationIgnored
     private var hasUnobservedChange = false
+
+    @ObservationIgnored
+    private let changeSubject = PassthroughSubject<Void, Never>()
+
+    /// Emits after every runtime map change, without replay.
+    var changePublisher: AnyPublisher<Void, Never> { changeSubject.eraseToAnyPublisher() }
 
     /// Emits whenever any runtime map changes.
     func changes() -> AsyncStream<Void> {
@@ -105,5 +112,6 @@ final class WorkspaceSidebarAgentRuntimeObservationModel {
         if !delivered {
             hasUnobservedChange = true
         }
+        changeSubject.send()
     }
 }

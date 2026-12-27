@@ -68,6 +68,11 @@ public final class WorkspaceSidebarMetadataModel {
         didSet { panelPromptsSubject.send(panelPrompts) }
     }
 
+    /// The last agent message per panel, keyed by panel id.
+    public var panelAgentMessages: [UUID: SidebarPanelAgentMessageState] = [:] {
+        didSet { panelAgentMessagesSubject.send(panelAgentMessages) }
+    }
+
     /// The workspace-level pull-request state shown in the sidebar (legacy
     /// `Workspace.pullRequest`).
     public var pullRequest: SidebarPullRequestState? {
@@ -170,6 +175,9 @@ public final class WorkspaceSidebarMetadataModel {
     @ObservationIgnored
     private lazy var panelPromptsSubject = CurrentValueSubject<[UUID: SidebarPanelPromptState], Never>(panelPrompts)
     @ObservationIgnored
+    private lazy var panelAgentMessagesSubject =
+        CurrentValueSubject<[UUID: SidebarPanelAgentMessageState], Never>(panelAgentMessages)
+    @ObservationIgnored
     private lazy var pullRequestSubject = CurrentValueSubject<SidebarPullRequestState?, Never>(pullRequest)
     @ObservationIgnored
     private lazy var panelPullRequestsSubject = CurrentValueSubject<[UUID: SidebarPullRequestState], Never>(panelPullRequests)
@@ -227,6 +235,22 @@ public final class WorkspaceSidebarMetadataModel {
     /// change.
     public var panelPromptsPublisher: AnyPublisher<[UUID: SidebarPanelPromptState], Never> {
         panelPromptsSubject.eraseToAnyPublisher()
+    }
+
+    /// Emits the current per-panel agent messages on subscription, then on
+    /// every change.
+    public var panelAgentMessagesPublisher: AnyPublisher<[UUID: SidebarPanelAgentMessageState], Never> {
+        panelAgentMessagesSubject.eraseToAnyPublisher()
+    }
+
+    /// Stores `rawMessage` as the panel's last agent message; blank text is ignored.
+    /// - Returns: `true` when the stored value changed.
+    @discardableResult
+    public func recordAgentMessage(_ rawMessage: String?, panelId: UUID, receivedAt: Date) -> Bool {
+        guard let state = SidebarPanelAgentMessageState(rawMessage: rawMessage, receivedAt: receivedAt),
+              panelAgentMessages[panelId] != state else { return false }
+        panelAgentMessages[panelId] = state
+        return true
     }
 
     /// Emits the current workspace pull-request state on subscription, then on

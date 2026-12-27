@@ -5,6 +5,7 @@ import SwiftUI
 enum TerminalOverviewArrangement: String, CaseIterable, Identifiable {
     case byWorkspace
     case newestFirst
+    case inbox
 
     var id: String { rawValue }
 
@@ -14,6 +15,8 @@ enum TerminalOverviewArrangement: String, CaseIterable, Identifiable {
             String(localized: "terminalOverview.arrangement.byWorkspace", defaultValue: "By Workspace")
         case .newestFirst:
             String(localized: "terminalOverview.arrangement.newestFirst", defaultValue: "Newest First")
+        case .inbox:
+            String(localized: "terminalOverview.arrangement.inbox", defaultValue: "Inbox")
         }
     }
 }
@@ -84,6 +87,17 @@ struct TerminalOverviewView: View {
                 }
                 .padding(.top, 8)
             }
+        case .inbox:
+            let inboxRows = model.inboxRows
+            let rows = inboxRows.filter(matchesFilter)
+            if rows.isEmpty {
+                inboxEmptyState(hasAgentTerminals: !inboxRows.isEmpty)
+            } else {
+                ForEach(rows) { row in
+                    rowView(row, showsWorkspace: true, isDropTarget: false, showsMessage: true)
+                }
+                .padding(.top, 8)
+            }
         }
     }
 
@@ -106,7 +120,8 @@ struct TerminalOverviewView: View {
     private func matchesFilter(_ row: TerminalOverviewRow) -> Bool {
         let query = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return true }
-        return [row.title, row.workspaceTitle, row.directory, row.agentStatus?.text]
+        let inboxFields = arrangement == .inbox ? [row.agentName, row.lastMessage] : []
+        return ([row.title, row.workspaceTitle, row.directory, row.agentStatus?.text] + inboxFields)
             .compactMap { $0 }
             .contains { $0.localizedCaseInsensitiveContains(query) }
     }
@@ -115,6 +130,8 @@ struct TerminalOverviewView: View {
         HStack(spacing: 12) {
             Text(String(localized: "terminalOverview.title", defaultValue: "Terminals"))
                 .font(.system(size: 17, weight: .bold))
+                .lineLimit(1)
+                .fixedSize()
             Text(totalCount, format: .number)
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -172,10 +189,16 @@ struct TerminalOverviewView: View {
         TerminalOverviewWorkspaceDropDelegate(workspaceId: workspaceId, elementId: elementId, hover: $dropHover)
     }
 
-    private func rowView(_ row: TerminalOverviewRow, showsWorkspace: Bool, isDropTarget: Bool) -> some View {
+    private func rowView(
+        _ row: TerminalOverviewRow,
+        showsWorkspace: Bool,
+        isDropTarget: Bool,
+        showsMessage: Bool = false
+    ) -> some View {
         TerminalOverviewListRow(
             row: row,
             showsWorkspace: showsWorkspace,
+            showsMessage: showsMessage,
             isDropTarget: isDropTarget,
             groups: model.groups,
             canMove: { groupId in canMove(row, to: groupId) },
@@ -198,6 +221,20 @@ struct TerminalOverviewView: View {
         .padding(.top, 60)
     }
 
+    private func inboxEmptyState(hasAgentTerminals: Bool) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: "tray")
+                .font(.system(size: 28))
+                .foregroundStyle(.tertiary)
+            Text(hasAgentTerminals
+                ? String(localized: "terminalOverview.noMatches", defaultValue: "No terminals match the filter")
+                : String(localized: "terminalOverview.inbox.empty", defaultValue: "No agent terminals"))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 60)
+    }
+
     private func canMove(_ row: TerminalOverviewRow, to groupId: UUID?) -> Bool {
         AppDelegate.shared?.canMoveTerminal(panelId: row.id, toWorkspaceGroup: groupId, in: tabManager) ?? false
     }
@@ -213,6 +250,7 @@ struct TerminalOverviewView: View {
 private struct TerminalOverviewListRow: View {
     let row: TerminalOverviewRow
     let showsWorkspace: Bool
+    var showsMessage = false
     let isDropTarget: Bool
     let groups: [WorkspaceGroupMenuSnapshot.Item]
     let canMove: (UUID?) -> Bool
@@ -221,25 +259,29 @@ private struct TerminalOverviewListRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: showsMessage ? .top : .center, spacing: 10) {
             activityIndicator
-                .frame(width: 16)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                .frame(width: 16, height: showsMessage ? 16 : nil)
+            if showsMessage {
+                inboxText
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title)
+                        .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
-                        .truncationMode(.head)
+                        .truncationMode(.middle)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                    }
                 }
             }
             Spacer(minLength: 12)
             stateLabel
-            Text(row.createdAt, style: .relative)
+            timeLabel
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(.tertiary)
                 .frame(width: 90, alignment: .trailing)
@@ -269,6 +311,54 @@ private struct TerminalOverviewListRow: View {
         }
     }
 
+    private var inboxText: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                if row.isUnread {
+                    Circle().fill(Color.accentColor).frame(width: 6, height: 6)
+                }
+                Text(verbatim: "\(row.workspaceTitle) · \(row.title)")
+                    .font(.system(size: 13, weight: row.isUnread ? .semibold : .medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let agentName = row.agentName {
+                    Text(agentName)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
+            }
+            if let message = row.lastMessage {
+                Text(verbatim: message)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(String(localized: "terminalOverview.inbox.noMessage", defaultValue: "No message yet"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var timeLabel: some View {
+        if !showsMessage {
+            Text(row.createdAt, style: .relative)
+        } else if let lastMessageAt = row.lastMessageAt {
+            Text(lastMessageAt, style: .relative)
+        } else {
+            Text(verbatim: "")
+        }
+    }
+
+    private var indicatorStatus: TabStatus? {
+        showsMessage && row.needsInput ? .needsInput : row.status
+    }
+
     private var rowFill: Color {
         if isDropTarget { return Color.accentColor.opacity(0.22) }
         return isHovered ? Color.primary.opacity(0.06) : Color.clear
@@ -282,7 +372,7 @@ private struct TerminalOverviewListRow: View {
 
     @ViewBuilder
     private var activityIndicator: some View {
-        if let status = row.status, let symbolName = status.symbolName {
+        if let status = indicatorStatus, let symbolName = status.symbolName {
             Image(systemName: symbolName)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(status.colorHex.flatMap { Color(hex: $0) } ?? Color.secondary)
@@ -294,23 +384,29 @@ private struct TerminalOverviewListRow: View {
 
     @ViewBuilder
     private var stateLabel: some View {
-        if let agent = row.agentStatus {
-            let tint = agent.colorHex.flatMap { Color(hex: $0) } ?? Color.secondary
-            HStack(spacing: 4) {
-                if let icon = agent.icon {
-                    Image(systemName: icon).font(.system(size: 10))
-                }
-                Text(agent.text).font(.system(size: 11, weight: .medium)).lineLimit(1)
-            }
-            .foregroundStyle(tint)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(tint.opacity(0.12)))
+        if showsMessage, let status = indicatorStatus {
+            statePill(text: status.text, icon: nil, colorHex: status.colorHex)
+        } else if let agent = row.agentStatus {
+            statePill(text: agent.text, icon: agent.icon, colorHex: agent.colorHex)
         } else {
             Text(activityText)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func statePill(text: String, icon: String?, colorHex: String?) -> some View {
+        let tint = colorHex.flatMap { Color(hex: $0) } ?? Color.secondary
+        return HStack(spacing: 4) {
+            if let icon {
+                Image(systemName: icon).font(.system(size: 10))
+            }
+            Text(text).font(.system(size: 11, weight: .medium)).lineLimit(1)
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(tint.opacity(0.12)))
     }
 
     private var activityText: String {

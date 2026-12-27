@@ -305,6 +305,7 @@ extension DockSplitStore {
             manuallyUnread: wasManuallyUnread,
             restoredUnreadIndicator: preservedTransfer?.restoredUnreadIndicator,
             promptState: preservedTransfer?.promptState,
+            agentMessageState: preservedTransfer?.agentMessageState,
             programStatusStore: preservedTransfer?.programStatusStore,
             restorableAgent: transferredRestorableAgent,
             restorableAgentResumeState: transferredResumeState,
