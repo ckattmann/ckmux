@@ -52,29 +52,6 @@ struct AgentChatTranscriptResolver: Sendable {
         return URL(fileURLWithPath: (trimmed as NSString).expandingTildeInPath, isDirectory: true)
     }
 
-    /// Resolves the transcript path for a session.
-    ///
-    /// - Parameters:
-    ///   - record: The session's registry record.
-    ///   - deadline: Optional deadline for recursive fallback enumeration.
-    /// - Returns: An existing transcript path, or `nil` when none is found.
-    func transcriptPath(
-        for record: AgentChatSessionRecord,
-        deadline: ContinuousClock.Instant? = nil
-    ) -> String? {
-        if let recorded = recordedTranscriptPath(for: record) {
-            return recorded
-        }
-        switch record.agentKind {
-        case .claude:
-            return claudeFallbackPath(record: record)
-        case .codex:
-            return codexFallbackPath(sessionID: record.sessionID, deadline: deadline)
-        case .other:
-            return nil
-        }
-    }
-
     /// Resolves only paths that are cheap to check from the main-actor mobile
     /// session list path. Codex's fallback scans the full sessions tree, so it is
     /// intentionally excluded here and remains available only when opening a
@@ -107,38 +84,5 @@ struct AgentChatTranscriptResolver: Sendable {
             .appendingPathComponent("\(record.hookStoreLookupSessionID).jsonl", isDirectory: false)
             .path
         return fileManager.fileExists(atPath: path) ? path : nil
-    }
-
-    /// Codex rollout files are named `rollout-<timestamp>-<session-uuid>.jsonl`
-    /// under `~/.codex/sessions/YYYY/MM/DD/`; scan recent day directories for
-    /// the session id.
-    private func codexFallbackPath(
-        sessionID: String,
-        deadline: ContinuousClock.Instant?
-    ) -> String? {
-        guard !Task.isCancelled else { return nil }
-        if let deadline, ContinuousClock.now >= deadline {
-            return nil
-        }
-        let fileManager = FileManager.default
-        let root = codexConfigRoot
-            .appendingPathComponent("sessions", isDirectory: true)
-        guard let enumerator = fileManager.enumerator(
-            at: root,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) else { return nil }
-        let needle = sessionID.lowercased()
-        for case let url as URL in enumerator {
-            guard !Task.isCancelled else { return nil }
-            if let deadline, ContinuousClock.now >= deadline {
-                return nil
-            }
-            guard url.pathExtension == "jsonl" else { continue }
-            if url.lastPathComponent.lowercased().contains(needle) {
-                return url.path
-            }
-        }
-        return nil
     }
 }

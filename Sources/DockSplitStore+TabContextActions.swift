@@ -285,18 +285,6 @@ extension DockSplitStore {
         }
     }
 
-    @discardableResult
-    func setDockPanelPinned(
-        panelId: UUID,
-        pinned: Bool
-    ) -> Bool {
-        guard let tabId = surfaceId(forPanelId: panelId) else {
-            return false
-        }
-        setDockTabPinned(tabId: tabId, pinned: pinned)
-        return true
-    }
-
     private func paneId(forTabId tabId: TabID) -> PaneID? {
         bonsplitController.allPaneIds.first { paneId in
             bonsplitController.tabs(inPane: paneId).contains {
@@ -314,32 +302,6 @@ extension DockSplitStore {
         return bonsplitController.requestTabFullWidthToggle(
             for: tabId,
             inPane: paneId
-        )
-    }
-
-    func panelIsUnread(_ panelId: UUID) -> Bool {
-        guard let tabId = surfaceId(forPanelId: panelId),
-              let tab = bonsplitController.tab(tabId) else {
-            return false
-        }
-        let notificationStore = resolvedNotificationStore()
-        return tab.showsNotificationBadge ||
-            manualUnreadPanelIds.contains(panelId) ||
-            notificationStore?.hasManualUnread(
-                forTabId: workspaceId,
-                surfaceId: panelId
-            ) == true ||
-            notificationStore?.hasUnreadNotification(
-                forTabId: workspaceId,
-                surfaceId: panelId
-            ) == true
-    }
-
-    @discardableResult
-    func togglePanelUnread(_ panelId: UUID) -> Bool {
-        setDockPanelUnread(
-            panelId: panelId,
-            unread: !panelIsUnread(panelId)
         )
     }
 
@@ -364,22 +326,6 @@ extension DockSplitStore {
             tabId,
             showsNotificationBadge: unread
         )
-    }
-
-    @discardableResult
-    func setDockPanelUnread(
-        panelId: UUID,
-        unread: Bool
-    ) -> Bool {
-        guard let tabId = surfaceId(forPanelId: panelId) else {
-            return false
-        }
-        setDockTabUnread(
-            panelId: panelId,
-            tabId: tabId,
-            unread: unread
-        )
-        return true
     }
 
     /// Adopts durable unread state through the authority for this Dock scope.

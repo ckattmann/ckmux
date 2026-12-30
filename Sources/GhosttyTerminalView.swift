@@ -11921,66 +11921,6 @@ final class GhosttySurfaceScrollView: NSView {
         return surfaceView
     }
 
-#if DEBUG
-    /// Sends a synthetic key press/release pair directly to the surface view.
-    /// This exercises the same key path as real keyboard input (ghostty_surface_key),
-    /// unlike sendText, which bypasses key translation.
-    @discardableResult
-    func debugSendSyntheticKeyPressAndReleaseForUITest(
-        characters: String,
-        charactersIgnoringModifiers: String,
-        keyCode: UInt16,
-        modifierFlags: NSEvent.ModifierFlags = []
-    ) -> Bool {
-        guard let window = uiWindow else { return false }
-        window.makeFirstResponder(surfaceView)
-
-        let timestamp = ProcessInfo.processInfo.systemUptime
-        guard let keyDown = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: modifierFlags,
-            timestamp: timestamp,
-            windowNumber: window.windowNumber,
-            context: nil,
-            characters: characters,
-            charactersIgnoringModifiers: charactersIgnoringModifiers,
-            isARepeat: false,
-            keyCode: keyCode
-        ) else { return false }
-
-        guard let keyUp = NSEvent.keyEvent(
-            with: .keyUp,
-            location: .zero,
-            modifierFlags: modifierFlags,
-            timestamp: timestamp + 0.001,
-            windowNumber: window.windowNumber,
-            context: nil,
-            characters: characters,
-            charactersIgnoringModifiers: charactersIgnoringModifiers,
-            isARepeat: false,
-            keyCode: keyCode
-        ) else { return false }
-
-        surfaceView.keyDown(with: keyDown)
-        surfaceView.keyUp(with: keyUp)
-        return true
-    }
-
-    /// Sends a synthetic Ctrl+D key press directly to the surface view.
-    /// This exercises the same key path as real keyboard input (ghostty_surface_key),
-    /// unlike `sendText`, which bypasses key translation.
-    @discardableResult
-    func sendSyntheticCtrlDForUITest(modifierFlags: NSEvent.ModifierFlags = [.control]) -> Bool {
-        debugSendSyntheticKeyPressAndReleaseForUITest(
-            characters: "\u{04}",
-            charactersIgnoringModifiers: "d",
-            keyCode: 2,
-            modifierFlags: modifierFlags
-        )
-    }
-    #endif
-
     func ensureFocus(
         for tabId: UUID,
         surfaceId: UUID,
@@ -12220,12 +12160,6 @@ final class GhosttySurfaceScrollView: NSView {
             return false
         }
         return tab.isFocusedTerminalInputSurface(surfaceId)
-    }
-
-    /// Suppress the surface view's onFocus callback and ghostty_surface_set_focus during
-    /// SwiftUI reparenting (programmatic splits). Call clearSuppressReparentFocus() after layout settles.
-    func suppressReparentFocus() {
-        surfaceView.suppressingReparentFocus = true
     }
 
     func isSuppressingReparentFocusForLayoutFollowUp() -> Bool {
@@ -12904,25 +12838,6 @@ final class GhosttySurfaceScrollView: NSView {
 #endif
 
 #if DEBUG
-    struct DebugFrameSample {
-        let sampleCount: Int
-        let uniqueQuantized: Int
-        let lumaStdDev: Double
-        let modeFraction: Double
-        let fingerprint: UInt64
-        let iosurfaceWidthPx: Int
-        let iosurfaceHeightPx: Int
-        let expectedWidthPx: Int
-        let expectedHeightPx: Int
-        let layerClass: String
-        let layerContentsGravity: String
-        let layerContentsKey: String
-
-        var isProbablyBlank: Bool {
-            (lumaStdDev < 3.5 && modeFraction > 0.985) ||
-            (uniqueQuantized <= 6 && modeFraction > 0.95)
-        }
-    }
 
     /// Create a CGImage from the terminal's IOSurface-backed layer contents.
     ///
@@ -12970,150 +12885,6 @@ final class GhosttySurfaceScrollView: NSView {
         )
     }
 
-    /// Sample the IOSurface backing the terminal layer (if any) to detect a transient blank frame
-    /// without using screenshots/screen recording permissions.
-    func debugSampleIOSurface(normalizedCrop: CGRect) -> DebugFrameSample? {
-        guard let modelLayer = surfaceView.layer else { return nil }
-        // Prefer the presentation layer to better match what the user sees on screen.
-        let layer = modelLayer.presentation() ?? modelLayer
-        let layerClass = String(describing: type(of: layer))
-        let layerContentsGravity = layer.contentsGravity.rawValue
-        let contentsKey = Self.contentsKey(for: layer)
-        let presentationScale = max(1.0, layer.contentsScale)
-        let expectedWidthPx = Int((layer.bounds.width * presentationScale).rounded(.toNearestOrAwayFromZero))
-        let expectedHeightPx = Int((layer.bounds.height * presentationScale).rounded(.toNearestOrAwayFromZero))
-
-        // Ghostty uses a CoreAnimation layer whose `contents` is an IOSurface-backed object.
-        // The concrete layer class is often `IOSurfaceLayer` (private), so avoid referencing it directly.
-        guard let anySurface = layer.contents else {
-            // Treat "no contents" as a blank frame: this is the visual regression we're guarding.
-            return DebugFrameSample(
-                sampleCount: 0,
-                uniqueQuantized: 0,
-                lumaStdDev: 0,
-                modeFraction: 1,
-                fingerprint: 0,
-                iosurfaceWidthPx: 0,
-                iosurfaceHeightPx: 0,
-                expectedWidthPx: expectedWidthPx,
-                expectedHeightPx: expectedHeightPx,
-                layerClass: layerClass,
-                layerContentsGravity: layerContentsGravity,
-                layerContentsKey: contentsKey
-            )
-        }
-
-        // IOSurfaceLayer.contents is usually an IOSurface, but during mitigation we may
-        // temporarily replace contents with a CGImage snapshot to avoid blank flashes.
-        // Treat non-IOSurface contents as "non-blank" and avoid unsafe casts.
-        let cf = anySurface as CFTypeRef
-        guard CFGetTypeID(cf) == IOSurfaceGetTypeID() else {
-            var fnv: UInt64 = 1469598103934665603
-            for b in contentsKey.utf8 {
-                fnv ^= UInt64(b)
-                fnv &*= 1099511628211
-            }
-            return DebugFrameSample(
-                sampleCount: 1,
-                uniqueQuantized: 1,
-                lumaStdDev: 999,
-                modeFraction: 0,
-                fingerprint: fnv,
-                iosurfaceWidthPx: 0,
-                iosurfaceHeightPx: 0,
-                expectedWidthPx: expectedWidthPx,
-                expectedHeightPx: expectedHeightPx,
-                layerClass: layerClass,
-                layerContentsGravity: layerContentsGravity,
-                layerContentsKey: contentsKey
-            )
-        }
-
-        let surfaceRef = (anySurface as! IOSurfaceRef)
-
-        let width = Int(IOSurfaceGetWidth(surfaceRef))
-        let height = Int(IOSurfaceGetHeight(surfaceRef))
-        if width <= 0 || height <= 0 { return nil }
-
-        let cropPx = CGRect(
-            x: max(0, min(CGFloat(width - 1), normalizedCrop.origin.x * CGFloat(width))),
-            y: max(0, min(CGFloat(height - 1), normalizedCrop.origin.y * CGFloat(height))),
-            width: max(1, min(CGFloat(width), normalizedCrop.width * CGFloat(width))),
-            height: max(1, min(CGFloat(height), normalizedCrop.height * CGFloat(height)))
-        ).integral
-
-        let x0 = Int(cropPx.minX)
-        let y0 = Int(cropPx.minY)
-        let x1 = Int(min(CGFloat(width), cropPx.maxX))
-        let y1 = Int(min(CGFloat(height), cropPx.maxY))
-        if x1 <= x0 || y1 <= y0 { return nil }
-
-        IOSurfaceLock(surfaceRef, [], nil)
-        defer { IOSurfaceUnlock(surfaceRef, [], nil) }
-
-        let base = IOSurfaceGetBaseAddress(surfaceRef)
-        let bytesPerRow = IOSurfaceGetBytesPerRow(surfaceRef)
-        if bytesPerRow <= 0 { return nil }
-
-        // Assume 4 bytes/pixel BGRA (common for IOSurfaceLayer contents).
-        let bytesPerPixel = 4
-        let step = 6
-
-        var hist = [UInt16: Int]()
-        hist.reserveCapacity(256)
-
-        var lumas = [Double]()
-        lumas.reserveCapacity(((x1 - x0) / step) * ((y1 - y0) / step))
-
-        var count = 0
-        var fnv: UInt64 = 1469598103934665603
-
-        for y in stride(from: y0, to: y1, by: step) {
-            let row = base.advanced(by: y * bytesPerRow)
-            for x in stride(from: x0, to: x1, by: step) {
-                let p = row.advanced(by: x * bytesPerPixel)
-                let b = Double(p.load(fromByteOffset: 0, as: UInt8.self))
-                let g = Double(p.load(fromByteOffset: 1, as: UInt8.self))
-                let r = Double(p.load(fromByteOffset: 2, as: UInt8.self))
-                let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                lumas.append(luma)
-
-                let rq = UInt16(UInt8(r) >> 4)
-                let gq = UInt16(UInt8(g) >> 4)
-                let bq = UInt16(UInt8(b) >> 4)
-                let key = (rq << 8) | (gq << 4) | bq
-                hist[key, default: 0] += 1
-                count += 1
-
-                let lq = UInt8(max(0, min(63, Int(luma / 4.0))))
-                fnv ^= UInt64(lq)
-                fnv &*= 1099511628211
-            }
-        }
-
-        guard count > 0 else { return nil }
-        let mean = lumas.reduce(0.0, +) / Double(lumas.count)
-        let variance = lumas.reduce(0.0) { $0 + ($1 - mean) * ($1 - mean) } / Double(lumas.count)
-        let stddev = sqrt(variance)
-
-        let modeCount = hist.values.max() ?? 0
-        let modeFrac = Double(modeCount) / Double(count)
-
-        return DebugFrameSample(
-            sampleCount: count,
-            uniqueQuantized: hist.count,
-            lumaStdDev: stddev,
-            modeFraction: modeFrac,
-            fingerprint: fnv,
-            iosurfaceWidthPx: width,
-            iosurfaceHeightPx: height,
-            expectedWidthPx: expectedWidthPx,
-            expectedHeightPx: expectedHeightPx,
-            layerClass: layerClass,
-            layerContentsGravity: layerContentsGravity,
-            layerContentsKey: contentsKey
-        )
-    }
 #endif
 
     func cancelFocusRequest() {

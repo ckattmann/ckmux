@@ -69,8 +69,6 @@ enum RightSidebarChromeMetrics {
 enum SidebarWorkspaceListMetrics {
     /// Top of the pinned Chief Home row, just below the titlebar band.
     static let homeRowTopOffset: CGFloat = MinimalModeChromeMetrics.titlebarHeight + 2
-    /// One-line navigation row height (the macOS medium sidebar row).
-    static let homeRowHeight: CGFloat = 28
 
     /// Home uses the ordinary workspace list; no overlay band is reserved.
     static let terminalOverviewRowHeight: CGFloat = 36

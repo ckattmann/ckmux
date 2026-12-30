@@ -40,12 +40,6 @@ private enum AppleScriptStrings {
     )
 }
 
-private extension String {
-    var fourCharCode: UInt32 {
-        utf8.reduce(0) { ($0 << 8) + UInt32($1) }
-    }
-}
-
 private extension Workspace {
     func scriptingTerminalPanel(for terminalID: UUID) -> TerminalPanel? {
         terminalInputTarget(forPanelID: terminalID)?.panel
@@ -583,7 +577,6 @@ final class ScriptTerminal: NSObject {
             command.scriptErrorString = AppleScriptStrings.terminalUnavailable
             return nil
         }
-
 
         if workspace.panels.count == 1 {
             if state.tabManager.tabs.count > 1 {

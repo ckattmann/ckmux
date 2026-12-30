@@ -29,10 +29,6 @@ struct SurfaceCatalogQueryService {
         self.projectionIdentities = projectionIdentities
     }
 
-    func provider(for machine: SurfaceMachineID) -> (any SurfaceProvider)? {
-        catalog.provider(for: machine)
-    }
-
     func read(machine: SurfaceMachineID?, mode: SurfaceCatalogReadMode) async -> SurfaceCatalogExport {
         switch mode {
         case .cached:

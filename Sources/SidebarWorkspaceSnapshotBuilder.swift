@@ -31,8 +31,6 @@ struct SidebarWorkspaceSnapshotBuilder {
         // Ordered longest → shortest. Empty means no directory to show.
         // First element is the canonical display string when only one is needed.
         let directoryCandidates: [String]
-
-        var directory: String? { directoryCandidates.first }
     }
 
     struct PullRequestDisplay: Identifiable, Equatable {
