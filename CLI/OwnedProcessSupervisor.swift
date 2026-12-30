@@ -13,7 +13,7 @@ struct OwnedProcessSupervisor {
     private let usesParentLifetime: Bool
 
     init?(command: String, arguments: [String]) throws {
-        guard command == "__owned-process-supervisor" || command == "__codex-teams-app-server-supervisor" else {
+        guard command == "__owned-process-supervisor" else {
             return nil
         }
         usesParentLifetime = command == "__owned-process-supervisor"

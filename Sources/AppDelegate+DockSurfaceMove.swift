@@ -40,9 +40,8 @@ extension AppDelegate {
     /// Whether a live surface can leave its current owner and be driven from
     /// `destinationDock`.
     func canMoveSurfaceIntoDock(sourceTabId: UUID, destinationDock: DockSplitStore) -> Bool {
-        guard let source = locateContainerSurface(tabId: sourceTabId) else { return false }
+        guard locateContainerSurface(tabId: sourceTabId) != nil else { return false }
         return ownershipRejection(forBonsplitTab: sourceTabId, policy: destinationDock.surfaceOwnershipPolicy) == nil
-            && canMoveSurfaceIntoDock(source)
     }
 
     /// Whether the right sidebar (Files / Find / Dock) currently owns input
@@ -232,20 +231,6 @@ extension AppDelegate {
         switch destination {
         case .insert(let pane, let index):
             return (pane, index)
-        }
-    }
-
-    private func canMoveSurfaceIntoDock(_ source: ContainerSurfaceLocation) -> Bool {
-        switch source {
-        case .workspace(_, let workspace, let panelId, _):
-            if workspace.panels[panelId]?.panelType == .simulator {
-                // Simulator control and persistence route through Workspace. Until
-                // Dock has an equivalent owner, keep the live panel with that owner.
-                return false
-            }
-            return true
-        case .dock(let dock, let panelId):
-            return dock.panels[panelId]?.panelType != .simulator
         }
     }
 

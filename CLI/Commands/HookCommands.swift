@@ -49,35 +49,10 @@ struct FeedHookCommand: LegacyHookCommand {
     static let configuration = CommandConfiguration(commandName: "feed-hook", shouldDisplay: false, helpNames: [])
 }
 
-struct ClaudeTeamsCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "claude-teams", helpNames: [])
-}
-
-struct CodexTeamsCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "codex-teams", helpNames: [])
-}
-
 /// Backward-compatible Codex hook installer entry point.
 struct CodexCommand: AgentLauncherCommand {
     @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
     static let configuration = CommandConfiguration(commandName: "codex", helpNames: [])
-}
-
-struct OMOCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "omo", helpNames: [])
-}
-
-struct OMXCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "omx", helpNames: [])
-}
-
-struct OMCCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "omc", helpNames: [])
 }
 
 struct AgentHibernationCommand: LegacyHookCommand {
@@ -101,25 +76,5 @@ struct CoderouterCommand: AgentLauncherCommand {
         abstract: CMUXCLI.localizedCoderouterAliases(),
         helpNames: [],
         aliases: ["cr"]
-    )
-}
-
-/// Internal Codex Teams watcher launched by the app-server coordinator.
-struct CodexTeamsWatchCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(
-        commandName: "__codex-teams-watch",
-        shouldDisplay: false,
-        helpNames: []
-    )
-}
-
-/// Internal process supervisor handled before normal legacy command dispatch.
-struct CodexTeamsAppServerSupervisorCommand: AgentLauncherCommand {
-    @Argument(parsing: .captureForPassthrough) var arguments: [String] = []
-    static let configuration = CommandConfiguration(
-        commandName: "__codex-teams-app-server-supervisor",
-        shouldDisplay: false,
-        helpNames: []
     )
 }

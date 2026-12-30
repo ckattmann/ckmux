@@ -15,7 +15,6 @@ private final class FakeDebugV1ControlCommandContext: ControlCommandContext {
     var rightSidebarMode: String??
     var rightSidebarFocusFirstItem: Bool?
     var rightSidebarResolution: ControlDebugRightSidebarFocusResolution = .windowNotFound
-    var remoteTmuxSizingPayload: JSONValue?
 
     func controlDebugSetShortcut(arguments: String) -> String {
         setShortcutArguments = arguments
@@ -32,9 +31,6 @@ private final class FakeDebugV1ControlCommandContext: ControlCommandContext {
         return rightSidebarResolution
     }
 
-    func controlDebugRemoteTmuxSizingSettled() -> JSONValue? {
-        remoteTmuxSizingPayload
-    }
 }
 
 @MainActor
@@ -76,19 +72,6 @@ struct ControlCommandCoordinatorDebugV1Tests {
             ControlCommandExecutionPolicy(forMethod: screenshotRequest.method)
                 == .socketWorker(mainThreadCallable: false)
         )
-    }
-
-    @Test func remoteTmuxSizingSettlementUsesMainActorDebugSeam() {
-        let (coordinator, context) = makeCoordinator()
-        let payload: JSONValue = .object([
-            "windows": .array([.object(["window": .int(7), "settled": .bool(true)])]),
-        ])
-        context.remoteTmuxSizingPayload = payload
-        let request = ControlRequest(
-            id: .int(1), method: "remote.tmux.sizing_settled", params: [:]
-        )
-        #expect(coordinator.handle(request) == .ok(payload))
-        #expect(ControlCommandExecutionPolicy(forMethod: request.method) == .mainActor)
     }
 
     @Test func rightSidebarFocusInvalidModeReproducesLegacyString() {

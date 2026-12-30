@@ -247,8 +247,7 @@ class TerminalController {
         "file.open", "workspace.todo.open",
         "notification.open",
         "notification.jump_to_unread",
-        "debug.command_palette.toggle", "debug.pro_welcome_checklist.show",
-        "debug.native_pricing.show",
+        "debug.command_palette.toggle",
         "debug.notification.focus",
         "debug.app.activate",
         "debug.right_sidebar.focus",
@@ -1763,12 +1762,6 @@ class TerminalController {
             // UI-opening support command: presentation must run on the main actor.
             InternalFlagsPresenter.present()
             return "OK"
-
-#if DEBUG
-        case "__sidebar_footer_icon_balance":
-            AppDelegate.shared?.debugWindowsCoordinator.showSidebarFooterIconBalanceWindow()
-            return "OK"
-#endif
 
         case "list_windows":
             return listWindows()

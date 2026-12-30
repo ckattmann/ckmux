@@ -38,41 +38,6 @@ extension CmuxSettingsFileStore {
             sourcePath: sourcePath,
             snapshot: &snapshot
         )
-        parseBetaToggle(
-            root["remoteTmux"] as? [String: Any],
-            nestedPath: ["beta", "enabled"],
-            setting: betaFeatures.remoteTmux,
-            sourcePath: sourcePath,
-            snapshot: &snapshot
-        )
-        parseBetaToggle(
-            root["remoteTmux"] as? [String: Any],
-            nestedPath: ["multiplexer", "beta", "enabled"],
-            setting: betaFeatures.remoteTmuxMultiplexer,
-            sourcePath: sourcePath,
-            snapshot: &snapshot
-        )
-        parseBetaToggle(
-            root["remoteTmux"] as? [String: Any],
-            nestedPath: ["beta", "newWorkspaceOnHost", "enabled"],
-            setting: betaFeatures.remoteTmuxNewWorkspaceOnHost,
-            sourcePath: sourcePath,
-            snapshot: &snapshot
-        )
-        parseBetaToggle(
-            root["remoteTmux"] as? [String: Any],
-            nestedPath: ["beta", "originColors", "enabled"],
-            setting: betaFeatures.remoteTmuxOriginColors,
-            sourcePath: sourcePath,
-            snapshot: &snapshot
-        )
-        parseBetaToggle(
-            root["remoteTmux"] as? [String: Any],
-            nestedPath: ["beta", "originHostTitles", "enabled"],
-            setting: betaFeatures.remoteTmuxOriginHostTitles,
-            sourcePath: sourcePath,
-            snapshot: &snapshot
-        )
     }
 
     private func parseIntegrationsSection(

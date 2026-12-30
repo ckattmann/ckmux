@@ -28,8 +28,6 @@ extension Workspace {
             return SurfaceKind.rightSidebarTool.rawValue
         case .customSidebar:
             return SurfaceKind.customSidebar.rawValue
-        case .simulator:
-            return SurfaceKind.simulator.rawValue
         case .agentSession:
             return SurfaceKind.agentSession.rawValue
         case .project:
@@ -42,8 +40,6 @@ extension Workspace {
             return SurfaceKind.coderouterGuide.rawValue
         case .notifications:
             return SurfaceKind.notifications.rawValue
-        case .accountSignIn:
-            return SurfaceKind.accountSignIn.rawValue
         case .chief:
             return SurfaceKind.chief.rawValue
         }

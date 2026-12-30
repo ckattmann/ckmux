@@ -187,8 +187,6 @@ extension CMUXCLI {
         \(String(localized: "cli.sessions.command", defaultValue: "sessions [list] [options]"))
         open <path-or-url>... [--workspace <id|ref|index>] [--surface <id|ref|index>] [--pane <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--no-focus]
         new-workspace [--name <title>] [--description <text>] [--cwd <path>] [--command <text>] [--layout <json>] [--window <id|ref|index>] [--focus <true|false>] [--group <id|ref>] [--group-placement afterCurrent|top|end] [--group-reference <workspace>]
-        local-tmux <start|attach|list|status|detach|close|cleanup> [session] [options]
-        tmux attach [session] [options]                         (local-tmux alias)
         local-zellij <start|attach|list|status|close> [session] [options]
         surface resume <set|show|get|clear> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>]
         """
@@ -210,11 +208,6 @@ extension CMUXCLI {
         chief stop [--conversation <id>]
         chief home
         chief memory <add <text|->|list|forget <id>|path> [--json]
-        claude-teams [claude-args...]
-        codex-teams [codex-args...]
-        omo [opencode-args...]
-        omx [omx-args...]
-        omc [omc-args...]
         hooks setup|uninstall [--agent <name>]
         hooks <agent> <install|uninstall|event> [options; opencode supports --project]
         hooks feed --source <agent> [--event <event>]
@@ -237,7 +230,7 @@ extension CMUXCLI {
         workspace status [set <lane|auto>] [--workspace <id|ref|index>] [--window <id|ref|index>]
         move-tab-to-new-workspace [--tab <id|ref|index>] [--surface <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--title <text>] [--focus <true|false>]
         focus-pane --pane <id|ref|index> [--workspace <id|ref|index>] [--window <id|ref|index>]
-        new-surface [--type <terminal|simulator|agent-session|chief>] [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--provider <codex|claude|opencode>] [--renderer <react|solid>] [--command <text>] [--focus <true|false>]
+        new-surface [--type <terminal|agent-session|chief>] [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--provider <codex|claude|opencode>] [--renderer <react|solid>] [--command <text>] [--focus <true|false>]
         close-surface [--surface <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>]
         move-surface --surface <id|ref|index> [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [--before <id|ref|index>] [--after <id|ref|index>] [--index <n>] [--focus <true|false>]
         reorder-surface --surface <id|ref|index> (--index <n> | --before <id|ref|index> | --after <id|ref|index>) [--workspace <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>]
@@ -249,7 +242,6 @@ extension CMUXCLI {
         close-workspace --workspace <id|ref|index> [--window <id|ref|index>]
         select-workspace --workspace <id|ref|index> [--window <id|ref|index>]
         rename-workspace [--workspace <id|ref|index>] [--window <id|ref|index>] <title>
-        rename-window [--workspace <id|ref|index>] [--window <id|ref|index>] <title>
         """
     }
 
@@ -344,14 +336,10 @@ extension CMUXCLI {
 
     private var remoteCommandsHelp: String {
         return """
-        auth <status|login|logout|team>
-        login | logout                                      (aliases for auth login/logout)
         remotes <list|add|remove> [--route <host:port>] [--tag <tag>] [--json]    (alias: remote)
         ssh <destination> [--transport <ssh|mosh>] [--name <title>] [--command <text>] [--port <n>] [--identity <path>] [-A|--forward-agent] [-a|--no-forward-agent] [--ssh-option <opt>] [--window <id|ref|index>] [--no-focus] [-- <remote-command-args>]
         mosh <destination> [--name <title>] [--command <text>] [--port <n>] [--identity <path>] [-A|--forward-agent] [-a|--no-forward-agent] [--ssh-option <opt>] [--window <id|ref|index>] [--no-focus] [-- <remote-command-args>]
-        mosh-tmux <destination> [--session <name>] [--name <title>] [--command <text>] [--port <n>] [--identity <path>] [-A|--forward-agent] [-a|--no-forward-agent] [--ssh-option <opt>] [--window <id|ref|index>] [--no-focus]
         session move <session-id> --to <ssh-destination|local> [--from <ssh-destination>] [--name <title>] [--no-code] [--port <n>] [--identity <path>] [--ssh-option <opt>] [--no-focus]
-        ssh-tmux <destination> [list|ls [--json] | attach <session>] [options]
         ssh-session-list [--workspace <id|ref|index> | --all-workspaces]
         ssh-session-attach --session-id <id> [--workspace <id|ref|index>] [--pane <id|ref|index> | --split <left|right|up|down>]
         ssh-session-cleanup [--workspace <id|ref|index> | --all-workspaces] (--session-id <id> | --all)
@@ -375,23 +363,6 @@ extension CMUXCLI {
         set-app-focus <active|inactive|clear>
         simulate-app-active
         simulate-sidebar-drag --window <id|ref|index> --from <ws> --to <ws> [--duration-ms <n>] [--steps <n>]
-        # tmux compatibility commands
-        capture-pane [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--scrollback] [--lines <n>]
-        pipe-pane --command <shell-command> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>]
-        wait-for [-S|--signal|-L|-U] <name> [--timeout <seconds>]
-        break-pane [--workspace <id|ref|index>] [--pane <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--no-focus]
-        join-pane --target-pane <id|ref|index> [--workspace <id|ref|index>] [--pane <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--no-focus]
-        next-window | previous-window | last-window [--window <id|ref|index>]
-        find-window [--window <id|ref|index>] [--content] [--select] <query>
-        clear-history [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>]
-        set-hook [--list] [--unset <event>] | <event> <command>
-        popup
-        bind-key | unbind-key | copy-mode
-        set-buffer [--name <name>] [<text> | -]
-        list-buffers
-        paste-buffer [--name <name>] [--bracketed] [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>]
-        respawn-pane [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--command <cmd>]
-        display-message [-p|--print] <text>
         """
     }
 }

@@ -29,14 +29,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
     ///
     /// - Parameter method: The trimmed method name.
     public init(forMethod method: String) {
-#if DEBUG
-        if method == "remote.tmux.test_exec" || method == "remote.tmux.test_set_frame"
-            || method == "remote.tmux.test_perturb_divider"
-            || method == "remote.tmux.root_frames" {
-            self = .socketWorker(mainThreadCallable: false)
-            return
-        }
-#endif
         if method.hasPrefix("remotes.") || method.hasPrefix("aiAccounts.")
             || method.hasPrefix("coderouter.") || Self.socketWorkerMethods.contains(method) {
             self = .socketWorker(
@@ -84,22 +76,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // Minting a hosted CodeRouter lease performs an authenticated HTTP
         // request and must never block the main actor.
         "coderouter.handoff.complete",
-        "auth.status",
-        "auth.sign_in_url",
-        "auth.begin_sign_in",
-        "auth.sign_out",
-        "auth.team.list",
-        "auth.team.use",
-        "auth.team.create",
-        "auth.team.members",
-        "auth.team.invite",
-        "auth.team.invite_link",
-        "auth.team.revoke_invite",
-        "auth.team.remove_member",
-        "auth.team.open_members",
-        "auth.team.invitations",
-        "auth.team.accept_invite",
-        "auth.team.decline_invite",
         "feedback.submit",
         // `feed.jump` awaits its actor-owned hook-session lookup while the
         // socket worker waits for the response.
@@ -198,13 +174,6 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // mutation takes one synchronous controlResolveOnMain hop.
         "workspace.remote.terminal_session_launching",
         "workspace.remote.terminal_session_connected",
-        "remote.tmux.sessions",
-        "remote.tmux.attach",
-        "remote.tmux.detach",
-        "remote.tmux.state",
-        "remote.tmux.attach_progress",
-        "remote.tmux.mirror", "remote.tmux.window",
-        "remote.tmux.pane_grids", "remote.tmux.pane_surfaces",
         "sidebar.custom.validate",
         "sidebar.custom.reload",
         "sidebar.custom.select",
@@ -292,7 +261,7 @@ public enum ControlCommandExecutionPolicy: Sendable, Equatable {
         // sending input never activates or reselects anything.
         "surface.send_text",
         "surface.send_key",
-    ]).union(simulatorMethods)
+    ])
 
     /// Socket-worker methods that are also safe to invoke from the main
     /// thread. The invariant is deadlock-freedom, not zero cost: a member's

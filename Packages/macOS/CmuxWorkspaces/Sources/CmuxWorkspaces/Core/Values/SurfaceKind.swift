@@ -25,8 +25,6 @@ public struct SurfaceKind: RawRepresentable, Hashable, Sendable {
     public static let rightSidebarTool = SurfaceKind(rawValue: "rightSidebarTool")
     /// A custom sidebar hosted as a Bonsplit pane.
     public static let customSidebar = SurfaceKind(rawValue: "customSidebar")
-    /// A native Apple Simulator pane.
-    public static let simulator = SurfaceKind(rawValue: "simulator")
     /// An agent-session pane.
     public static let agentSession = SurfaceKind(rawValue: "agentSession")
     /// A project pane.
@@ -39,8 +37,6 @@ public struct SurfaceKind: RawRepresentable, Hashable, Sendable {
     public static let coderouterGuide = SurfaceKind(rawValue: "coderouterGuide")
     /// A notifications pane.
     public static let notifications = SurfaceKind(rawValue: "notifications")
-    /// A transient Stack account sign-in pane.
-    public static let accountSignIn = SurfaceKind(rawValue: "accountSignIn")
     /// A Chief conversation pane.
     public static let chief = SurfaceKind(rawValue: "chief")
 }

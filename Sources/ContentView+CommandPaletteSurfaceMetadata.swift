@@ -13,7 +13,6 @@ extension ContentView {
             return String(localized: "commandPalette.kind.rightSidebarTool", defaultValue: "Tool")
         case .customSidebar:
             return String(localized: "commandPalette.kind.customSidebar", defaultValue: "Custom Sidebar")
-        case .simulator: return String(localized: "commandPalette.kind.simulator", defaultValue: "Simulator")
         case .agentSession:
             return String(localized: "commandPalette.kind.agentSession", defaultValue: "Agent")
         case .project:
@@ -28,8 +27,6 @@ extension ContentView {
             return String(localized: "notifications.title", defaultValue: "Notifications")
         case .chief:
             return "Chief"
-        case .accountSignIn:
-            return String(localized: "settings.section.account", defaultValue: "Account")
         }
     }
     func commandPaletteSurfaceKeywords(for panelType: PanelType) -> [String] {
@@ -44,7 +41,6 @@ extension ContentView {
             return ["tool", "files", "find", "vault", "sidebar"]
         case .customSidebar:
             return ["custom", "sidebar", "pane"]
-        case .simulator: return ["simulator", "iphone", "ipad", "ios"]
         case .agentSession:
             return ["agent", "codex", "claude", "opencode", "react", "solid"]
         case .project:
@@ -57,8 +53,6 @@ extension ContentView {
             return ["coderouter", "guide", "help", "cloud", "accounts"]
         case .notifications:
             return ["notifications", "alerts", "feed"]
-        case .accountSignIn:
-            return ["account", "auth", "profile", "sign in"]
         case .chief:
             return ["chief", "home", "chat", "messages", "assistant", "agent"]
         }

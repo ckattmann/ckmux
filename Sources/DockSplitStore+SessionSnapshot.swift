@@ -261,8 +261,8 @@ extension DockSplitStore {
         case .terminal:
             guard let terminal = panel as? TerminalPanel else { return nil }
             let policy = Workspace.makeSessionRestorePolicyService()
-            let localTmuxStartCommand = policy
-                .localTmuxStartCommand(terminal.surface.debugTmuxStartCommand())
+            let localSessionStartCommand = policy
+                .localSessionStartCommand(terminal.surface.debugTmuxStartCommand())
             let managedResumeBinding = managedAgentResumeBinding(panelId: panelId)
             let resumeBinding = effectiveSessionResumeBinding(
                 panelId: panelId,
@@ -272,7 +272,7 @@ extension DockSplitStore {
                 detectedIsAmbiguous: detectedResumeBindingIsAmbiguous,
                 detectionUnavailable: resumeBindingDetectionUnavailable
             )
-            let restorableAgent = localTmuxStartCommand == nil
+            let restorableAgent = localSessionStartCommand == nil
                 ? effectiveSessionRestorableAgent(
                     panelId: panelId,
                     observation: observation,
@@ -283,7 +283,7 @@ extension DockSplitStore {
                 )
                 : nil
             let agentCompatibilityBinding = managedResumeBinding ?? resumeBinding
-            let hibernation = localTmuxStartCommand == nil
+            let hibernation = localSessionStartCommand == nil
                 ? terminal.agentHibernationState.flatMap { state in
                     Workspace.restorableAgentForSessionRestore(
                         state.agent,
@@ -302,11 +302,8 @@ extension DockSplitStore {
                 currentAgentProcessIdentity: currentAgentProcessIdentity,
                 agentProcessPresence: agentProcessPresence
             )
-            let tmuxStartCommand = localTmuxStartCommand
-                ?? (restorableAgent == nil
-                    ? policy.restorableTmuxStartCommand(terminal.surface.debugTmuxStartCommand())
-                    : nil)
-            let resumeStartupInput = localTmuxStartCommand == nil
+            let tmuxStartCommand = localSessionStartCommand
+            let resumeStartupInput = localSessionStartCommand == nil
                 ? policy.surfaceResumeStartupInput(
                     resumeBinding,
                     autoResumeAgentSessions: AgentSessionAutoResumeSettings.isEnabled(
@@ -365,20 +362,20 @@ extension DockSplitStore {
                 scrollback: scrollback,
                 agent: restorableAgent,
                 tmuxStartCommand: tmuxStartCommand,
-                hibernation: localTmuxStartCommand == nil ? hibernation.map {
+                hibernation: localSessionStartCommand == nil ? hibernation.map {
                     SessionAgentHibernationSnapshot(
                         hibernatedAt: $0.hibernatedAt.timeIntervalSince1970,
                         lastActivityAt: $0.lastActivityAt.timeIntervalSince1970
                     )
                 } : nil,
-                resumeBinding: localTmuxStartCommand == nil ? resumeBinding : nil,
-                managedAgentResumeBinding: localTmuxStartCommand == nil ? managedResumeBinding : nil,
+                resumeBinding: localSessionStartCommand == nil ? resumeBinding : nil,
+                managedAgentResumeBinding: localSessionStartCommand == nil ? managedResumeBinding : nil,
                 textBoxDraft: terminal.sessionTextBoxDraftSnapshot(),
                 isRemoteTerminal: false,
                 remotePTYSessionID: nil,
-                wasAgentRunning: localTmuxStartCommand == nil ? agentWasRunning : nil,
+                wasAgentRunning: localSessionStartCommand == nil ? agentWasRunning : nil,
                 hasReceivedExplicitInput: terminal.hasReceivedExplicitInput,
-                claudeBackgroundViewer: localTmuxStartCommand == nil
+                claudeBackgroundViewer: localSessionStartCommand == nil
                     ? claudeBackgroundViewerForSnapshot(
                         panelId: panelId,
                         terminal: terminal,

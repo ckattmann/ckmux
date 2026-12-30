@@ -208,32 +208,6 @@ extension CMUXCLI {
         }
     }
 
-    /// Text for `set-buffer` read from stdin, with set-buffer's own errors.
-    func setBufferTextFromStandardInput() throws -> String {
-        switch CLIStandardInputText.shared.read() {
-        case .success(let text):
-            return text
-        case .failure(.interactive):
-            throw CLIError(message: "set-buffer requires text")
-        case .failure(.invalidUTF8):
-            throw CLIError(message: String(
-                localized: "cli.setBuffer.error.invalidUTF8",
-                defaultValue: "set-buffer: stdin is not valid UTF-8 text"
-            ))
-        case .failure(.tooLarge):
-            throw Self.textTooLargeError(command: "set-buffer")
-        }
-    }
-
-    /// The text arguments of `set-buffer` after `--name` and a leading `--`,
-    /// and whether they ask for stdin (none, or a lone `-`).
-    func setBufferTextArguments(_ commandArgs: [String]) -> (name: String, textArgs: [String], readsStandardInput: Bool) {
-        let (nameArg, rem0) = parseOption(commandArgs, name: "--name")
-        let name = (nameArg?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false) ? nameArg! : "default"
-        let textArgs = Array(rem0.dropFirst(rem0.first == "--" ? 1 : 0))
-        return (name, textArgs, textArgs.isEmpty || textArgs == ["-"])
-    }
-
     /// Drains stdin for commands that take piped text, before the CLI opens
     /// and authenticates its socket. A slow producer (`slow-cmd | cmux paste`)
     /// would otherwise hold an idle connection open and can run past the
@@ -245,10 +219,6 @@ extension CMUXCLI {
             let parsed = try parsePasteCommandArguments(commandArgs)
             if parsed.text == nil {
                 _ = try pasteTextFromStandardInput()
-            }
-        case "set-buffer":
-            if setBufferTextArguments(commandArgs).readsStandardInput {
-                _ = try setBufferTextFromStandardInput()
             }
         default:
             break

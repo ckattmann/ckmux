@@ -1085,14 +1085,14 @@ class TabManager: ObservableObject {
                 .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
             if autoWelcomeIfNeeded && select
                 && !hasInitialTerminalCommand
-                && !UserDefaults.standard.bool(forKey: AccountCatalogSection().welcomeShown.userDefaultsKey) {
+                && !UserDefaults.standard.bool(forKey: AppCatalogSection().welcomeShown.userDefaultsKey) {
                 let launch = WelcomeBannerDelivery.prepareLaunch(welcomeBannerDeliveryResolver())
                 welcomeDelivery = launch.delivery
                 if launch.delivery == .shellStartup {
                     resolvedInitialTerminalEnvironment.merge(launch.environment, uniquingKeysWith: { current, _ in current })
                     // The token file makes shell-startup delivery at most once,
                     // so mark it shown now; the typed fallback marks on send.
-                    UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                    UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
                 }
             }
             let ordinal = Self.nextPortOrdinal
@@ -1185,7 +1185,7 @@ class TabManager: ObservableObject {
         if let terminalPanel = workspace.focusedTerminalPanel,
            terminalPanel.surface.surface != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
                 terminalPanel.sendText(WelcomeBannerDelivery.typedCommandText)
             }
             return
@@ -1205,7 +1205,7 @@ class TabManager: ObservableObject {
             }
             panelsCancellable?.cancel()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
                 terminalPanel.sendText(WelcomeBannerDelivery.typedCommandText)
             }
         }
@@ -2022,7 +2022,6 @@ class TabManager: ObservableObject {
         guard tabs.contains(where: { $0.id == workspace.id }) else { return }
         panelTitleUpdateCoalescer.flushNow()
         if recordHistory,
-           workspace.isRestorableInSessionSnapshot,
            let index = tabs.firstIndex(where: { $0.id == workspace.id }) {
             // Prefer the warm cached agent index over a synchronous
             // RestorableAgentSessionIndex.load() (sysctl-per-record + disk) so closing a
@@ -2342,17 +2341,6 @@ class TabManager: ObservableObject {
         sidebarMultiSelection.replaceSelection(with: workspaceIds.intersection(existingIds))
     }
 
-    /// No-op: closing a remote-tmux mirror workspace/tab/window must DETACH from the
-    /// remote session, never kill it. Killing a live tmux session is only ever an
-    /// explicit disconnect action, never a side effect of closing a tab (PR #7264
-    /// review by the ssh-tmux author). This seam formerly set the window
-    /// kill-on-close marker so the close committed a `kill-session`; it is retained
-    /// as a no-op (still called from the last-workspace and batch/anchor close paths)
-    /// so those paths fall through to detach via `AppDelegate`'s window-close handlers
-    /// and the app-quit deferral gate stays empty. The marker machinery is left in
-    /// place for a future explicit "disconnect host" action.
-    func markRemoteTmuxKillOnWindowCloseIfNeeded(for workspaces: [Workspace]) {}
-
     func closeWorkspacesWithConfirmation(_ workspaceIds: [UUID], allowPinned: Bool) {
         let workspaces = orderedClosableWorkspaces(workspaceIds, allowPinned: allowPinned)
         guard !workspaces.isEmpty else { return }
@@ -2415,10 +2403,6 @@ class TabManager: ObservableObject {
 
         if plan.workspaces.count == tabs.count,
            let firstWorkspace = plan.workspaces.first {
-            // Closing every tab routes through the window-close path, which DETACHES
-            // the remote-tmux session(s) (kept alive on the server for resume); the
-            // mark seam is a retained no-op (see markRemoteTmuxKillOnWindowCloseIfNeeded).
-            markRemoteTmuxKillOnWindowCloseIfNeeded(for: plan.workspaces)
             if closeWindowForLastWorkspace(
                 workspaceId: firstWorkspace.id,
                 closeAlreadyConfirmed: closeAlreadyConfirmed
@@ -2716,12 +2700,7 @@ class TabManager: ObservableObject {
         // Reaching here after a shown dialog means the user accepted it.
         let closeConfirmed = closeAlreadyConfirmed || showsCloseConfirmation
         if tabs.count <= 1 {
-            // Last workspace in this window closes via the window-close path. For a
-            // remote-tmux mirror this DETACHES from the remote session (kept alive for
-            // resume); the mark seam is a retained no-op (see
-            // markRemoteTmuxKillOnWindowCloseIfNeeded). Non-last workspaces also detach
-            // via closeWorkspace.
-            markRemoteTmuxKillOnWindowCloseIfNeeded(for: [workspace])
+            // Last workspace in this window closes via the window-close path.
             closeWindowForLastWorkspace(
                 workspaceId: workspace.id,
                 closeAlreadyConfirmed: closeConfirmed
@@ -2863,7 +2842,6 @@ class TabManager: ObservableObject {
     }
 
     private func closePanelWithConfirmation(tab: Workspace, panelId: UUID) {
-        guard !tab.isRemoteTmuxControlContainer(panelId) else { return }
         guard tab.panels[panelId] != nil else {
 #if DEBUG
             cmuxDebugLog(
@@ -4368,7 +4346,6 @@ extension TabManager {
     ) -> SessionTabManagerSnapshot {
         panelTitleUpdateCoalescer.flushNow()
         let restorableTabs = tabs
-            .filter(\.isRestorableInSessionSnapshot)
             .prefix(SessionPersistencePolicy.maxWorkspacesPerWindow)
         let workspaceSnapshots = restorableTabs
             .map {

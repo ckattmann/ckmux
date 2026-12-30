@@ -144,17 +144,6 @@
         }
       }
     },
-    "account.signIn.workspace.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign In"
-          }
-        }
-      }
-    },
     "actions.discovery.dialogTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -3359,17 +3348,6 @@
         }
       }
     },
-    "cli.auth.help": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage: cmux auth <status|login|logout|team>\n\nstatus   Print whether the user is signed in (add `cmux --json` for JSON).\nlogin    Open the sign-in popup on the cmux web app and wait for it to finish.\nlogout   Clear the current session.\nteam     List teams or select one (`team list|use <team-id>|create <name>`)."
-          }
-        }
-      }
-    },
     "cli.automation.error.eventFlag": {
       "extractionState": "manual",
       "localizations": {
@@ -3579,17 +3557,6 @@
         }
       }
     },
-    "cli.claude-teams.usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage: cmux claude-teams [claude-args...]\n\nLaunch Claude Code with agent teams enabled.\n\nThis command:\n  - defaults Claude teammate mode to auto\n  - sets a tmux-like environment so Claude auto mode uses cmux splits\n  - sets CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1\n  - prepends a private tmux shim to PATH\n  - forwards all remaining arguments to claude\n\nThe tmux shim translates supported tmux window/pane commands into cmux\nworkspace and split operations in the current cmux session.\n\nExamples:\n  cmux claude-teams\n  cmux claude-teams --continue\n  cmux claude-teams --model sonnet"
-          }
-        }
-      }
-    },
     "cli.closeSurface.error.explicitSurfaceRequiresWorkspaceOrWindow": {
       "extractionState": "manual",
       "localizations": {
@@ -3773,61 +3740,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codex"
-          }
-        }
-      }
-    },
-    "cli.codexTeams.watcher.subagent.depthExceeded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cmux codex-teams watcher skipped a Codex subagent: depth %1$lld exceeds the automatic pane limit %2$lld."
-          }
-        }
-      }
-    },
-    "cli.codexTeams.watcher.subagent.paneCreationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cmux codex-teams watcher could not create a pane for a resumed Codex subagent."
-          }
-        }
-      }
-    },
-    "cli.codexTeams.watcher.subagent.paneCreationFailedWithCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cmux codex-teams watcher could not create a pane for a resumed Codex subagent (error code: %@)."
-          }
-        }
-      }
-    },
-    "cli.codexTeams.watcher.subagent.readinessFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cmux codex-teams watcher could not attach a Codex subagent because its resumed thread was not ready."
-          }
-        }
-      }
-    },
-    "cli.codexTeams.watcher.subagent.statusNotAttachable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cmux codex-teams watcher skipped a Codex subagent: thread status %@ is not attachable."
           }
         }
       }
@@ -4016,28 +3928,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usage: cmux comments <subcommand> [options]\n\nReview comments saved from the diff viewer, stored per git repository.\n\nSubcommands:\n  list [--repo <path>] [--all] [--json]\n    List review comments for a repository (default: the git repository\n    containing the current directory). Lists pending comments only;\n    --all includes comments already delivered to an agent through a\n    TextBox submission."
-          }
-        }
-      }
-    },
-    "cli.creation.remoteTmux.newPane": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(routed to remote tmux; the new pane arrives asynchronously)"
-          }
-        }
-      }
-    },
-    "cli.creation.remoteTmux.newWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "(routed to remote tmux; the new window arrives asynchronously)"
           }
         }
       }
@@ -4944,17 +4834,6 @@
         }
       }
     },
-    "cli.help.ios": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ios <subcommand> [args] [--surface <id|ref|index>]"
-          }
-        }
-      }
-    },
     "cli.help.irohDiag": {
       "extractionState": "manual",
       "localizations": {
@@ -5153,17 +5032,6 @@
         }
       }
     },
-    "cli.help.simulator": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "simulator <subcommand> [args] [--surface <id|ref|index>]"
-          }
-        }
-      }
-    },
     "cli.help.taskHelp.description": {
       "extractionState": "manual",
       "localizations": {
@@ -5314,17 +5182,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Usage: cmux help [topic]"
-          }
-        }
-      }
-    },
-    "cli.help.wait-for": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage: cmux wait-for [-S|--signal|-L|-U] <name> [--timeout <seconds>]\n\nWait for or signal a named synchronization token, or lock/unlock it.\n\nFlags:\n  -S, --signal           Signal the token instead of waiting\n  -L                     Take the token's lock, waiting up to the timeout\n  -U                     Release the token's lock\n  --timeout <seconds>    Wait timeout (default: 30)"
           }
         }
       }
@@ -6050,844 +5907,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No prompt target"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.attachOrStartOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux workspace and attachment options are only valid with start or attach"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.cleanupListFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux cleanup could not list sessions; the registry was left unchanged."
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.cleanupSelector": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux cleanup does not take a session selector"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.clientListFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not inspect attached clients."
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.clientNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux client not found for session %@: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.closeFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux close failed"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.createDirectory": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "could not create local-tmux state directory"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.cwdInvalid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux working directory is not an accessible directory: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.detachOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux --client/--all are only valid with detach"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.detachSelectorConflict": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux detach accepts either --client or --all, not both"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.duplicateName": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: session name was supplied more than once"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.existingSessionCommand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session already exists; use attach or close it before supplying a new command"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.existingSessionCwd": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session already exists with a different working directory; use attach or close it first"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.headlessOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux --headless is only valid with attach or start"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.interactiveExit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux interactive client exited with status %d"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.interactiveStart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not start an interactive client"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.invalidFocus": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: --focus must be true or false"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.invalidID": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: --id must be a UUID"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.invalidName": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session names must contain only letters, numbers, underscore, or dash (1–128 characters)"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.listFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not list sessions; liveness is unknown."
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.listSelector": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux list does not take a session selector"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.listingIncomplete": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session listing was incomplete; liveness is unknown."
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.livenessUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not verify the existing surface; no new client was created"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.multipleClients": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session has multiple clients; pass --client <id> or --all to detach explicitly"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.newClientOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux --new-client is only valid with attach"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.noClients": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session has no attached clients: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.operationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux %@ failed (exit %d)"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.persistState": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "could not persist %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.pruneOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux --prune is only valid with cleanup"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.requiresApp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux %@ requires a running cmux app; use --headless for a direct tmux client"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.requiresValue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: %@ requires a value"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.runFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not run tmux"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.selectorConflict": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: use either a session name or --id, not both"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.selectorRequired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux %@ requires a session name or --id\n%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.sessionIDNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session not found for id %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.sessionIdentityChanged": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session identity changed; refusing to operate on replacement session: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.sessionIdentityUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not verify the tmux session identity: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.sessionNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session not found: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.sessionNotRunning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux session is no longer running: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.socketPathTooLong": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux state directory is too long for a Unix socket: %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.startID": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux start accepts a name, not --id"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.startOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux --cwd and --command are only valid with start"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.startRequiresName": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux start requires a session name"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.stateOperationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux state could not be accessed safely"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.targetNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not resolve %@ target %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.timedOut": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux command timed out"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.tmuxAliasAttachOnly": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "the tmux alias only supports attach; use local-tmux for other session operations"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.tmuxMissing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux requires tmux. Install tmux or configure an executable tmux path"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.unexpectedArgument": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: unexpected argument '%@'"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.unknownFlag": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux: unknown flag '%@'\n%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.unknownSubcommand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unknown local-tmux subcommand '%@'.\n%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.workspaceCreateFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux could not create a workspace for %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.workspaceNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux workspace target was not found"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.workspaceRequiredForTarget": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "local-tmux pane or surface targets require a workspace"
-          }
-        }
-      }
-    },
-    "cli.localTmux.error.writeState": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "could not write %@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.attached": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK session=%@ surface=%@ mode=local-tmux"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.closed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK closed session=%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.detached": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK detached session=%@ client=%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.detachedAll": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK detached all clients from session=%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.foundStale": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Found %lld stale local tmux session; pass --prune to remove it"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Found %lld stale local tmux sessions; pass --prune to remove them"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.idSuffix": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " id=%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.noSessions": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No local tmux sessions"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.noStale": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No stale local tmux sessions"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.record": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK session=%@ id=%@ state=%@ socket=%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.removedStale": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Removed %lld stale local tmux session"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Removed %lld stale local tmux sessions"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.sessionRow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ [%@] clients=%lld"
-          }
-        }
-      }
-    },
-    "cli.localTmux.output.status": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ [%@] clients=%lld socket=%@"
-          }
-        }
-      }
-    },
-    "cli.localTmux.state.detached": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "detached"
-          }
-        }
-      }
-    },
-    "cli.localTmux.state.live": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "live"
-          }
-        }
-      }
-    },
-    "cli.localTmux.state.stale": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "stale"
-          }
-        }
-      }
-    },
-    "cli.localTmux.state.unknown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "unknown"
-          }
-        }
-      }
-    },
-    "cli.localTmux.target.pane": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pane"
-          }
-        }
-      }
-    },
-    "cli.localTmux.target.surface": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "surface"
-          }
-        }
-      }
-    },
-    "cli.localTmux.usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage: cmux local-tmux <start|attach|list|status|detach|close|cleanup> [session] [options]\n\nOpt-in local tmux sessions survive cmux quit, crash, and app updates. Ordinary cmux terminals are unchanged.\n\nstart <name> [--cwd <path>] [--command <shell>] [--detached]\nattach <name|--id <uuid>> [--workspace <id|ref|index>] [--focus <true|false>] [--headless] [--new-client]\nlist [--json]\nstatus <name|--id <uuid>> [--json]\ndetach <name|--id <uuid>> [--client <id> | --all]\nclose <name|--id <uuid>>\ncleanup [--prune]\n\nThe registry and tmux server socket live under ~/.cmux/local-tmux with user-only permissions. `attach --headless` hands the terminal directly to tmux for a client outside the cmux GUI."
           }
         }
       }
@@ -7758,72 +6777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invalid notification payload"
-          }
-        }
-      }
-    },
-    "cli.omo.installFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed to install %1$@. Try manually: npm install -g %2$@"
-          }
-        }
-      }
-    },
-    "cli.omo.installingPlugin": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installing %@ plugin (this may take a minute on first run)..."
-          }
-        }
-      }
-    },
-    "cli.omo.noPackageManager": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neither bun nor npm found in PATH. Install %1$@ manually: bunx %2$@ install"
-          }
-        }
-      }
-    },
-    "cli.omo.pluginInstalled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ plugin installed"
-          }
-        }
-      }
-    },
-    "cli.omo.retryingInstallCleanState": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retrying %@ install with a clean shadow package state..."
-          }
-        }
-      }
-    },
-    "cli.omo.usage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usage: cmux omo [opencode-args...]\n\nLaunch OpenCode with oh-my-openagent in a cmux-aware environment.\n\noh-my-openagent orchestrates multiple AI models as specialized agents in\nparallel. This command sets up a tmux shim so agent panes become native\ncmux splits with sidebar metadata and notifications.\n\nThis command:\n  - sets a tmux-like environment so oh-my-openagent uses cmux splits\n  - prepends a private tmux shim to PATH\n  - forwards all remaining arguments to opencode\n\nThe tmux shim translates tmux window/pane commands into cmux workspace\nand split operations in the current cmux session.\n\nExamples:\n  cmux omo\n  cmux omo --continue\n  cmux omo --model claude-sonnet-4-6"
           }
         }
       }
@@ -9556,17 +8509,6 @@
         }
       }
     },
-    "cli.setBuffer.error.invalidUTF8": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "set-buffer: stdin is not valid UTF-8 text"
-          }
-        }
-      }
-    },
     "cli.shot.error.formatConflict": {
       "extractionState": "manual",
       "localizations": {
@@ -10023,315 +8965,6 @@
         }
       }
     },
-    "cli.simulator.error.ambiguousSurface": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Multiple Simulator surfaces were found; pass surface_id"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.cameraFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Simulator camera operation failed"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.inputFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator input transmission failed"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.inputTimeout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator input transmission did not complete before the deadline"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.invalidParameters": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invalid Simulator parameters"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.keyboardUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator keyboard input is unavailable"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.noActiveWindow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No active cmux window"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.operationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Simulator operation failed"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.operationTimeout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Simulator operation did not complete before the deadline"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.operationUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This Simulator operation is unavailable"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.remoteWorkspace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator control is unavailable in remote workspaces"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.simulatorNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Simulator surface was found"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.surfaceNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Surface not found"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.surfaceNotSimulator": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The target surface is not a Simulator"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.textEmpty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text must not be empty"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.textTooLong": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Text exceeds the %lld-byte UTF-8 limit"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Text exceeds the %lld-byte UTF-8 limit"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "cli.simulator.error.tooManyOperations": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Too many Simulator operations are already running"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.transmissionUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator input transmission is unavailable"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.unsupportedText": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text contains a character unsupported by Simulator input"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.webInspectorDetached": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Web Inspector target is attached"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.webInspectorFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Web Inspector operation failed"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.webInspectorTargetNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Web Inspector target was not found"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.webInspectorTimeout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Web Inspector operation did not complete before the deadline"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.webInspectorUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native Web Inspector is unavailable"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.workerStopped": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Simulator worker stopped before completing the operation"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.workerTimeout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Simulator worker did not respond before the deadline"
-          }
-        }
-      }
-    },
-    "cli.simulator.error.workspaceNotFound": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Workspace not found"
-          }
-        }
-      }
-    },
     "cli.socket.error.conflictingEnvironment": {
       "extractionState": "manual",
       "localizations": {
@@ -10581,39 +9214,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Run this as the new terminal's initial command"
-          }
-        }
-      }
-    },
-    "cli.tmux-compat.error.downstreamTmuxMissing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cmux tmux shim: no downstream tmux executable found"
-          }
-        }
-      }
-    },
-    "cli.tmux-compat.error.managedTerminalRequired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ must be launched from a cmux-managed terminal surface. Open a terminal surface in cmux and run this command there."
-          }
-        }
-      }
-    },
-    "cli.tmuxCompat.respawnPane.requiresForce": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "respawn-pane requires -k in cmux tmux compatibility mode"
           }
         }
       }
@@ -11043,39 +9643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ is not supported by the app on %2$@. The CLI and the app come from different builds."
-          }
-        }
-      }
-    },
-    "cli.waitFor.error.createLock": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "wait-for could not create its lock file: %@"
-          }
-        }
-      }
-    },
-    "cli.waitFor.error.lockTimeout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "wait-for timed out waiting to lock '%@'"
-          }
-        }
-      }
-    },
-    "cli.waitFor.error.removeLock": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "wait-for could not remove its lock file: %@"
           }
         }
       }
@@ -13746,17 +12313,6 @@
         }
       }
     },
-    "command.newSimulatorPane.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New Simulator Pane"
-          }
-        }
-      }
-    },
     "command.newTerminalTab.subtitle": {
       "extractionState": "manual",
       "localizations": {
@@ -14786,17 +13342,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tool"
-          }
-        }
-      }
-    },
-    "commandPalette.kind.simulator": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator"
           }
         }
       }
@@ -16263,17 +14808,6 @@
         }
       }
     },
-    "debug.menu.sidebarFooterIconBalance": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Footer Icon Balance Lab…"
-          }
-        }
-      }
-    },
     "debug.menu.startupAppearanceDebug": {
       "extractionState": "manual",
       "localizations": {
@@ -16391,248 +14925,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notification Debug"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tune each icon live, compare sharp and squint previews, then use the cards to explore Help weights."
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.helpIcon": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Help icon"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.helpSize": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Help"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.hoverIntensity": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hover intensity"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.hoverPreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hover preview"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.iconSizes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Icon sizes"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.opticalBalance": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Optical balance"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.profileDisplay": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profile display"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.profileDisplay.icon": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Icon"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.profileDisplay.picture": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Picture"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.profileIcon": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profile icon"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.profileSize": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profile"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.referenceNote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cell guides show geometric alignment; the squint preview compares optical weight."
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.reset": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset Selection"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.sharpPreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharp"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.showCellGuides": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show 22 pt cell guides"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.squintPreview": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Squint"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.squintRadius": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Squint radius"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Footer Icon Balance Lab"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.weight.medium": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Medium"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.weight.regular": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Regular"
-          }
-        }
-      }
-    },
-    "debug.sidebarFooterIconBalance.weight.semibold": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Semibold"
           }
         }
       }
@@ -19008,28 +17300,6 @@
         }
       }
     },
-    "featureFlags.macAccountDirectory.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Finds and connects your Macs signed in to the same account even when they selected different teams."
-          }
-        }
-      }
-    },
-    "featureFlags.macAccountDirectory.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cross-team My Devices"
-          }
-        }
-      }
-    },
     "featureFlags.override.none": {
       "extractionState": "manual",
       "localizations": {
@@ -19085,28 +17355,6 @@
         }
       }
     },
-    "featureFlags.sidebarAccount.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows the profile and sign-in control in the sidebar footer."
-          }
-        }
-      }
-    },
-    "featureFlags.sidebarAccount.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sidebar account button"
-          }
-        }
-      }
-    },
     "featureFlags.sidebarWorkspaceAgentSpinner.description": {
       "extractionState": "manual",
       "localizations": {
@@ -19125,28 +17373,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Workspace agent spinner"
-          }
-        }
-      }
-    },
-    "featureFlags.simulator.description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enables iPhone and iPad Simulator panes, commands, and automation."
-          }
-        }
-      }
-    },
-    "featureFlags.simulator.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator"
           }
         }
       }
@@ -23006,17 +21232,6 @@
         }
       }
     },
-    "menu.help.codexTeams": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codex Teams"
-          }
-        }
-      }
-    },
     "menu.help.concepts": {
       "extractionState": "manual",
       "localizations": {
@@ -23134,28 +21349,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "oh-my-opencode"
-          }
-        }
-      }
-    },
-    "menu.help.previewNativePricing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview Native Pro Pricing…"
-          }
-        }
-      }
-    },
-    "menu.help.showProWelcomeChecklist": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Pro Welcome Checklist…"
           }
         }
       }
@@ -23365,17 +21558,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project"
-          }
-        }
-      }
-    },
-    "menu.history.recentlyClosed.panel.simulator": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator"
           }
         }
       }
@@ -29160,28 +27342,6 @@
         }
       }
     },
-    "settings.betaFeatures.remoteTmux": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remote tmux"
-          }
-        }
-      }
-    },
-    "settings.betaFeatures.remoteTmux.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shows tmux sessions on remote hosts as workspaces in the sidebar. The sessions keep running after cmux quits."
-          }
-        }
-      }
-    },
     "settings.betaFeatures.warning": {
       "extractionState": "manual",
       "localizations": {
@@ -31136,17 +29296,6 @@
         }
       }
     },
-    "settings.search.alias.setting.account.account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "auth authentication login logout signin sign-in signout sign-out email user profile stack team"
-          }
-        }
-      }
-    },
     "settings.search.alias.setting.app.accent-color": {
       "localizations": {
         "en": {
@@ -32649,17 +30798,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search"
-          }
-        }
-      }
-    },
-    "settings.section.account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
           }
         }
       }
@@ -35511,17 +33649,6 @@
         }
       }
     },
-    "shortcut.keymap.preset.tmux": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tmux-style (Ctrl-B Prefix)"
-          }
-        }
-      }
-    },
     "shortcut.keymap.summary.change": {
       "extractionState": "manual",
       "localizations": {
@@ -36523,61 +34650,6 @@
         }
       }
     },
-    "shortcut.simulatorHome.label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator: Home"
-          }
-        }
-      }
-    },
-    "shortcut.simulatorRotateLeft.label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator: Rotate Left"
-          }
-        }
-      }
-    },
-    "shortcut.simulatorRotateRight.label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator: Rotate Right"
-          }
-        }
-      }
-    },
-    "shortcut.simulatorToggleAppearance.label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator: Toggle Appearance"
-          }
-        }
-      }
-    },
-    "shortcut.simulatorToggleSoftwareKeyboard.label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simulator: Toggle Software Keyboard"
-          }
-        }
-      }
-    },
     "shortcut.sizeTerminalToMyWindow.label": {
       "extractionState": "manual",
       "localizations": {
@@ -36792,17 +34864,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only while the right sidebar is focused"
-          }
-        }
-      }
-    },
-    "shortcut.when.caption.simulatorFocus": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only while a Simulator is focused"
           }
         }
       }
@@ -38862,17 +36923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · %2$@"
-          }
-        }
-      }
-    },
-    "simulator.camera.mirror": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mirror"
           }
         }
       }

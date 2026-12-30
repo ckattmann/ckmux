@@ -51,8 +51,6 @@ struct PanelContentView: View {
     @ViewBuilder
     private var renderedPanel: some View {
         switch panel.panelType {
-        case .simulator:
-            EmptyView()
         case .terminal:
             if let terminalPanel = panel as? TerminalPanel {
                 TerminalPanelView(
@@ -168,8 +166,6 @@ struct PanelContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { onRequestPanelFocus() }
             }
-        case .accountSignIn:
-            EmptyView()
         case .chief:
             EmptyView()
 
@@ -190,7 +186,7 @@ struct PanelContentView: View {
     private var shouldInstallPaneDropTarget: Bool {
         guard isVisibleInUI else { return false }
         switch panel.panelType {
-        case .markdown, .filePreview, .rightSidebarTool, .customSidebar, .simulator, .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications, .accountSignIn, .chief:
+        case .markdown, .filePreview, .rightSidebarTool, .customSidebar, .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide, .notifications, .chief:
             return true
         case .terminal:
             return false

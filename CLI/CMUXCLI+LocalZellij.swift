@@ -15,9 +15,9 @@ enum LocalZellijSessionState: String {
 
 /// Registry, command builder, and process runner for one local-zellij command.
 struct LocalZellijRuntime {
-    let registry: LocalTmuxSessionRegistry
+    let registry: LocalSessionRegistry
     let builder: LocalZellijCommandBuilder
-    let runner: LocalTmuxProcessRunner
+    let runner: LocalSessionProcessRunner
 
     /// Sessions zellij would attach to by name: live ones in the private
     /// socket directory and exited ones it lists from its cache.
@@ -30,12 +30,12 @@ struct LocalZellijRuntime {
     }
 
     /// The single place that maps a record to zellij's view of its session.
-    func state(of record: LocalTmuxSessionRecord) throws -> LocalZellijSessionState {
+    func state(of record: LocalSessionRecord) throws -> LocalZellijSessionState {
         Self.state(of: record, in: try sessions())
     }
 
     static func state(
-        of record: LocalTmuxSessionRecord,
+        of record: LocalSessionRecord,
         in sessions: [LocalZellijSessionListParser.Session]
     ) -> LocalZellijSessionState {
         let zellijName = LocalZellijCommandBuilder.zellijSessionName(for: record)
@@ -106,7 +106,7 @@ extension CMUXCLI {
     }
 
     private func localZellijRuntime() throws -> LocalZellijRuntime {
-        let registry = LocalTmuxSessionRegistry.live(
+        let registry = LocalSessionRegistry.live(
             directoryName: "local-zellij",
             overrideVariable: "CMUX_LOCAL_ZELLIJ_STATE_DIR"
         )
@@ -120,7 +120,7 @@ extension CMUXCLI {
            !override.isEmpty {
             path = URL(fileURLWithPath: resolvePath(override)).standardizedFileURL.path
         } else {
-            path = LocalTmuxExecutableResolver(executableName: "zellij").resolve(environmentPath: environment["PATH"])
+            path = LocalSessionExecutableResolver(executableName: "zellij").resolve(environmentPath: environment["PATH"])
         }
         var isDirectory = ObjCBool(false)
         guard let path,
@@ -135,7 +135,7 @@ extension CMUXCLI {
                 socketDirectory
             ))
         }
-        let runner = LocalTmuxProcessRunner(
+        let runner = LocalSessionProcessRunner(
             executablePath: path,
             environment: builder.environment(base: environment),
             runFailedMessage: {
@@ -178,7 +178,7 @@ extension CMUXCLI {
     private func startLocalZellijSession(
         invocation: LocalZellijInvocation,
         runtime: LocalZellijRuntime
-    ) throws -> LocalTmuxSessionRecord {
+    ) throws -> LocalSessionRecord {
         let builder = runtime.builder
         let name = try LocalZellijSessionNameValidator(maxNameBytes: builder.maxSessionNameBytes)
             .validate(invocation.name ?? "")
@@ -188,7 +188,7 @@ extension CMUXCLI {
         }
         let existingRecord = try runtime.registry.load().first { $0.name == name }
         var record = existingRecord
-            ?? LocalTmuxSessionRecord(name: name, socketPath: builder.socketDirectory, cwd: "")
+            ?? LocalSessionRecord(name: name, socketPath: builder.socketDirectory, cwd: "")
 
         switch try runtime.state(of: record) {
         case .live:
@@ -235,7 +235,7 @@ extension CMUXCLI {
     /// Asks zellij to create the record's session. Success is judged by the
     /// caller from zellij's listing, not from this command's exit status.
     private func createLocalZellijSession(
-        _ record: LocalTmuxSessionRecord,
+        _ record: LocalSessionRecord,
         command: String?,
         runtime: LocalZellijRuntime
     ) throws {
@@ -287,7 +287,7 @@ extension CMUXCLI {
     private func requireLocalZellijRecord(
         _ invocation: LocalZellijInvocation,
         runtime: LocalZellijRuntime
-    ) throws -> LocalTmuxSessionRecord {
+    ) throws -> LocalSessionRecord {
         let records = try runtime.registry.load()
         if let id = invocation.id {
             guard let record = records.first(where: { $0.id == id }) else {
@@ -331,7 +331,7 @@ extension CMUXCLI {
     }
 
     private func attachLocalZellijClient(
-        record: LocalTmuxSessionRecord,
+        record: LocalSessionRecord,
         invocation: LocalZellijInvocation,
         runtime: LocalZellijRuntime,
         client: SocketClient?,

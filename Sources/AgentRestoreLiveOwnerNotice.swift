@@ -34,14 +34,11 @@ struct AgentRestoreLiveOwnerNotice: Sendable {
 /// This never emits a resume verb, so restoring a live owner cannot create a
 /// second agent writer.
 enum AgentRestoreAttachCommand {
-    /// Plans one attach-only startup for either deferred restore owner. Keeping
-    /// owner admission on this path prevents Workspace and Dock from drifting
-    /// on Claude versus tmux selection.
+    /// Plans one attach-only startup for either deferred restore owner.
     static func startupInput(
         liveOwner: LiveAgentSessionOwner,
         restorableAgent: SessionRestorableAgentSnapshot?,
         resumeBinding: SurfaceResumeBindingSnapshot?,
-        tmuxStartCommand: String?,
         workingDirectory: String?,
         dialect: TerminalStartupShellDialect = .loginShell
     ) -> String? {
@@ -49,7 +46,6 @@ enum AgentRestoreAttachCommand {
             kind: liveOwner.kind,
             sessionID: liveOwner.sessionID,
             launchCommand: restorableAgent?.launchCommand ?? resumeBinding?.launchCommand,
-            tmuxStartCommand: tmuxStartCommand,
             workingDirectory: workingDirectory,
             dialect: dialect
         )
@@ -59,19 +55,9 @@ enum AgentRestoreAttachCommand {
         kind: String,
         sessionID: String,
         launchCommand: AgentLaunchCommandSnapshot?,
-        tmuxStartCommand: String?,
         workingDirectory: String?,
         dialect: TerminalStartupShellDialect = .loginShell
     ) -> String? {
-        if let tmuxCommand = tmuxAttachCommand(tmuxStartCommand) {
-            return typedInput(
-                command: TerminalStartupWorkingDirectoryPrefix.prefix(
-                    tmuxCommand,
-                    workingDirectory: workingDirectory
-                ),
-                dialect: dialect
-            )
-        }
         guard kind.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "claude",
               let command = claudeAttachCommand(sessionID: sessionID, launchCommand: launchCommand) else {
             return nil
@@ -83,50 +69,6 @@ enum AgentRestoreAttachCommand {
             ),
             dialect: dialect
         )
-    }
-
-    private static func tmuxAttachCommand(_ raw: String?) -> String? {
-        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return nil }
-        let words = TerminalStartupWorkingDirectoryPrefix.shellWordRanges(raw).map(\.value)
-        if words.count == 11 {
-            let isCanonicalPrefix = words[0] == "/usr/bin/env"
-                && words[1] == "TMUX="
-                && words[2] == "CMUX_LOCAL_TMUX=1"
-            let isLegacyPrefix = words[0] == "TMUX="
-                && words[1] == "CMUX_LOCAL_TMUX=1"
-                && words[2] == "exec"
-            let conditionPrefix = "#{==:#{@cmux_local_server_id},"
-            let hasValidatedIdentity = words[8].hasPrefix(conditionPrefix)
-                && words[8].hasSuffix("}")
-                && UUID(
-                    uuidString: String(
-                        words[8].dropFirst(conditionPrefix.count).dropLast()
-                    )
-                ) != nil
-            let actionWords = TerminalStartupWorkingDirectoryPrefix.shellWordRanges(words[9])
-                .map(\.value)
-            let hasValidatedTarget = actionWords.count == 3
-                && actionWords[0] == "attach-session"
-                && actionWords[1] == "-t"
-                && actionWords[2].range(of: "^\\$[0-9]+$", options: .regularExpression) != nil
-            if (isCanonicalPrefix || isLegacyPrefix),
-               URL(fileURLWithPath: words[3]).lastPathComponent == "tmux",
-               words[4] == "-S",
-               (words[5] as NSString).lastPathComponent == "server.sock",
-               words[6] == "if-shell",
-               words[7] == "-F",
-               hasValidatedIdentity,
-               hasValidatedTarget,
-               words[10] == "run-shell false" {
-                return raw
-            }
-        }
-        guard words.count >= 4,
-              URL(fileURLWithPath: words[0]).lastPathComponent == "tmux",
-              words[1] == "attach" || words[1] == "attach-session",
-              words[2] == "-t" else { return nil }
-        return raw
     }
 
     private static func claudeAttachCommand(

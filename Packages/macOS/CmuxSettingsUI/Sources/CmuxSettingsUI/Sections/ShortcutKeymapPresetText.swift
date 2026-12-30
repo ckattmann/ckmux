@@ -11,8 +11,6 @@ extension ShortcutKeymapPreset {
             return String(localized: "shortcut.keymap.preset.iterm2", defaultValue: "iTerm2")
         case .terminal:
             return String(localized: "shortcut.keymap.preset.terminal", defaultValue: "Terminal.app")
-        case .tmux:
-            return String(localized: "shortcut.keymap.preset.tmux", defaultValue: "tmux-style (Ctrl-B Prefix)")
         }
     }
 }

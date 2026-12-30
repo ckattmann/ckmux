@@ -164,8 +164,6 @@ extension Workspace {
             return "right_sidebar_tool"
         case .customSidebar:
             return "custom_sidebar"
-        case .simulator:
-            return "simulator"
         case .agentSession:
             return "agent_session"
         case .project:
@@ -178,8 +176,6 @@ extension Workspace {
             return "coderouter_guide"
         case .notifications:
             return "notifications"
-        case .accountSignIn:
-            return "account_sign_in"
         case .chief:
             return "chief"
         }

@@ -89,16 +89,6 @@ extension DockSplitStore {
                 restore: restore
             )
         }
-        terminal.onRequestWorkspacePaneFlash = { [weak self, weak terminal] reason in
-            guard let self, let terminal,
-                  let mountedTerminal = self.panels[terminal.id] as? TerminalPanel,
-                  mountedTerminal === terminal else {
-                return
-            }
-            mountedTerminal.hostedView.triggerFlash(
-                style: GhosttySurfaceScrollView.flashStyle(for: reason)
-            )
-        }
         guard scope == .global else {
             // The legacy workspace Dock is not rendered by the sidebar. Audio
             // still rings, but visual BEL attention must not create a phantom

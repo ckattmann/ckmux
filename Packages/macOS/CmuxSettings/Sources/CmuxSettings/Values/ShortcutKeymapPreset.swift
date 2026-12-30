@@ -18,9 +18,6 @@ public enum ShortcutKeymapPreset: String, CaseIterable, Sendable {
     /// Terminal.app's defaults: Cmd-Opt-W closes other tabs and Cmd-Shift-I
     /// edits the tab title.
     case terminal
-    /// tmux's default `ctrl+b` prefix, with tmux windows mapped to cmux
-    /// workspaces and tmux panes to cmux panes.
-    case tmux
 
     /// The `shortcuts.bindings` values this preset writes, keyed by action.
     ///
@@ -43,19 +40,6 @@ public enum ShortcutKeymapPreset: String, CaseIterable, Sendable {
                 .closeOtherTabsInPane: .stroke("cmd+opt+w"),
                 .renameTab: .stroke("cmd+shift+i"),
                 .agentInbox: .unbound,
-            ]
-        case .tmux:
-            let prefix = "ctrl+b"
-            return [
-                .newTab: .chord(prefix, "c"),
-                .closeTab: .chord(prefix, "x"),
-                .closeWorkspace: .chord(prefix, "shift+7"),
-                .nextSidebarTab: .chord(prefix, "n"),
-                .prevSidebarTab: .chord(prefix, "p"),
-                .selectWorkspaceByNumber: .chord(prefix, "1"),
-                .renameWorkspace: .chord(prefix, ","),
-                .goToWorkspace: .chord(prefix, "w"),
-                .toggleTerminalCopyMode: .chord(prefix, "["),
             ]
         }
     }

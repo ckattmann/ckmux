@@ -797,8 +797,6 @@ struct ContentView: View {
     private enum CommandPaletteTaskKey: Hashable, Sendable {
         case searchIndexBuild
         case search
-        case agentLauncherAvailability
-        case agentLauncherActivation(AgentSessionProviderID)
         case forkableAgentAvailability(String)
     }
 
@@ -900,8 +898,7 @@ struct ContentView: View {
     @StateObject private var sessionIndexStore = SessionIndexStore()
     @StateObject private var selectedWorkspaceDirectoryObserver = SelectedWorkspaceDirectoryObserver()
     @State private var commandPaletteOverlayRenderModel = CommandPaletteOverlayRenderModel()
-    @State private var tmuxOverlayExperiment = TmuxOverlayExperimentTargetObserver()
-    @State private var tmuxOverlayCoordinator = TmuxWorkspacePaneOverlayCoordinator()
+    @State private var paneOverlayCoordinator = WorkspacePaneOverlayCoordinator()
     @State private var backgroundWorkspacePrimeCoordinator = BackgroundWorkspacePrimeCoordinator()
     @State private var workspacePresentationModeRuntimeCache = WorkspacePresentationModeRuntimeCache()
     @State private var fileExplorerWidth: CGFloat = 220
@@ -960,8 +957,6 @@ struct ContentView: View {
     @State private var commandPaletteResolvedSearchFingerprint: Int?
     @State private var commandPaletteResolvedMatchingQuery = ""
     @State private var commandPaletteTerminalOpenTargetAvailability: Set<TerminalDirectoryOpenTarget> = []
-    @State private var commandPaletteAgentLauncherAvailability: Set<AgentSessionProviderID>?
-    @State private var commandPaletteAgentLauncherAvailabilityGeneration: UInt64 = 0
     @State private var commandPaletteForkableAgentActivePanelKey: String?
     @State private var commandPaletteForkableAgentProbeIDsByPanelKey: [String: UUID] = [:]
     @State var commandPaletteForkableAgentSupportedPanelKeys: Set<String> = []
@@ -990,7 +985,7 @@ struct ContentView: View {
     private let sidebarResizerOcclusionResolver = SidebarResizerOcclusionResolver()
     /// Finds the AppKit content view for terminal and browser panes; other panel
     /// types use Bonsplit geometry when zoomed rather than a stale split rect.
-    static func tmuxWorkspacePaneExactRect(
+    static func workspacePaneExactRect(
         for panel: any Panel,
         in contentView: NSView
     ) -> CGRect? {
@@ -1002,12 +997,12 @@ struct ContentView: View {
             targetView = nil
         }
         guard let targetView else { return nil }
-        return tmuxWorkspacePaneExactRect(for: targetView, in: contentView)
+        return workspacePaneExactRect(for: targetView, in: contentView)
     }
 
     /// Measures a hosted pane against the overlay's installation reference,
     /// which may differ from `window.contentView` when window glass is active.
-    static func tmuxWorkspacePaneExactRect(
+    static func workspacePaneExactRect(
         for targetView: NSView,
         in contentView: NSView
     ) -> CGRect? {
@@ -1025,13 +1020,12 @@ struct ContentView: View {
     }
 
     /// Builds and refreshes the window's workspace pane overlay from this view's inputs.
-    private var tmuxWorkspacePaneOverlayStateBuilder: TmuxWorkspacePaneOverlayStateBuilder {
-        TmuxWorkspacePaneOverlayStateBuilder(
+    private var workspacePaneOverlayStateBuilder: WorkspacePaneOverlayStateBuilder {
+        WorkspacePaneOverlayStateBuilder(
             tabManager: tabManager,
             sidebarUnread: sidebarUnread,
-            experiment: tmuxOverlayExperiment,
             notificationStore: notificationStore,
-            settings: TmuxWorkspacePaneOverlaySettings(
+            settings: WorkspacePaneOverlaySettings(
                 activePaneBorderColorHex: WorkspaceTabColorSettings.normalizedHex(activePaneBorderColorHex),
                 rightSidebarOwnsInputFocus: fileExplorerState.rightSidebarOwnsInputFocus,
                 workspaceAttentionColor: WorkspaceAttentionColor(configuredHex: paneFlashColorHex, accent: cmuxAccent)
@@ -2763,7 +2757,7 @@ struct ContentView: View {
         view = AnyView(view.background {
             // Update the AppKit-owned pane overlay from a dedicated Observation
             // leaf, without making ContentView itself an overlay input observer.
-            TmuxWorkspacePaneOverlayRefresher(builder: tmuxWorkspacePaneOverlayStateBuilder, coordinator: tmuxOverlayCoordinator).equatable()
+            WorkspacePaneOverlayRefresher(builder: workspacePaneOverlayStateBuilder, coordinator: paneOverlayCoordinator).equatable()
         })
 
         view = AnyView(view.onReceive(NotificationCenter.default.publisher(for: .workspacePaneGeometryDidChange)) { notification in
@@ -3325,7 +3319,6 @@ struct ContentView: View {
                     \.workspaceAttentionColor,
                     WorkspaceAttentionColor(configuredHex: paneFlashColorHex, accent: cmuxAccent)
                 )
-                .environment(\.tmuxOverlayExperimentTarget, tmuxOverlayExperiment.target)
                 .cmuxAppearanceColorScheme(appearanceMode)
         )
     }
@@ -3380,7 +3373,7 @@ struct ContentView: View {
 #endif
         let backdropResult = windowChrome.backdropController.apply(plan: backdropPlan, to: window)
         if backdropResult.didChangeGlassRoot {
-            tmuxOverlayCoordinator.refresh(builder: tmuxWorkspacePaneOverlayStateBuilder, in: window)
+            paneOverlayCoordinator.refresh(builder: workspacePaneOverlayStateBuilder, in: window)
             commandPaletteWindowOverlayController(for: window)
                 .update(
                     isVisible: isCommandPalettePresented,
@@ -5052,7 +5045,6 @@ struct ContentView: View {
             commandPaletteTerminalOpenTargetAvailability = terminalOpenTargets
         }
         refreshCommandPaletteForkableAgentAvailabilityIfNeeded(scope: scope)
-        refreshCommandPaletteAgentLauncherAvailabilityIfNeeded(scope: scope)
         let commandsContext = scope == .commands
             ? commandPaletteCommandsContext(terminalOpenTargets: terminalOpenTargets)
             : nil
@@ -5844,91 +5836,6 @@ struct ContentView: View {
         return Set([AgentSessionProviderID.claude, .codex].filter {
             (try? resolver.resolve($0)) != nil
         })
-    }
-
-    /// Resolves launcher availability off-main once per visible palette lifecycle.
-    private func refreshCommandPaletteAgentLauncherAvailabilityIfNeeded(
-        scope: CommandPaletteListScope
-    ) {
-        guard scope == .commands,
-              commandPaletteAgentLauncherAvailability == nil,
-              !commandPaletteTaskStore.contains(.agentLauncherAvailability) else {
-            return
-        }
-        guard CLIForwardingLaunchRouter.bundledCLIURL() != nil else {
-            commandPaletteAgentLauncherAvailability = []
-            return
-        }
-
-        let generation = commandPaletteAgentLauncherAvailabilityGeneration
-        let environment = ProcessInfo.processInfo.environment
-        let bundleResourceURL = Bundle.main.resourceURL
-        let configuredExecutablePaths = AgentExecutableResolver.cmuxConfiguredExecutablePaths()
-        commandPaletteTaskStore.replace(.agentLauncherAvailability, priority: .utility) {
-            let availableProviders = Self.resolveCommandPaletteAgentLauncherProviders(
-                environment: environment,
-                bundleResourceURL: bundleResourceURL,
-                configuredExecutablePaths: configuredExecutablePaths
-            )
-            guard !Task.isCancelled else { return }
-
-            await MainActor.run {
-                guard isCommandPalettePresented,
-                      commandPaletteAgentLauncherAvailabilityGeneration == generation,
-                      commandPaletteAgentLauncherAvailability == nil else {
-                    return
-                }
-                commandPaletteAgentLauncherAvailability = availableProviders
-                cachedCommandPaletteFingerprint = nil
-                scheduleCommandPaletteResultsRefresh(
-                    forceSearchCorpusRefresh: true,
-                    preservePendingActivation: true
-                )
-            }
-        }
-    }
-
-    /// Rechecks one launcher off-main, then delegates to the bundled CLI in the invoking local workspace.
-    func startCommandPaletteAgentLauncherActivation(
-        provider: AgentSessionProviderID,
-        subcommand: String
-    ) {
-        guard let workspace = tabManager.selectedWorkspace,
-              let cliURL = CLIForwardingLaunchRouter.bundledCLIURL() else {
-            NSSound.beep()
-            return
-        }
-
-        let workspaceID = workspace.id
-        let environment = ProcessInfo.processInfo.environment
-        let bundleResourceURL = Bundle.main.resourceURL
-        let configuredExecutablePaths = AgentExecutableResolver.cmuxConfiguredExecutablePaths()
-        commandPaletteTaskStore.replace(.agentLauncherActivation(provider), priority: .userInitiated) {
-            let isAvailable = Self.resolveCommandPaletteAgentLauncherProviders(
-                environment: environment,
-                bundleResourceURL: bundleResourceURL,
-                configuredExecutablePaths: configuredExecutablePaths
-            ).contains(provider)
-            guard !Task.isCancelled else { return }
-
-            await MainActor.run {
-                guard let selectedWorkspace = tabManager.selectedWorkspace,
-                      selectedWorkspace.id == workspaceID else {
-                    return
-                }
-                guard isAvailable else {
-                    NSSound.beep()
-                    return
-                }
-
-                tabManager.newSurface(
-                    initialInput: Self.commandPaletteAgentLauncherShellInput(
-                        cliURL: cliURL,
-                        subcommand: subcommand
-                    )
-                )
-            }
-        }
     }
 
     static func commandPaletteForkableAgentPanelKey(workspaceId: UUID, panelId: UUID) -> String {
@@ -6947,7 +6854,6 @@ struct ContentView: View {
             let pinTarget = WorkspaceActionDispatcher.Target.single(workspace.id)
             let pinState = WorkspaceActionDispatcher.pinState(in: tabManager, target: pinTarget)
             snapshot.setBool(CommandPaletteContextKeys.hasWorkspace, true)
-            snapshot.setBool(Self.commandPaletteWorkspaceIsRemoteKey, false)
             snapshot.setString(CommandPaletteContextKeys.workspaceName, workspaceDisplayName(workspace))
             snapshot.setBool(CommandPaletteContextKeys.workspaceHasCustomName, workspace.customTitle != nil)
             snapshot.setBool(CommandPaletteContextKeys.workspaceHasCustomDescription, workspace.hasCustomDescription)
@@ -6983,7 +6889,6 @@ struct ContentView: View {
             let panelIsRemoteTerminal = false
             snapshot.setBool(CommandPaletteContextKeys.hasFocusedPanel, true)
             snapshot.setString(CommandPaletteContextKeys.panelName, panelDisplayName(workspace: workspace, panelId: panelId, fallback: panelContext.panel.displayTitle))
-            snapshot.setBool(CommandPaletteContextKeys.panelIsSimulator, panelContext.panel.panelType == .simulator)
             // Markdown zoom only affects the rendered preview, so don't surface
             // the zoom commands when the panel is in raw text-edit mode.
             snapshot.setBool(
@@ -7052,7 +6957,6 @@ struct ContentView: View {
         "palette.browserZoomReset",
         "palette.copyPaneID",
         "palette.copyPaneLink",
-        "palette.newSimulatorPane",
         "palette.openFilesPane",
         "palette.openFindPane",
         "palette.openVaultPane",
@@ -7125,11 +7029,6 @@ struct ContentView: View {
         )
         contributions.append(contentsOf: Self.commandPaletteNewAgentChatContributions())
         contributions.append(
-            contentsOf: Self.commandPaletteAgentLauncherContributions(
-                availableProviders: commandPaletteAgentLauncherAvailability ?? []
-            )
-        )
-        contributions.append(
             CommandPaletteCommandContribution(
                 commandId: "palette.newWindow",
                 title: constant(String(localized: "command.newWindow.title", defaultValue: "New Window")),
@@ -7180,8 +7079,6 @@ struct ContentView: View {
                 keywords: ["new", "terminal", "tab"]
             )
         )
-        if CmuxFeatureFlags.shared.isSimulatorEnabled {
-        }
         contributions.append(
             CommandPaletteCommandContribution(
                 commandId: "palette.closeTab",
@@ -8095,7 +7992,6 @@ struct ContentView: View {
             )
         }
         registerAgentChatCommandPaletteHandler(&registry)
-        registerAgentLauncherCommandPaletteHandlers(&registry)
         registry.register(commandId: "palette.openFolder") {
             // Defer so the command palette dismisses before the modal sheet appears.
             DispatchQueue.main.async {
@@ -9170,8 +9066,6 @@ struct ContentView: View {
         refreshCachedDefaultTerminalStatus(refreshSearchCorpusIfPresented: false)
         commandPaletteFocusRestoreCoordinator.clear()
         commandPaletteOverlayState = .palette
-        commandPaletteAgentLauncherAvailabilityGeneration &+= 1
-        commandPaletteAgentLauncherAvailability = nil
         commandPaletteForkableAgentActivePanelKey = nil
         pruneCommandPaletteForkableAgentProbeResults()
         scheduleCommandPaletteForkableAgentProbeResultExpiryRefresh()
@@ -9269,8 +9163,6 @@ struct ContentView: View {
 #endif
         cancelCommandPaletteSearch()
         cancelCommandPaletteSearchIndexBuild()
-        commandPaletteTaskStore.cancel(.agentLauncherAvailability)
-        commandPaletteAgentLauncherAvailabilityGeneration &+= 1
         cancelCommandPaletteForkableAgentAvailabilityProbe()
         cancelCommandPaletteForkableAgentProbeResultExpiryRefresh()
         commandPaletteForkableAgentActivePanelKey = nil
@@ -14028,16 +13920,10 @@ struct SidebarFooterButtons: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if shows(.account) || shows(.help) {
-                HStack(spacing: 0) {
-                    if shows(.account), CmuxFeatureFlags.shared.isSidebarAccountButtonEnabled {
-                    }
-                    if shows(.help) {
-                        SidebarHelpMenuButton(onSendFeedback: onSendFeedback)
-                    }
-                }
+            if shows(.help) {
+                SidebarHelpMenuButton(onSendFeedback: onSendFeedback)
             }
-            // Command-hold reveal: appears immediately before Upgrade. It stays
+            // Command-hold reveal. It stays
             // mounted while its popover is open so releasing ⌘ does not dismiss it.
             if shows(.shortcutDiscovery),
                (showModifierHoldHints && modifierKeyMonitor.isModifierPressed) || isShortcutPopoverPresented {
@@ -14071,7 +13957,6 @@ struct SidebarFooterButtons: View {
 
 private enum SidebarHelpMenuAction {
     case settings
-    case upgrade
     case importBrowserData
     case keyboardShortcuts
     case docs
@@ -14092,33 +13977,13 @@ private struct SidebarHelpMenuButton: View {
     private let discordURL = URL(string: "https://discord.gg/xsgFEVrWCZ")
     private let helpTitle = String(localized: "sidebar.help.button", defaultValue: "Help")
     private let buttonSize = SidebarFooterButtonMetrics.buttonSize
-#if DEBUG
-    @AppStorage(SidebarFooterHelpIconDebugSettings.sizeKey)
-    private var debugIconSize = SidebarFooterHelpIconDebugSettings.defaultSize
-    @AppStorage(SidebarFooterHelpIconDebugSettings.weightKey)
-    private var debugIconWeight = SidebarFooterHelpIconDebugSettings.defaultWeight.rawValue
-#endif
     @State private var keyboardShortcutSettingsObserver = KeyboardShortcutSettingsObserver.shared
     let onSendFeedback: () -> Void
 
     @State private var isPopoverPresented = false
 
-    private var iconSize: CGFloat {
-#if DEBUG
-        CGFloat(debugIconSize)
-#else
-        SidebarFooterButtonMetrics.helpIconSize
-#endif
-    }
-
-    private var iconWeight: Font.Weight {
-#if DEBUG
-        SidebarFooterHelpIconDebugWeight(rawValue: debugIconWeight)?.fontWeight
-            ?? SidebarFooterCircularIconStyle.standard.weight
-#else
-        SidebarFooterCircularIconStyle.standard.weight
-#endif
-    }
+    private let iconSize = SidebarFooterButtonMetrics.helpIconSize
+    private let iconWeight = SidebarFooterCircularIconStyle.standard.weight
 
     private var settingsShortcutHint: String {
         let _ = keyboardShortcutSettingsObserver.revision

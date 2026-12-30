@@ -57,18 +57,6 @@ protocol PaneDropContainer: AnyObject {
         destination: BonsplitController.ExternalTabDropRequest.Destination
     ) -> Bool
 
-    /// Returns the drag operation for a simulator file destination, if present.
-    func simulatorFileDropOperation(
-        urls: [URL],
-        panelId: UUID
-    ) -> NSDragOperation?
-
-    /// Performs a simulator file drop, or returns `nil` for non-simulator panels.
-    func performSimulatorFileDrop(
-        urls: [URL],
-        panelId: UUID
-    ) -> Bool?
-
     /// Opens external files within this container's split tree.
     func handleExternalFileDrop(
         _ request: BonsplitController.ExternalFileDropRequest
@@ -171,28 +159,12 @@ extension PaneDropContainer {
     }
     }
 
-    /// Declines simulator routing for containers without simulator panels.
-    func simulatorFileDropOperation(
-        urls _: [URL],
-        panelId _: UUID
-    ) -> NSDragOperation? {
-        nil
-    }
-
     /// Declines catalog rows for containers that cannot host a projected surface (the Dock).
     func performPortalSurfaceResourceDrop(
         group _: SurfaceResourceGroup,
         destination _: BonsplitController.ExternalTabDropRequest.Destination
     ) -> Bool {
         false
-    }
-
-    /// Declines simulator handling for containers without simulator panels.
-    func performSimulatorFileDrop(
-        urls _: [URL],
-        panelId _: UUID
-    ) -> Bool? {
-        nil
     }
 
     /// Inserts text and applies the container's focus transaction on success.
@@ -231,9 +203,9 @@ extension PaneDropContainer {
                 return nil
             }
             return .editor
-        case .markdown, .rightSidebarTool, .customSidebar, .simulator,
+        case .markdown, .rightSidebarTool, .customSidebar,
              .agentSession, .project, .extensionBrowser, .workspaceTodo, .coderouterGuide,
-             .notifications, .accountSignIn, .chief:
+             .notifications, .chief:
             return nil
         }
     }

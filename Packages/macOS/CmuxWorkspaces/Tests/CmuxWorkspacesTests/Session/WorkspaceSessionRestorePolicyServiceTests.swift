@@ -337,7 +337,7 @@ struct WorkspaceSessionRestorePolicyServiceTests {
         ) == nil)
     }
 
-    @Test("scrollback replay skips restorable agents, OMX HUD, and resume startup work")
+    @Test("scrollback replay skips restorable agents and resume startup work")
     func scrollbackReplayPolicy() {
         let service = makeService()
 
@@ -345,116 +345,8 @@ struct WorkspaceSessionRestorePolicyServiceTests {
         #expect(!service.shouldReplaySessionScrollback(hasRestorableAgent: true))
         #expect(!service.shouldReplaySessionScrollback(
             hasRestorableAgent: false,
-            tmuxStartCommand: "oh-my-codex hud --watch"
-        ))
-        #expect(!service.shouldReplaySessionScrollback(
-            hasRestorableAgent: false,
             hasResumeStartupWork: true
         ))
-    }
-
-    @Test("tmux start command is restorable only for OMX HUD commands")
-    func restorableTmuxStartCommandRequiresOmxHud() {
-        let service = makeService()
-
-        #expect(service.restorableTmuxStartCommand("  oh-my-codex hud --watch  ") == "oh-my-codex hud --watch")
-        #expect(service.restorableTmuxStartCommand("omx run") == nil)
-        #expect(service.restorableTmuxStartCommand("hudson omx") == nil)
-        #expect(service.restorableTmuxStartCommand("omx hud --watch") == "omx hud --watch")
-    }
-
-    @Test("the commands OMX starts its HUD pane with are restorable", arguments: [
-        "node /opt/oh-my-codex/dist/omx.js hud --watch",
-        "env OMX_SESSION_ID=omx-test node '/opt/oh-my-codex/dist/cli/omx.js' hud --watch",
-        "exec env OMX_SESSION_ID=omx-test node '/opt/oh-my-codex/dist/cli/omx.js' hud --watch focused",
-        "OMX_TMUX_SPLIT_OPERATION_MARKER='m1' exec env OMX_SESSION_ID=s '/usr/local/bin/node' '/opt/oh my codex/omx.js' hud --watch",
-        "/usr/local/bin/omx hud --watch",
-        "OMX_TMUX_SPLIT_OPERATION_MARKER='m1'; export OMX_TMUX_SPLIT_OPERATION_MARKER; exec env OMX_TMUX_HUD_OWNER=1 OMX_TMUX_HUD_LEADER_PANE='%1' node /repo/dist/cli/omx.js hud --watch",
-    ])
-    func restorableTmuxStartCommandKeepsOmxHudInvocations(command: String) {
-        #expect(makeService().restorableTmuxStartCommand(command) == command)
-    }
-
-    /// Restore runs whatever this accepts, so text that only mentions OMX and a
-    /// HUD must not pass for the HUD invocation.
-    @Test("commands that only mention OMX and a HUD are not restorable", arguments: [
-        "echo omx hud",
-        "echo 'notomx hud'",
-        "echo omx hud --watch",
-        "omx hud",
-        "oh-my-codex hud",
-        "omx hud --watch; rm -rf build",
-        "OMX_TMUX_SPLIT_OPERATION_MARKER='m1'; export OMX_TMUX_SPLIT_OPERATION_MARKER; codex",
-        "touch marker; export A; omx hud --watch",
-        "omx hud --watch\nrm -rf build",
-        "X=\"$(touch /tmp/marker)\" omx hud --watch",
-        "cd /tmp && omx hud --watch",
-        "vim notes-about-omx-hud.md --watch",
-        "node /opt/tools/report.js hud --watch",
-    ])
-    func restorableTmuxStartCommandRejectsLooseOmxHudText(command: String) {
-        #expect(makeService().restorableTmuxStartCommand(command) == nil)
-    }
-
-    @Test("cmux-generated local tmux attach commands are restorable")
-    func restorableTmuxStartCommandAcceptsLocalTmuxMarker() {
-        let service = makeService()
-        let command = localTmuxAttachCommand(
-            executable: "/usr/local/bin/tmux",
-            socket: "/tmp/.cmux/local-tmux/server.sock",
-            sessionID: "$7",
-            serverID: UUID(uuidString: "cccccccc-cccc-cccc-cccc-cccccccccccc")!
-        )
-
-        #expect(service.restorableTmuxStartCommand(command) == command)
-        #expect(service.localTmuxStartCommand(command) == command)
-        let legacyCommand = command.replacingOccurrences(
-            of: "/usr/bin/env TMUX= CMUX_LOCAL_TMUX=1",
-            with: "TMUX= CMUX_LOCAL_TMUX=1 exec"
-        )
-        #expect(service.localTmuxStartCommand(legacyCommand) == command)
-        #expect(service.restorableTmuxStartCommand("CMUX_LOCAL_TMUX=1 exec tmux attach -t work") == nil)
-
-        let malformedCommands = [
-            command.replacingOccurrences(of: "'/tmp/.cmux/local-tmux/server.sock'", with: "'/tmp/.cmux/local-tmux/other.sock'"),
-            command.replacingOccurrences(of: "'/tmp/.cmux/local-tmux/server.sock'", with: "'relative/server.sock'"),
-            command.replacingOccurrences(of: "'$7'", with: "'workbench'"),
-            command.replacingOccurrences(of: "'$7'", with: "'work;rm'"),
-            command.replacingOccurrences(of: "'$7'", with: "'wo\u{0007}rk'"),
-        ]
-        for malformed in malformedCommands {
-            #expect(service.localTmuxStartCommand(malformed) == nil)
-        }
-    }
-
-    @Test("local tmux restore rejects shell substitutions in persisted commands")
-    func localTmuxRestoreRejectsShellSubstitution() {
-        let service = makeService()
-        let safeSocket = "/tmp/.cmux/local-tmux/server.sock"
-        let command = localTmuxAttachCommand(
-            executable: "/usr/local/bin/tmux",
-            socket: safeSocket,
-            sessionID: "$7",
-            serverID: UUID(uuidString: "cccccccc-cccc-cccc-cccc-cccccccccccc")!
-        ).replacingOccurrences(
-            of: "'\(safeSocket)'",
-            with: "/tmp/.cmux/local-tmux/$(touch${IFS}/tmp/pwn)/server.sock"
-        )
-
-        #expect(service.localTmuxStartCommand(command) == nil)
-    }
-
-    @Test("local tmux restore accepts canonical custom executable and state paths")
-    func localTmuxRestoreAcceptsCustomPaths() {
-        let service = makeService()
-        let command = localTmuxAttachCommand(
-            executable: "/custom/bin/session-owner",
-            socket: "/var/tmp/cmux-state/server.sock",
-            sessionID: "$42",
-            serverID: UUID(uuidString: "dddddddd-dddd-dddd-dddd-dddddddddddd")!
-        )
-
-        #expect(service.localTmuxStartCommand(command) == command)
     }
 
     @Test("cmux-generated local zellij attach commands are restorable")
@@ -466,10 +358,9 @@ struct WorkspaceSessionRestorePolicyServiceTests {
             sessionName: "work"
         )
 
-        #expect(service.localTmuxStartCommand(command) == command)
-        #expect(service.restorableTmuxStartCommand(command) == command)
+        #expect(service.localSessionStartCommand(command) == command)
         #expect(service.shouldReplaySessionScrollback(hasRestorableAgent: false, tmuxStartCommand: command) == false)
-        #expect(service.localTmuxStartCommand("/usr/bin/env CMUX_LOCAL_ZELLIJ=1 zellij attach work") == nil)
+        #expect(service.localSessionStartCommand("/usr/bin/env CMUX_LOCAL_ZELLIJ=1 zellij attach work") == nil)
     }
 
     @Test("local zellij restore rejects commands cmux did not generate")
@@ -495,7 +386,7 @@ struct WorkspaceSessionRestorePolicyServiceTests {
             command + "\ntouch /tmp/pwn",
         ]
         for malformed in malformedCommands {
-            #expect(service.localTmuxStartCommand(malformed) == nil, "\(malformed)")
+            #expect(service.localSessionStartCommand(malformed) == nil, "\(malformed)")
         }
     }
 
@@ -508,7 +399,7 @@ struct WorkspaceSessionRestorePolicyServiceTests {
             sessionName: "dev_1"
         )
 
-        #expect(service.localTmuxStartCommand(command) == command)
+        #expect(service.localSessionStartCommand(command) == command)
     }
 
     @Test("local zellij restore accepts Unicode format characters inside quoted paths")
@@ -521,8 +412,8 @@ struct WorkspaceSessionRestorePolicyServiceTests {
             sessionName: "work-3f2a9c1d"
         )
 
-        #expect(service.localTmuxStartCommand(command) == command)
-        #expect(service.localTmuxStartCommand(command + "\u{2028}touch /tmp/pwn") == nil, "line separators stay rejected")
+        #expect(service.localSessionStartCommand(command) == command)
+        #expect(service.localSessionStartCommand(command + "\u{2028}touch /tmp/pwn") == nil, "line separators stay rejected")
     }
 
     private func localZellijAttachCommand(
@@ -537,21 +428,5 @@ struct WorkspaceSessionRestorePolicyServiceTests {
             .map(quote)
             .joined(separator: " ")
         return "/usr/bin/env ZELLIJ_SOCKET_DIR=\(quote(socketDirectory)) CMUX_LOCAL_ZELLIJ=1 \(quote(executable)) \(arguments)"
-    }
-
-    private func localTmuxAttachCommand(
-        executable: String,
-        socket: String,
-        sessionID: String,
-        serverID: UUID
-    ) -> String {
-        let quote: (String) -> String = {
-            "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        }
-        let action = ["attach-session", "-t", sessionID]
-            .map(quote)
-            .joined(separator: " ")
-        let condition = "#{==:#{@cmux_local_server_id},\(serverID.uuidString.lowercased())}"
-        return "/usr/bin/env TMUX= CMUX_LOCAL_TMUX=1 \(quote(executable)) -S \(quote(socket)) if-shell -F \(quote(condition)) \(quote(action)) \(quote("run-shell false"))"
     }
 }

@@ -25,8 +25,6 @@ extension ClosedItemHistoryStore {
                 ?? String(localized: "menu.history.recentlyClosed.panel.tool", defaultValue: "Tool")
         case .customSidebar:
             return String(localized: "menu.history.recentlyClosed.panel.customSidebar", defaultValue: "Custom Sidebar")
-        case .simulator:
-            return String(localized: "menu.history.recentlyClosed.panel.simulator", defaultValue: "Simulator")
         case .chief:
             return "Chief"
         case .agentSession:
@@ -41,8 +39,6 @@ extension ClosedItemHistoryStore {
             return String(localized: "coderouter.guide.title", defaultValue: "coderouter")
         case .notifications:
             return String(localized: "notifications.title", defaultValue: "Notifications")
-        case .accountSignIn:
-            return String(localized: "account.signIn.workspace.title", defaultValue: "Sign In")
         }
     }
 }

@@ -27,12 +27,9 @@ import os
 final class CmuxFeatureFlags {
     static let shared = CmuxFeatureFlags(publishesOffMainSnapshot: true)
 
-    private static let sidebarAccountButtonDefault = true
-
     private static let agentChatUIDefault = false
     private static let sidebarWorkspaceAgentSpinnerDefault = false
     private static let computerUseUXDefault = true
-    private nonisolated static let simulatorDefault = true
     private static let workspaceTodoControlsDefault = false
     private static let appKitSidebarListDefault = true
     private static let goPlanDefault = false
@@ -62,24 +59,6 @@ final class CmuxFeatureFlags {
             defaultValue: "Renders the workspace sidebar with a native AppKit list and divider for smoother scrolling and resizing with many workspaces."
         ),
         defaultWhenUnavailable: CmuxFeatureFlags.appKitSidebarListDefault
-    )
-
-    // FLAG(key: simulator-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2027-02-16, defaultWhenUnavailable: true)
-    // Controls every Simulator entrypoint and active pane. The enabled
-    // fallback preserves access when PostHog is unavailable, while the
-    // remote value provides a release kill switch.
-    nonisolated static let simulatorFlag = CmuxFeatureFlagDefinition(
-        key: "simulator-enabled-release",
-        title: String(
-            localized: "featureFlags.simulator.title",
-            defaultValue: "Simulator"
-        ),
-        flagDescription: String(
-            localized: "featureFlags.simulator.description",
-            defaultValue: "Enables iPhone and iPad Simulator panes, commands, and automation."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.simulatorDefault
     )
 
     // FLAG(key: go-plan-enabled-release, owner: lawrencecchen,
@@ -126,25 +105,6 @@ final class CmuxFeatureFlags {
         defaultWhenUnavailable: CmuxFeatureFlags.conversationSidebarDefault
     )
 
-    // FLAG(key: mac-account-directory-release, owner: lawrencecchen,
-    //      reviewBy: 2027-01-31, defaultWhenUnavailable: true)
-    // Lets My Devices find and admit the same user's Macs across teams through
-    // the per-user account directory. Off falls back to team-only discovery
-    // and admission; the enabled fallback keeps the shipping behavior when
-    // PostHog is unavailable, and a remote false value is the kill switch.
-    nonisolated static let macAccountDirectoryFlag = CmuxFeatureFlagDefinition(
-        key: "mac-account-directory-release",
-        title: String(
-            localized: "featureFlags.macAccountDirectory.title",
-            defaultValue: "Cross-team My Devices"
-        ),
-        flagDescription: String(
-            localized: "featureFlags.macAccountDirectory.description",
-            defaultValue: "Finds and connects your Macs signed in to the same account even when they selected different teams."
-        ),
-        defaultWhenUnavailable: true
-    )
-
     // FLAG(key: window-hints-release, owner: teamleaderleo,
     //      reviewBy: 2027-01-31, defaultWhenUnavailable: false)
     // Hint mode (Show Hints, Cmd-J): labels every clickable control in the
@@ -158,20 +118,6 @@ final class CmuxFeatureFlags {
             defaultValue: "Labels every clickable control in the window so typing a label clicks it."
         ),
         defaultWhenUnavailable: false
-    )
-
-    // FLAG(key: sidebar-account-button-enabled-release, owner: lawrencecchen,
-    //      reviewBy: 2027-02-16, defaultWhenUnavailable: true)
-    // Shows the account control in the bottom-left sidebar footer. The
-    // Settings account section remains available when this shortcut is off.
-    static let sidebarAccountButtonFlag = CmuxFeatureFlagDefinition(
-        key: "sidebar-account-button-enabled-release",
-        title: String(localized: "featureFlags.sidebarAccount.title", defaultValue: "Sidebar account button"),
-        flagDescription: String(
-            localized: "featureFlags.sidebarAccount.description",
-            defaultValue: "Shows the profile and sign-in control in the sidebar footer."
-        ),
-        defaultWhenUnavailable: CmuxFeatureFlags.sidebarAccountButtonDefault
     )
 
     // FLAG(key: agent-chat-ui-enabled-release, owner: lawrencecchen,
@@ -242,17 +188,14 @@ final class CmuxFeatureFlags {
     // Registry order is used only for remote loading; accessors bind to named definitions.
     static let allFlags: [CmuxFeatureFlagDefinition] = {
         [
-            CmuxFeatureFlags.sidebarAccountButtonFlag,
             CmuxFeatureFlags.agentChatUIFlag,
             CmuxFeatureFlags.sidebarWorkspaceAgentSpinnerFlag,
             CmuxFeatureFlags.computerUseUXFlag,
-            CmuxFeatureFlags.simulatorFlag,
             CmuxFeatureFlags.workspaceTodoControlsFlag,
             CmuxFeatureFlags.appKitSidebarListFlag,
             CmuxFeatureFlags.goPlanFlag,
             CmuxFeatureFlags.agentInboxQuickViewFlag,
             CmuxFeatureFlags.conversationSidebarFlag,
-            CmuxFeatureFlags.macAccountDirectoryFlag,
             CmuxFeatureFlags.windowHintsFlag
         ]
     }()
@@ -261,19 +204,12 @@ final class CmuxFeatureFlags {
         effectiveValue(for: Self.agentChatUIFlag)
     }
 
-    var isSidebarAccountButtonEnabled: Bool {
-        effectiveValue(for: Self.sidebarAccountButtonFlag)
-    }
-
     var isSidebarWorkspaceAgentSpinnerEnabled: Bool {
         effectiveValue(for: Self.sidebarWorkspaceAgentSpinnerFlag)
     }
 
     var isComputerUseUXEnabled: Bool {
         effectiveValue(for: Self.computerUseUXFlag)
-    }
-    var isSimulatorEnabled: Bool {
-        effectiveValue(for: Self.simulatorFlag)
     }
     var isWorkspaceTodoControlsEnabled: Bool {
         effectiveValue(for: Self.workspaceTodoControlsFlag)

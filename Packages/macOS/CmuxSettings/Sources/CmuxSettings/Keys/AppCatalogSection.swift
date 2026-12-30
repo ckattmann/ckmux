@@ -26,6 +26,12 @@ public struct AppCatalogSection: SettingCatalogSection {
         userDefaultsKey: CmuxAccentColorMode.customHexUserDefaultsKey
     )
 
+    public let welcomeShown = DefaultsKey<Bool>(
+        id: "app.welcomeShown",
+        defaultValue: false,
+        userDefaultsKey: "cmuxWelcomeShown"
+    )
+
     public let language = DefaultsKey<AppLanguage>(
         id: "app.language",
         defaultValue: .system,

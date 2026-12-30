@@ -219,8 +219,6 @@ extension TerminalController {
             case .created(let newPanel):
                 _ = workspace.reorderSurface(panelId: newPanel.id, toIndex: targetIndex, focus: focus)
                 return finish(.created(newPanel.id))
-            case .routedToRemote:
-                return finish(.routedToRemote)
             case .failed:
                 return .createFailed
             }

@@ -263,12 +263,12 @@ extension ControlCommandCoordinator {
     /// defaults to `terminal`).
     func canvasNewPane(_ params: [String: JSONValue]) -> ControlCallResult {
         let type = string(params, "type") ?? "terminal"
-        guard ["terminal", "browser", "simulator", "chief"].contains(type) else {
+        guard ["terminal", "browser", "chief"].contains(type) else {
             return .err(
                 code: "invalid_params",
                 message: String(
                     localized: "cli.canvas.error.invalidPaneType",
-                    defaultValue: "type must be terminal, browser, simulator, or chief"
+                    defaultValue: "type must be terminal, browser, or chief"
                 ),
                 data: nil
             )

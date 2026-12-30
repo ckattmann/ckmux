@@ -226,12 +226,6 @@ extension TerminalController {
             ) {
             case .created(let panel):
                 newPanelId = panel.id
-            case .routedToRemote:
-                return .routedToRemote(
-                    windowID: v2ResolveWindowId(tabManager: tabManager),
-                    workspaceID: ws.id,
-                    typeRawValue: panelType.rawValue
-                )
             case .failed:
                 newPanelId = nil
             }

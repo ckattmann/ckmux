@@ -36,11 +36,7 @@ struct ControlCommandExecutionPolicyTests {
 
     @Test func fixedWorkerSetRunsOnTheSocketWorker() {
         for method in [
-            "system.ping", "system.capabilities", "auth.status", "auth.sign_in_url",
-            "auth.team.list", "auth.team.use", "auth.team.create",
-            "auth.team.members", "auth.team.invite", "auth.team.invite_link",
-            "auth.team.revoke_invite", "auth.team.remove_member", "auth.team.open_members",
-            "auth.team.invitations", "auth.team.accept_invite", "auth.team.decline_invite",
+            "system.ping", "system.capabilities",
             "coderouter.handoff.complete",
             "feed.jump", "feed.push", "agent.hook.enqueue", "agent.hook.barrier",
             "agent.restore.admit", "agent.restore.release",
@@ -89,28 +85,6 @@ struct ControlCommandExecutionPolicyTests {
             #expect(policy == .mainActor, "\(method)")
             #expect(!policy.runsOnSocketWorker, "\(method)")
         }
-    }
-
-    @Test func remoteTmuxTestMethodsOnlyRunOnWorkerInDebugBuilds() {
-        for method in [
-            "remote.tmux.test_exec", "remote.tmux.test_set_frame",
-            "remote.tmux.test_perturb_divider",
-        ] {
-            let policy = ControlCommandExecutionPolicy(forMethod: method)
-#if DEBUG
-            #expect(policy == .socketWorker(mainThreadCallable: false), "\(method)")
-#else
-            #expect(policy == .mainActor, "\(method)")
-#endif
-        }
-    }
-
-    @Test func remoteTmuxWindowRunsOnTheReleaseWorkerLane() {
-        #expect(ControlCommandExecutionPolicy.socketWorkerMethods.contains("remote.tmux.window"))
-        #expect(
-            ControlCommandExecutionPolicy(forMethod: "remote.tmux.window")
-                == .socketWorker(mainThreadCallable: false)
-        )
     }
 
     @Test func windowCaptureRunsOnTheWorkerAndIsNotMainThreadCallable() {

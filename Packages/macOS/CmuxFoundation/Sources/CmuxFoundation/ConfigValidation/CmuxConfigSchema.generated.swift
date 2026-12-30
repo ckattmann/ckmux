@@ -203,89 +203,6 @@ enum CmuxEmbeddedConfigSchema {
         }
       }
     },
-    "remoteTmux": {
-      "x-cmux-scopes": ["global"],
-      "title": "remoteTmux",
-      "description": "Remote tmux mirroring settings, and the brokers its transports can connect through.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "beta": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean", "default": false, "description": "Enable remote tmux mirroring." },
-            "newWorkspaceOnHost": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": { "type": "boolean", "default": false, "descriptionKey": "schemaDescriptions.remoteTmux.beta.newWorkspaceOnHost.enabled", "description": "With a remote tmux workspace selected, New Workspace starts a tmux session on that workspace's host." }
-              }
-            },
-            "originColors": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": { "type": "boolean", "default": false, "description": "Tint each remote workspace's sidebar row with a stable per-host color." }
-              }
-            },
-            "originHostTitles": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": { "type": "boolean", "default": false, "description": "Show a remote workspace's host after its title when another workspace has the same title." }
-              }
-            }
-          }
-        },
-        "multiplexer": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "beta": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": { "type": "boolean", "default": false, "description": "Share one connection per remote tmux host across all of its sessions." }
-              }
-            }
-          }
-        },
-        "brokers": {
-          "type": "object",
-          "description": "Wrapper commands that reach a host on cmux's behalf, each under the name you refer to it by. A broker is named here rather than passed to cmux at connect time, so only commands you have written down can be launched. Use one when a host is reachable through a corporate SSH broker or similar wrapper instead of directly.",
-          "additionalProperties": false,
-          "propertyNames": {
-            "pattern": "^[A-Za-z0-9_.-]+$"
-          },
-          "patternProperties": {
-            "^[A-Za-z0-9_.-]+$": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "executable"
-              ],
-              "properties": {
-                "executable": {
-                  "type": "string",
-                  "description": "Absolute path to the wrapper. It must be absolute: cmux resolves it without a login shell's PATH, so a bare name fails in a way that looks like the host being unreachable.",
-                  "pattern": "^/"
-                },
-                "arguments": {
-                  "type": "array",
-                  "description": "Flags the wrapper needs before the destination, in order. Most wrappers parse their own flags up to the destination and forward everything after it, so order matters.",
-                  "items": {
-                    "type": "string"
-                  },
-                  "default": []
-                }
-              }
-            }
-          },
-          "default": {}
-        }
-      }
-    },
     "agentChat": {
       "title": "agentChat",
       "description": "Agent Chat GUI server settings. The built-in New agent chat action opens this URL in a browser workspace, probing /healthz first and optionally starting the server with startCommand.",
@@ -1031,7 +948,7 @@ enum CmuxEmbeddedConfigSchema {
         "predictiveLocalEcho": {
           "type": "boolean",
           "default": true,
-          "description": "Draw typed characters immediately in a terminal whose shell runs on another machine (cmux ssh, Cloud, remote tmux) when the link is slow, underlined until the remote echo confirms them, and withdraw them if the remote disagrees. Local terminals, password prompts and full-screen apps are excluded."
+          "description": "Draw typed characters immediately in a terminal whose shell runs on another machine (cmux ssh, Cloud) when the link is slow, underlined until the remote echo confirms them, and withdraw them if the remote disagrees. Local terminals, password prompts and full-screen apps are excluded."
         },
         "autoResumeAgentSessions": {
           "type": "boolean",
@@ -2410,11 +2327,6 @@ enum CmuxEmbeddedConfigSchema {
               "pasteLastScreenshot",
               "sizeTerminalToMyWindow",
               "clearScreenKeepScrollback",
-              "simulatorHome",
-              "simulatorRotateLeft",
-              "simulatorRotateRight",
-              "simulatorToggleAppearance",
-              "simulatorToggleSoftwareKeyboard",
               "increaseWorkspaceTerminalFontSize",
               "decreaseWorkspaceTerminalFontSize",
               "resetWorkspaceTerminalFontSize",
@@ -2524,7 +2436,7 @@ enum CmuxEmbeddedConfigSchema {
         "when": {
           "type": "object",
           "default": {},
-          "description": "Optional per-action context predicates (VS Code-style `when` clauses), keyed by cmux action id. Each value is a boolean expression over context keys combined with !, &&, ||, and parentheses. Boolean keys: sidebarFocus, browserFocus, markdownFocus, filePreviewTextEditorFocus, simulatorFocus, terminalFocus, commandPaletteVisible, terminalFindVisible, terminalAlternateScreen, workspaceCanvasLayout. Typed keys support comparisons: the string sidebarMode (files, find, sessions, feed, or dock) and the integers paneCount and workspaceCount. Comparison operators are ==, !=, =~ (regex), <, <=, >, >=, and `in [a, b]`; an unknown or absent key reads as false. The boolean literals true and false are also accepted; `key == false` is the same as `!key`. The action's shortcut only fires (and only conflicts with other shortcuts) when the clause holds. Examples: { \"selectWorkspaceByNumber\": \"!sidebarFocus\" } selects workspaces with Ctrl+1–9 everywhere except when the right sidebar is focused; { \"selectSurfaceByNumber\": \"sidebarMode == 'find' && paneCount > 1\" } scopes a binding to the Find sidebar when the workspace has multiple panes.",
+          "description": "Optional per-action context predicates (VS Code-style `when` clauses), keyed by cmux action id. Each value is a boolean expression over context keys combined with !, &&, ||, and parentheses. Boolean keys: sidebarFocus, browserFocus, markdownFocus, filePreviewTextEditorFocus, terminalFocus, commandPaletteVisible, terminalFindVisible, terminalAlternateScreen, workspaceCanvasLayout. Typed keys support comparisons: the string sidebarMode (files, find, sessions, feed, or dock) and the integers paneCount and workspaceCount. Comparison operators are ==, !=, =~ (regex), <, <=, >, >=, and `in [a, b]`; an unknown or absent key reads as false. The boolean literals true and false are also accepted; `key == false` is the same as `!key`. The action's shortcut only fires (and only conflicts with other shortcuts) when the clause holds. Examples: { \"selectWorkspaceByNumber\": \"!sidebarFocus\" } selects workspaces with Ctrl+1–9 everywhere except when the right sidebar is focused; { \"selectSurfaceByNumber\": \"sidebarMode == 'find' && paneCount > 1\" } scopes a binding to the Find sidebar when the workspace has multiple panes.",
           "descriptionKey": "schemaDescriptions.shortcuts.when",
           "additionalProperties": {
             "type": "string"

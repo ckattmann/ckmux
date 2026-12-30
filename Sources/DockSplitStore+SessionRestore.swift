@@ -210,15 +210,15 @@ extension DockSplitStore {
         )
         guard let terminalSnapshot = snapshot.terminal else { return nil }
         let policy = Workspace.makeSessionRestorePolicyService()
-        let localTmuxStartCommand = policy.localTmuxStartCommand(terminalSnapshot.tmuxStartCommand)
-        let restorableAgent = localTmuxStartCommand == nil
+        let localSessionStartCommand = policy.localSessionStartCommand(terminalSnapshot.tmuxStartCommand)
+        let restorableAgent = localSessionStartCommand == nil
             ? Workspace.restorableAgentForSessionRestore(
                 terminalSnapshot.agent,
                 resumeBinding: terminalSnapshot.resumeBinding
             )
             : nil
         let hibernation = restorableAgent != nil ? terminalSnapshot.hibernation : nil
-        let resumeBinding = localTmuxStartCommand == nil
+        let resumeBinding = localSessionStartCommand == nil
             ? Workspace.resumeBindingForSessionRestore(
                 terminalSnapshot.resumeBinding,
                 restorableAgent: restorableAgent
@@ -230,7 +230,7 @@ extension DockSplitStore {
         // resume command on top of the non-agent startup path.
         let restorableAgentCanAutoResume = restorableAgent != nil &&
             (resumeBinding == nil || resumeBinding?.isAgentHookBinding == true)
-        let managedResumeBinding: SurfaceResumeBindingSnapshot? = if localTmuxStartCommand == nil {
+        let managedResumeBinding: SurfaceResumeBindingSnapshot? = if localSessionStartCommand == nil {
             (
                 terminalSnapshot.managedAgentResumeBinding.flatMap {
                     $0.hasCompleteManagedSessionIdentity ? $0 : nil
@@ -368,14 +368,7 @@ extension DockSplitStore {
                 ?? workingDirectory
         }()
         let bindingLaunch = unresolvedBindingLaunch
-        let tmuxStartCommand = localTmuxStartCommand
-            ?? (!restoreStartupBlocked &&
-                liveSessionOwner == nil &&
-                !stablePanelHasLiveProcess &&
-                !suppressesResumeForBackgroundSession &&
-                restorableAgent == nil && bindingLaunch == nil
-                ? policy.restorableTmuxStartCommand(terminalSnapshot.tmuxStartCommand)
-                : nil)
+        let tmuxStartCommand = localSessionStartCommand
         let tmuxLauncher = tmuxStartCommand.flatMap {
             OneShotTerminalLauncherStore().writeStartupCommand(
                 command: $0,
@@ -573,7 +566,7 @@ extension DockSplitStore {
                     stablePanelID: snapshot.id,
                     restorableAgent: restorableAgent,
                     resumeBinding: resumeBinding,
-                    tmuxStartCommand: localTmuxStartCommand,
+                    tmuxStartCommand: localSessionStartCommand,
                     restoresRemoteWorkspaceTerminalSnapshot: false,
                     workingDirectory: workingDirectory,
                     resumeWorkingDirectory: resumeSessionWorkingDirectory

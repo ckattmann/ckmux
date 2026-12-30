@@ -167,13 +167,6 @@ extension ControlCommandCoordinator {
                     item["resume_binding"] = surfaceResumeBindingPayload(surface.resumeBinding)
                     item["render_health"] = orNull(surface.renderHealthRawValue)
                 }
-                if surface.typeRawValue == "simulator" {
-                    item["simulator_id"] = orNull(surface.simulatorDeviceID)
-                    item["runtime_id"] = orNull(surface.simulatorRuntimeIdentifier)
-                    item["device_type_id"] = orNull(surface.simulatorDeviceTypeIdentifier)
-                    item["device_name"] = orNull(surface.simulatorDeviceName)
-                    item["state"] = orNull(surface.simulatorDeviceState)
-                }
                 if let dockScope = surface.dockScopeRawValue {
                     item["dock_scope"] = .string(dockScope)
                 }
@@ -432,26 +425,8 @@ extension ControlCommandCoordinator {
             return .err(code: "not_found", message: "Workspace not found", data: nil)
         case .paneNotFound:
             return .err(code: "not_found", message: "Pane not found", data: nil)
-        case .mirrorPaneTargetUnsupportedType(let typeRawValue, let message):
-            return .err(
-                code: "invalid_params",
-                message: message,
-                data: .object([
-                    "type": .string(typeRawValue),
-                    "target": .string("remote-tmux-pane"),
-                ])
-            )
         case .createFailed:
             return .err(code: "internal_error", message: "Failed to create surface", data: nil)
-        case .mirrorUnsupportedOptions(let unsupported):
-            return mirrorUnsupportedOptionsResult(unsupported)
-        case .routedToRemote(let windowID, let workspaceID, let typeRawValue):
-            return remoteRoutedCreationResult(
-                windowID: windowID,
-                workspaceID: workspaceID,
-                typeRawValue: typeRawValue,
-                operation: .newWindow
-            )
         case .createdDock(let windowID, let workspaceID, let dockPaneID, let dockSurfaceID, let typeRawValue):
             return .ok(.object([
                 "window_id": orNull(windowID?.uuidString),

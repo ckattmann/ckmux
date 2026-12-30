@@ -11,8 +11,6 @@ struct ShortcutEventFocusContext {
     /// Any file editor owns the responder, including editors in the Dock and
     /// Markdown text mode. File-editor actions such as word wrap use it.
     let fileEditorFocused: Bool
-    let simulatorFocused: Bool
-    let simulatorTextEditorFocused: Bool
     let rightSidebarFocused: Bool
     /// The full context snapshot a ``ShortcutWhenClause`` evaluates against.
     let shortcutContext: ShortcutContext
@@ -21,16 +19,12 @@ struct ShortcutEventFocusContext {
         markdownPanel: MarkdownPanel?,
         filePreviewTextEditorFocused: Bool,
         fileEditorFocused: Bool = false,
-        simulatorFocused: Bool,
-        simulatorTextEditorFocused: Bool = false,
         rightSidebarFocused: Bool,
         shortcutContext: ShortcutContext
     ) {
         self.markdownPanel = markdownPanel
         self.filePreviewTextEditorFocused = filePreviewTextEditorFocused
         self.fileEditorFocused = fileEditorFocused || filePreviewTextEditorFocused
-        self.simulatorFocused = simulatorFocused
-        self.simulatorTextEditorFocused = simulatorTextEditorFocused
         self.rightSidebarFocused = rightSidebarFocused
         self.shortcutContext = shortcutContext
     }
@@ -51,16 +45,6 @@ struct ShortcutEventFocusContext {
     func whenClauseContext(for action: KeyboardShortcutSettings.Action) -> ShortcutContext {
         action.shortcutContext == .filePreviewTextEditor ? fileEditorShortcutContext : shortcutContext
     }
-}
-
-func shortcutResponderAcceptsTextEditing(_ responder: NSResponder) -> Bool {
-    if let textView = responder as? NSTextView {
-        return textView.isEditable || textView.isSelectable || textView.isFieldEditor
-    }
-    if let textField = responder as? NSTextField {
-        return textField.isEditable || textField.isSelectable
-    }
-    return false
 }
 
 struct ShortcutEventFocusContextCache {
@@ -87,25 +71,16 @@ extension AppDelegate {
         }
 
         let shortcutWindow = shortcutResolvedEventWindow(event) ?? NSApp.keyWindow ?? NSApp.mainWindow
-        let simulatorFocused = false
-        let simulatorTextEditorFocused = simulatorFocused
-            && shortcutWindow?.firstResponder.map(shortcutResponderAcceptsTextEditing) == true
-        // Only treat a markdown panel as focused when no browser panel owns the
-        // event, so a focused browser never routes markdown shortcuts.
-        let rightSidebarFocused = !simulatorFocused
-            && (shortcutWindow.map { shouldRouteRightSidebarModeShortcut(in: $0) } ?? false)
+        let rightSidebarFocused = shortcutWindow.map { shouldRouteRightSidebarModeShortcut(in: $0) } ?? false
         let focusState = ShortcutFocusState(
             browser: false,
             markdown: false,
-            sidebar: rightSidebarFocused,
-            simulator: simulatorFocused
+            sidebar: rightSidebarFocused
         )
         let context = ShortcutEventFocusContext(
             markdownPanel: nil,
             filePreviewTextEditorFocused: false,
             fileEditorFocused: false,
-            simulatorFocused: simulatorFocused,
-            simulatorTextEditorFocused: simulatorTextEditorFocused,
             rightSidebarFocused: rightSidebarFocused,
             shortcutContext: buildShortcutContext(focusState: focusState, window: shortcutWindow)
         )

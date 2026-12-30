@@ -39,10 +39,6 @@ struct WorkspaceGroupNewWorkspaceTarget {
 @MainActor
 final class CmuxDebugWindowsCoordinator {
     private let aboutTitlebarCoordinator: DebugWindowsCoordinator
-#if DEBUG
-    private lazy var sidebarFooterIconBalanceController =
-        SidebarFooterIconBalanceDebugWindowController(decorator: decorator)
-#endif
     private weak var decorator: (any WindowDecorating)?
 
     init(decorator: (any WindowDecorating)?) {
@@ -65,12 +61,6 @@ final class CmuxDebugWindowsCoordinator {
     func showAboutTitlebarDebugWindow() {
         aboutTitlebarCoordinator.showAboutTitlebarDebugWindow()
     }
-
-#if DEBUG
-    func showSidebarFooterIconBalanceWindow() {
-        sidebarFooterIconBalanceController.show()
-    }
-#endif
 }
 
 #if DEBUG
@@ -1717,15 +1707,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 self.replyToTerminateOnce(true)
             }
             terminateOwnedCleanupTask = cleanupTask
-            // Remote SSH cleanup force-stops its subprocess on cancellation.
-            // Simulator camera disable can legitimately consume its 120-second
-            // worker deadline before durable simctl rollback begins. The
-            // watchdog requests cancellation after that contract plus cleanup
-            // headroom. It cancels the actual panel and rollback tasks, joins
-            // rollback only for a bounded grace period, then explicitly cancels
-            // this quit request. Once owned cleanup succeeds, the fresh agent-index
-            // load is the only remaining work; its timeout falls back to cached
-            // indexes and lets termination proceed without reporting cleanup failure.
+            // Once owned cleanup succeeds, the fresh agent-index load is the only
+            // remaining work; its timeout falls back to cached indexes.
             var cleanupDeadline: Duration = .seconds(5)
             if hasLocalTerminalSurfaces {
                 cleanupDeadline = max(cleanupDeadline, .seconds(5) + AgentQuitTerminationCoordinator().budget)
@@ -1869,8 +1852,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             } else {
                 reason = "policy"
             }
-            // Finish Simulator rollback and any explicitly marked remote-session
-            // kills before AppKit begins synchronous process teardown.
+            // Finish owned cleanup before AppKit begins synchronous process teardown.
             if deferTerminateForOwnedCleanupAndFreshSnapshot(reason: reason) {
                 return .terminateLater
             }
@@ -8559,7 +8541,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func sendWelcomeCommandWhenReady(to workspace: Workspace, markShownOnSend: Bool = false) {
         sendTextWhenReady(WelcomeBannerDelivery.typedCommandText, to: workspace, beforeSend: {
             if markShownOnSend {
-                UserDefaults.standard.set(true, forKey: AccountCatalogSection().welcomeShown.userDefaultsKey)
+                UserDefaults.standard.set(true, forKey: AppCatalogSection().welcomeShown.userDefaultsKey)
             }
         })
     }
@@ -13163,7 +13145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 context.tabManager.newSurface()
                 onExecuted?()
                 return true
-            case .newBrowser, .newSimulator, .splitRight, .splitDown:
+            case .newBrowser, .splitRight, .splitDown:
                 return false
             case .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
                 guard let copyAction = builtIn.terminalCopyAction else { return false }

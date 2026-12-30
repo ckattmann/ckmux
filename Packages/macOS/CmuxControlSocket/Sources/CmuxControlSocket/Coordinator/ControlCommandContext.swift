@@ -23,7 +23,6 @@ public protocol ControlCommandContext:
     ControlWorkspaceTodoContext,
     ControlPaneContext,
     ControlCanvasContext,
-    ControlSimulatorContext,
     ControlWorkspaceContext,
     ControlSurfaceContext,
     ControlSystemContext,
