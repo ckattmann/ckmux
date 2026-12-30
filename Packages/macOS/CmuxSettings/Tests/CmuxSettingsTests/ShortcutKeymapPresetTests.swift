@@ -58,8 +58,8 @@ struct ShortcutKeymapPresetTests {
         let copyMode = try #require(plan.changes.first { $0.action == .toggleTerminalCopyMode })
         #expect(copyMode.before == ShortcutKeymapBinding.stroke("cmd+shift+c").shortcut)
         #expect(copyMode.write == .chord("ctrl+b", "["))
-        let resize = try #require(plan.changes.first { $0.action == .resizePaneLeft })
-        #expect(resize.write == nil)
+        let textBox = try #require(plan.changes.first { $0.action == .focusTextBoxInput })
+        #expect(textBox.write == nil)
         #expect(plan.changes.contains { $0.action == .selectSurfaceByNumber && $0.write == nil })
         #expect(plan.changes.contains { $0.action == .newTab && $0.write == .chord("ctrl+b", "c") })
     }
@@ -77,14 +77,14 @@ struct ShortcutKeymapPresetTests {
 
         let toCmux = ShortcutKeymapPreset.cmux.plan(from: snapshot(bindings))
         #expect(!toCmux.changes.contains { $0.action == .toggleTerminalCopyMode || $0.action == .openFolder })
-        #expect(toCmux.changes.contains { $0.action == .resizePaneLeft })
+        #expect(toCmux.changes.contains { $0.action == .focusTextBoxInput })
     }
 
     @Test func legacyUserDefaultsBindingsCountAsSetByHand() {
         let legacyCopyMode = StoredShortcut(first: ShortcutStroke(key: "x", command: true, shift: true))
         let legacy = [
             ShortcutAction.toggleTerminalCopyMode.rawValue: legacyCopyMode,
-            ShortcutAction.resizePaneLeft.rawValue: ShortcutKeymapBinding.stroke("cmd+ctrl+left").shortcut!,
+            ShortcutAction.focusTextBoxInput.rawValue: ShortcutKeymapBinding.stroke("cmd+shift+m").shortcut!,
         ]
 
         let plan = ShortcutKeymapPreset.iTerm2.plan(from: empty, legacyBindings: legacy)
@@ -92,7 +92,7 @@ struct ShortcutKeymapPresetTests {
         #expect(plan.kept == [.toggleTerminalCopyMode])
         #expect(!plan.changes.contains { $0.action == .toggleTerminalCopyMode })
         // Already the preset's value, so there is nothing to write or keep.
-        #expect(!plan.changes.contains { $0.action == .resizePaneLeft })
+        #expect(!plan.changes.contains { $0.action == .focusTextBoxInput })
         #expect(ShortcutKeymapPreset.active(in: snapshot(applied(.iTerm2)), legacyBindings: legacy) == .iTerm2)
     }
 
@@ -137,7 +137,7 @@ struct ShortcutKeymapPresetTests {
         #expect(ShortcutKeymapPreset.active(in: snapshot(customized)) == .iTerm2)
 
         var mixed = applied(.terminal)
-        mixed[.resizePaneLeft] = ShortcutKeymapBinding.stroke("cmd+ctrl+left").shortcut
+        mixed[.focusTextBoxInput] = ShortcutKeymapBinding.stroke("cmd+shift+m").shortcut
         #expect(ShortcutKeymapPreset.active(in: snapshot(mixed)) == nil)
     }
 
@@ -215,13 +215,13 @@ struct MacOSSystemShortcutTests {
         #expect(MacOSSystemShortcut.conflicts(with: spotlight, for: .commandPalette) == [.spotlight])
 
         let dock = StoredShortcut(first: ShortcutStroke(key: "D", command: true, option: true))
-        #expect(MacOSSystemShortcut.conflicts(with: dock, for: .splitRight) == [.toggleDockHiding])
+        #expect(MacOSSystemShortcut.conflicts(with: dock, for: .newTab) == [.toggleDockHiding])
     }
 
     @Test func ignoresShortcutsMacOSLeavesAlone() {
-        let split = StoredShortcut(first: ShortcutStroke(key: "d", command: true))
-        #expect(MacOSSystemShortcut.conflicts(with: split, for: .splitRight).isEmpty)
-        #expect(MacOSSystemShortcut.conflicts(with: .unbound, for: .splitRight).isEmpty)
+        let newTab = StoredShortcut(first: ShortcutStroke(key: "t", command: true))
+        #expect(MacOSSystemShortcut.conflicts(with: newTab, for: .newTab).isEmpty)
+        #expect(MacOSSystemShortcut.conflicts(with: .unbound, for: .newTab).isEmpty)
     }
 
     @Test func checksBothStrokesOfAChord() {
@@ -229,7 +229,7 @@ struct MacOSSystemShortcutTests {
             first: ShortcutStroke(key: "b", control: true),
             second: ShortcutStroke(key: "←", control: true)
         )
-        #expect(MacOSSystemShortcut.conflicts(with: chord, for: .focusLeft) == [.spaceLeft])
+        #expect(MacOSSystemShortcut.conflicts(with: chord, for: .prevSidebarTab) == [.spaceLeft])
     }
 
     @Test func expandsNumberedActionsToTheirDigitFamily() {

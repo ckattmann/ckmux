@@ -2,8 +2,7 @@ internal import Foundation
 
 /// The small system-domain bodies: `auth.login`, `session.restore_previous`,
 /// `session.import`, `session.export`,
-/// `settings.open`, `feedback.open`, `extension.sidebar.snapshot`, the
-/// `surface.split_off` / `surface.drag_to_split` bridge.
+/// `settings.open`, `feedback.open`, `extension.sidebar.snapshot`.
 extension ControlCommandCoordinator {
     /// `auth.login` — the main-actor login acknowledgement (always ok; the
     /// password handshake itself happens before dispatch).
@@ -235,14 +234,6 @@ extension ControlCommandCoordinator {
                 ])
             }),
         ])
-    }
-
-    /// `surface.split_off` / `surface.drag_to_split` — delegate to the shared
-    /// app-side split-off logic (also driven by the v1 `drag_surface_to_split`
-    /// command; the app bridges the result byte-faithfully).
-    func surfaceSplitOff(_ params: [String: JSONValue]) -> ControlCallResult {
-        systemContext?.controlSurfaceSplitOff(params: params)
-            ?? .err(code: "unavailable", message: "AppDelegate not available", data: nil)
     }
 
     /// `workspace.action` — delegate to the shared app-side workspace-action

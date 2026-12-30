@@ -7,13 +7,13 @@ import Foundation
 /// differs from the cmux default, so the ``cmux`` preset has none and choosing
 /// it removes the overrides another preset wrote. Presets map only actions
 /// cmux has; a terminal's shortcut that already matches cmux (for example
-/// iTerm2's Cmd-D, Cmd-Shift-D, Cmd-Opt-arrows, Cmd-Shift-Return and Cmd-T)
+/// iTerm2's Cmd-Shift-Return and Cmd-T)
 /// needs no override.
 public enum ShortcutKeymapPreset: String, CaseIterable, Sendable {
     /// cmux's built-in shortcuts.
     case cmux
     /// iTerm2's defaults: Cmd-1…9 selects tabs, Cmd-Opt-1…9 selects windows,
-    /// Cmd-Shift-C enters copy mode, and Cmd-Ctrl-arrows move pane dividers.
+    /// and Cmd-Shift-C enters copy mode.
     case iTerm2 = "iterm2"
     /// Terminal.app's defaults: Cmd-Opt-W closes other tabs and Cmd-Shift-I
     /// edits the tab title.
@@ -37,10 +37,6 @@ public enum ShortcutKeymapPreset: String, CaseIterable, Sendable {
                 .toggleTerminalCopyMode: .stroke("cmd+shift+c"),
                 .focusTextBoxInput: .stroke("cmd+shift+m"),
                 .showAllTerminals: .unbound,
-                .resizePaneLeft: .stroke("cmd+ctrl+left"),
-                .resizePaneRight: .stroke("cmd+ctrl+right"),
-                .resizePaneUp: .stroke("cmd+ctrl+up"),
-                .resizePaneDown: .stroke("cmd+ctrl+down"),
             ]
         case .terminal:
             return [
@@ -59,14 +55,6 @@ public enum ShortcutKeymapPreset: String, CaseIterable, Sendable {
                 .selectWorkspaceByNumber: .chord(prefix, "1"),
                 .renameWorkspace: .chord(prefix, ","),
                 .goToWorkspace: .chord(prefix, "w"),
-                .splitRight: .chord(prefix, "shift+5"),
-                .splitDown: .chord(prefix, "shift+'"),
-                .focusLeft: .chord(prefix, "left"),
-                .focusRight: .chord(prefix, "right"),
-                .focusUp: .chord(prefix, "up"),
-                .focusDown: .chord(prefix, "down"),
-                .focusNextPane: .chord(prefix, "o"),
-                .toggleSplitZoom: .chord(prefix, "z"),
                 .toggleTerminalCopyMode: .chord(prefix, "["),
             ]
         }

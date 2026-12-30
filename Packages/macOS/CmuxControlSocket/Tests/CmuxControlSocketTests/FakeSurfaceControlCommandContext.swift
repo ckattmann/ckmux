@@ -3,10 +3,6 @@ import Foundation
 
 @MainActor
 final class FakeSurfaceControlCommandContext: ControlCommandContext {
-    var paneCreateResolution: ControlPaneCreateResolution = .tabManagerUnavailable
-    var paneCreateInputs: ControlPaneCreateInputs?
-    var splitResolution: ControlSurfaceSplitResolution = .tabManagerUnavailable
-    var splitInputs: ControlSurfaceSplitInputs?
     var createResolution: ControlSurfaceCreateResolution = .tabManagerUnavailable
     var createInputs: ControlSurfaceCreateInputs?
     var surfaceListSnapshot: ControlSurfaceListSnapshot?
@@ -66,22 +62,6 @@ final class FakeSurfaceControlCommandContext: ControlCommandContext {
         return closeResolution
     }
     func controlPaneRoutingResolvesTabManager(routing: ControlRoutingSelectors) -> Bool { true }
-
-    func controlPaneCreate(
-        routing: ControlRoutingSelectors,
-        inputs: ControlPaneCreateInputs
-    ) -> ControlPaneCreateResolution {
-        paneCreateInputs = inputs
-        return paneCreateResolution
-    }
-
-    func controlSurfaceSplit(
-        routing: ControlRoutingSelectors,
-        inputs: ControlSurfaceSplitInputs
-    ) -> ControlSurfaceSplitResolution {
-        splitInputs = inputs
-        return splitResolution
-    }
 
     func controlSurfaceCreate(
         routing: ControlRoutingSelectors,

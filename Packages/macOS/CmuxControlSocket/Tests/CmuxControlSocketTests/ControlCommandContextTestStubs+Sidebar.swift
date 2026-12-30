@@ -205,22 +205,6 @@ extension ControlSidebarContext {
 
     func controlSidebarFocusPane(paneArg: String) -> Bool { false }
     func controlSidebarFocusSurfaceByPanel(panelID: UUID) -> Bool { false }
-    func controlSidebarRefreshKnownRefs() {}
-
-    func controlSidebarSplitOffSurface(surfaceID: UUID, directionRawValue: String) -> ControlSidebarSplitOffOutcome {
-        .error(message: "")
-    }
-
-    func controlSidebarDragSurfaceToSplit(
-        surfaceArg: String,
-        orientationIsHorizontal: Bool,
-        insertFirst: Bool
-    ) -> ControlSidebarDragToSplitResolution { .noTabSelected }
-
-    func controlSidebarCreatePaneSplit(
-        orientationIsHorizontal: Bool,
-        insertFirst: Bool
-    ) -> ControlSidebarPaneSplitResolution { .failed }
 
     func controlSidebarNewSurface(paneArg: String?) -> ControlSidebarNewSurfaceResolution {
         .noTabSelected

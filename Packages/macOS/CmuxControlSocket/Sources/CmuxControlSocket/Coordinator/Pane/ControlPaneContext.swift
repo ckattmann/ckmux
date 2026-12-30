@@ -31,11 +31,6 @@ public protocol ControlPaneContext: AnyObject {
     /// - Returns: Whether a TabManager resolved.
     func controlPaneRoutingResolvesTabManager(routing: ControlRoutingSelectors) -> Bool
 
-    /// Returns the app-localized message for malformed `pane.resize` parameters.
-    ///
-    /// - Returns: The localized invalid-parameters message.
-    func controlPaneResizeInvalidParametersMessage() -> String
-
     /// Returns the app-localized generic surface-not-found message for pane
     /// mutations whose explicit `surface_id` cannot be parsed or resolved.
     ///
@@ -64,43 +59,6 @@ public protocol ControlPaneContext: AnyObject {
         routing: ControlRoutingSelectors,
         paneID: UUID?
     ) -> ControlPaneSurfacesSnapshot?
-
-    /// Creates a split pane for `pane.create`.
-    ///
-    /// - Parameters:
-    ///   - routing: The routing selectors.
-    ///   - inputs: The pre-parsed create inputs.
-    /// - Returns: The create resolution.
-    func controlPaneCreate(
-        routing: ControlRoutingSelectors,
-        inputs: ControlPaneCreateInputs
-    ) -> ControlPaneCreateResolution
-
-    /// Resizes a pane for `pane.resize`.
-    ///
-    /// - Parameters:
-    ///   - routing: The routing selectors.
-    ///   - inputs: The pre-parsed (and pre-validated) resize inputs.
-    /// - Returns: The resize resolution.
-    func controlPaneResize(
-        routing: ControlRoutingSelectors,
-        inputs: ControlPaneResizeInputs
-    ) -> ControlPaneResizeResolution
-
-    /// Swaps two panes within a workspace for `pane.swap`.
-    ///
-    /// - Parameters:
-    ///   - sourcePaneID: The source pane (located across windows via the legacy
-    ///     `v2LocatePane`).
-    ///   - targetPaneID: The target pane (must be in the source workspace).
-    ///   - requestedFocus: Whether the request asked to focus the target pane
-    ///     (the seam applies the socket focus-allowance gate).
-    /// - Returns: The swap resolution.
-    func controlPaneSwap(
-        sourcePaneID: UUID,
-        targetPaneID: UUID,
-        requestedFocus: Bool
-    ) -> ControlPaneSwapResolution
 
     /// Breaks a surface out into a new workspace for `pane.break`.
     ///
@@ -139,10 +97,4 @@ public protocol ControlPaneContext: AnyObject {
         hasFocusParam: Bool,
         focus: Bool
     ) -> ControlPaneJoinResolution
-
-    /// Focuses the alternate pane for `pane.last`.
-    ///
-    /// - Parameter routing: The routing selectors.
-    /// - Returns: The last-pane resolution.
-    func controlPaneLast(routing: ControlRoutingSelectors) -> ControlPaneLastResolution
 }

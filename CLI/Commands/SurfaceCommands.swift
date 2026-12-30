@@ -1,30 +1,6 @@
 import ArgumentParser
 import Foundation
 
-struct NewPaneCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("type"), completion: .list(["terminal", "simulator"])) var type: String?
-    @Option(name: .customLong("direction"), completion: .list(["left", "right", "up", "down"])) var direction: String?
-    @Option(name: .customLong("placement"), completion: .list(["workspace", "dock"])) var placement: String?
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("focus")) var focus: String?
-    @Option(name: .customLong("command")) var command: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "new-pane", helpNames: [])
-}
-
-struct NewSplitCommand: SharedLegacyFacadeCommand {
-    @Argument(completion: .list(["left", "right", "up", "down"])) var direction: String?
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
-    @Option(name: .customLong("panel"), completion: .custom(CompletionCandidates.panels)) var panelID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("focus")) var focus: String?
-    @Option(name: .customLong("command")) var command: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "new-split", helpNames: [])
-}
-
 struct NewSurfaceCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("type"), completion: .list(["terminal", "simulator", "agent-session"])) var type: String?
     @Option(name: .customLong("pane"), completion: paneCompletion) var paneID: String?
@@ -62,17 +38,6 @@ struct MoveSurfaceCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("focus")) var focus: String?
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
     static let configuration = CommandConfiguration(commandName: "move-surface", helpNames: [])
-}
-
-struct SplitOffCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
-    @Option(name: .customLong("panel"), completion: .custom(CompletionCandidates.panels)) var panelID: String?
-    @Argument(completion: .list(["left", "right", "up", "down"])) var direction: String?
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("focus")) var focus: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "split-off", helpNames: [])
 }
 
 struct ReorderSurfaceCommand: SharedLegacyFacadeCommand {
@@ -125,17 +90,6 @@ struct ListPanelsCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
     static let configuration = CommandConfiguration(commandName: "list-panels", helpNames: [])
-}
-
-struct DragSurfaceToSplitCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
-    @Option(name: .customLong("panel"), completion: .custom(CompletionCandidates.panels)) var panelID: String?
-    @Argument(completion: .list(["left", "right", "up", "down"])) var direction: String?
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("focus")) var focus: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "drag-surface-to-split", helpNames: [])
 }
 
 /// `surface` is a namespace, not a leaf: `runSurfaceCommand` dispatches `ls`,
@@ -341,13 +295,6 @@ struct RenameTabCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("title")) var title: String?
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
     static let configuration = CommandConfiguration(commandName: "rename-tab", helpNames: [])
-}
-
-struct LastPaneCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "last-pane", helpNames: [])
 }
 
 struct RefreshSurfacesCommand: SharedLegacyFacadeCommand {

@@ -373,8 +373,7 @@ final class PaneDropTargetView: NSView {
     }
 
     private func paneDropZone(for sender: any NSDraggingInfo) -> DropZone {
-        let location = convert(sender.draggingLocation, from: nil)
-        return PaneDropRouting.zone(for: location, in: bounds.size)
+        .center
     }
 
     func shouldDeferToPaneTabBar(at point: NSPoint) -> Bool {

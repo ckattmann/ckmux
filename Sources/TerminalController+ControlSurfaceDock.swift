@@ -19,21 +19,6 @@ extension TerminalController {
         )
     }
 
-    func validateDockPaneCreateRouting(
-        routing: ControlRoutingSelectors,
-        tabManager: TabManager,
-        panelType: PanelType
-    ) -> ControlPaneCreateResolution? {
-        validateDockCreateRouting(
-            routing: routing,
-            tabManager: tabManager,
-            panelType: panelType,
-            unsupportedType: { .dockUnsupportedType(typeRawValue: $0, message: $1) },
-            workspaceNotFound: .workspaceNotFound,
-            conflictingSelectors: { .dockConflictingRoutingSelectors(message: $0) }
-        )
-    }
-
     func validateDockCreateRouting<Resolution>(
         routing: ControlRoutingSelectors,
         tabManager: TabManager,

@@ -26,18 +26,10 @@ extension ControlCommandCoordinator {
             return paneFocus(request.params)
         case "pane.surfaces":
             return paneSurfaces(request.params, context: context)
-        case "pane.create":
-            return paneCreate(request.params)
-        case "pane.resize":
-            return paneResize(request.params)
-        case "pane.swap":
-            return paneSwap(request.params)
         case "pane.break":
             return paneBreak(request.params)
         case "pane.join":
             return paneJoin(request.params)
-        case "pane.last":
-            return paneLast(request.params)
         default:
             return nil
         }
@@ -305,159 +297,7 @@ extension ControlCommandCoordinator {
 
     // MARK: - create
 
-    /// `pane.create` — split the source surface into a new pane.
-    func paneCreate(_ params: [String: JSONValue]) -> ControlCallResult {
-        if let error = incompatibleTerminalCreationInputError(params) {
-            return error
-        }
-        let routing = routingSelectors(params)
-        guard context?.controlPaneRoutingResolvesTabManager(routing: routing) ?? false else {
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        }
-        let inputs = ControlPaneCreateInputs(
-            directionRaw: string(params, "direction"),
-            typeRaw: string(params, "type"),
-            workingDirectory: optionalTrimmedRawString(params, "working_directory"),
-            initialCommand: optionalTrimmedRawString(params, "initial_command"),
-            initialInput: nonBlankRawString(params, "initial_input"),
-            tmuxStartCommand: optionalTrimmedRawString(params, "tmux_start_command"),
-            startupEnvironment: trimmedStringMap(params, keys: ["startup_environment", "initial_env"]),
-            requestedSourceSurfaceID: string(params, "surface_id").flatMap(UUID.init(uuidString:)),
-            requestedFocus: bool(params, "focus") ?? false,
-            hasInitialDividerPosition: hasNonNull(params, "initial_divider_position"),
-            initialDividerPositionRaw: double(params, "initial_divider_position"),
-            placementRaw: string(params, "placement")
-        )
-
-        let resolution = context?.controlPaneCreate(routing: routing, inputs: inputs)
-            ?? .tabManagerUnavailable
-        switch resolution {
-        case .tabManagerUnavailable:
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        case .invalidDirection:
-            return .err(
-                code: "invalid_params",
-                message: "Missing or invalid direction (left|right|up|down)",
-                data: nil
-            )
-        case .invalidDividerPosition:
-            return .err(
-                code: "invalid_params",
-                message: "initial_divider_position must be numeric",
-                data: nil
-            )
-        case .invalidPlacement(let rawValue):
-            return .err(
-                code: "invalid_params",
-                message: "placement must be one of: workspace, dock",
-                data: .object(["placement": .string(rawValue)])
-            )
-        case .agentSessionRejected(let typeRawValue):
-            return .err(code: "invalid_params", message: "agent-session is only supported by surface.create", data: .object(["type": .string(typeRawValue)]))
-        case .dockUnsupportedType(let typeRawValue, let message):
-            return .err(code: "invalid_params", message: message, data: .object(["type": .string(typeRawValue)]))
-        case .dockUnavailable(let message): return .err(code: "invalid_params", message: message, data: .object(["placement": .string("dock")]))
-        case .dockConflictingRoutingSelectors(let message): return .err(code: "invalid_params", message: message, data: nil)
-        case .workspaceNotFound:
-            return .err(code: "not_found", message: "Workspace not found", data: nil)
-        case .noSourceSurface:
-            return .err(code: "not_found", message: "No source surface to split", data: nil)
-        case .createFailed:
-            return .err(code: "internal_error", message: "Failed to create pane", data: nil)
-        case .noSpace:
-            return noSpaceForNewPaneResult
-        case .mirrorUnsupportedOptions(let unsupported):
-            return mirrorUnsupportedOptionsResult(unsupported)
-        case .routedToRemote(let windowID, let workspaceID, let typeRawValue):
-            return remoteRoutedCreationResult(
-                windowID: windowID,
-                workspaceID: workspaceID,
-                typeRawValue: typeRawValue,
-                operation: .splitWindow
-            )
-        case .createdDock(let windowID, let workspaceID, let dockPaneID, let dockSurfaceID, let typeRawValue):
-            return .ok(.object([
-                "window_id": orNull(windowID?.uuidString),
-                "window_ref": ref(.window, windowID),
-                "workspace_id": .string(workspaceID.uuidString),
-                "workspace_ref": ref(.workspace, workspaceID),
-                "placement": .string("dock"),
-                "pane_id": .null,
-                "pane_ref": .null,
-                "surface_id": .null,
-                "surface_ref": .null,
-                "dock_pane_id": orNull(dockPaneID?.uuidString),
-                "dock_surface_id": .string(dockSurfaceID.uuidString),
-                "type": .string(typeRawValue),
-            ]))
-        case .created(let windowID, let workspaceID, let paneID, let surfaceID, let typeRawValue):
-            return .ok(.object([
-                "window_id": orNull(windowID?.uuidString),
-                "window_ref": ref(.window, windowID),
-                "workspace_id": .string(workspaceID.uuidString),
-                "workspace_ref": ref(.workspace, workspaceID),
-                "pane_id": orNull(paneID?.uuidString),
-                "pane_ref": ref(.pane, paneID),
-                "surface_id": .string(surfaceID.uuidString),
-                "surface_ref": ref(.surface, surfaceID),
-                "type": .string(typeRawValue),
-            ]))
-        }
-    }
-
     // MARK: - swap
-
-    /// `pane.swap` — swap the selected surfaces of two panes.
-    func paneSwap(_ params: [String: JSONValue]) -> ControlCallResult {
-        guard let sourcePaneID = uuid(params, "pane_id") else {
-            return .err(code: "invalid_params", message: "Missing or invalid pane_id", data: nil)
-        }
-        guard let targetPaneID = uuid(params, "target_pane_id") else {
-            return .err(code: "invalid_params", message: "Missing or invalid target_pane_id", data: nil)
-        }
-        if sourcePaneID == targetPaneID {
-            return .err(code: "invalid_params", message: "pane_id and target_pane_id must be different", data: nil)
-        }
-        let resolution = context?.controlPaneSwap(
-            sourcePaneID: sourcePaneID,
-            targetPaneID: targetPaneID,
-            requestedFocus: bool(params, "focus") ?? false
-        )
-        guard let resolution else {
-            return .err(code: "internal_error", message: "Failed to swap panes", data: nil)
-        }
-        switch resolution {
-        case .sourcePaneNotFound(let id):
-            return .err(code: "not_found", message: "Source pane not found", data: .object(["pane_id": .string(id.uuidString)]))
-        case .targetPaneNotFound(let id):
-            return .err(code: "not_found", message: "Target pane not found in source workspace", data: .object(["target_pane_id": .string(id.uuidString)]))
-        case .bothPanesNeedSurface:
-            return .err(code: "invalid_state", message: "Both panes must have a selected surface", data: nil)
-        case .sourcePlaceholderFailed:
-            return .err(code: "internal_error", message: "Failed to create source placeholder surface", data: nil)
-        case .targetPlaceholderFailed:
-            return .err(code: "internal_error", message: "Failed to create target placeholder surface", data: nil)
-        case .moveSourceFailed:
-            return .err(code: "internal_error", message: "Failed moving source surface into target pane", data: nil)
-        case .moveTargetFailed:
-            return .err(code: "internal_error", message: "Failed moving target surface into source pane", data: nil)
-        case .swapped(let windowID, let workspaceID, let sourcePane, let targetPane, let sourceSurface, let targetSurface):
-            return .ok(.object([
-                "window_id": .string(windowID.uuidString),
-                "window_ref": ref(.window, windowID),
-                "workspace_id": .string(workspaceID.uuidString),
-                "workspace_ref": ref(.workspace, workspaceID),
-                "pane_id": .string(sourcePane.uuidString),
-                "pane_ref": ref(.pane, sourcePane),
-                "target_pane_id": .string(targetPane.uuidString),
-                "target_pane_ref": ref(.pane, targetPane),
-                "source_surface_id": .string(sourceSurface.uuidString),
-                "source_surface_ref": ref(.surface, sourceSurface),
-                "target_surface_id": .string(targetSurface.uuidString),
-                "target_surface_ref": ref(.surface, targetSurface),
-            ]))
-        }
-    }
 
     // MARK: - break
 
@@ -550,34 +390,4 @@ extension ControlCommandCoordinator {
     }
 
     // MARK: - last
-
-    /// `pane.last` — focus the alternate pane.
-    func paneLast(_ params: [String: JSONValue]) -> ControlCallResult {
-        let routing = routingSelectors(params)
-        guard context?.controlPaneRoutingResolvesTabManager(routing: routing) ?? false else {
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        }
-        let resolution = context?.controlPaneLast(routing: routing) ?? .tabManagerUnavailable
-        switch resolution {
-        case .tabManagerUnavailable:
-            return .err(code: "unavailable", message: "TabManager not available", data: nil)
-        case .workspaceNotFound:
-            return .err(code: "not_found", message: "Workspace not found", data: nil)
-        case .noFocusedPane:
-            return .err(code: "not_found", message: "No focused pane", data: nil)
-        case .noAlternatePane:
-            return .err(code: "not_found", message: "No alternate pane available", data: nil)
-        case .focused(let windowID, let workspaceID, let paneID, let selectedSurfaceID):
-            return .ok(.object([
-                "window_id": orNull(windowID?.uuidString),
-                "window_ref": ref(.window, windowID),
-                "workspace_id": .string(workspaceID.uuidString),
-                "workspace_ref": ref(.workspace, workspaceID),
-                "pane_id": .string(paneID.uuidString),
-                "pane_ref": ref(.pane, paneID),
-                "surface_id": orNull(selectedSurfaceID?.uuidString),
-                "surface_ref": ref(.surface, selectedSurfaceID),
-            ]))
-        }
-    }
 }

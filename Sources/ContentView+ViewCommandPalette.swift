@@ -26,16 +26,6 @@ extension ContentView {
                 keywords: ["flash", "highlight", "focus", "panel"]
             ),
             CommandPaletteCommandContribution(
-                commandId: "palette.swapWithSession",
-                title: constant(CmuxPaneSwapStrings().swapWithSession),
-                subtitle: constant(CmuxPaneSwapStrings().terminalPane),
-                keywords: ["swap", "pane", "session", "terminal", "exchange"],
-                when: { context in
-                    context.bool(CommandPaletteContextKeys.panelIsTerminal)
-                        && context.bool(CommandPaletteContextKeys.panelHasPane)
-                }
-            ),
-            CommandPaletteCommandContribution(
                 commandId: "palette.openTaskManager",
                 title: constant(String(localized: "taskManager.title", defaultValue: "Task Manager")),
                 subtitle: constant(String(localized: "command.closeWindow.subtitle", defaultValue: "Window")),
@@ -71,11 +61,6 @@ extension ContentView {
         registry.register(commandId: "palette.triggerFlash") {
             tabManager.triggerFocusFlash()
         }
-        registry.register(commandId: "palette.swapWithSession") {
-            if !PaneSwapSelectionController().beginFocused(in: tabManager) {
-                NSSound.beep()
-            }
-        }
         registry.register(commandId: "palette.openTaskManager") {
             TaskManagerWindowController.shared.show()
         }
@@ -96,19 +81,12 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
     case increaseWorkspaceTerminalFontSize = "palette.increaseWorkspaceTerminalFontSize"
     case decreaseWorkspaceTerminalFontSize = "palette.decreaseWorkspaceTerminalFontSize"
     case resetWorkspaceTerminalFontSize = "palette.resetWorkspaceTerminalFontSize"
-    case focusPaneLeft = "palette.focusPaneLeft"
-    case focusPaneRight = "palette.focusPaneRight"
-    case focusPaneUp = "palette.focusPaneUp"
-    case focusPaneDown = "palette.focusPaneDown"
-    case focusPreviousPane = "palette.focusPreviousPane"
-    case focusNextPane = "palette.focusNextPane"
     case groupSelectedWorkspaces = "palette.groupSelectedWorkspaces"
     case toggleFocusedWorkspaceGroupCollapsed = "palette.toggleFocusedWorkspaceGroupCollapsed"
 
     enum Scope {
         case terminal
         case workspace
-        case splits
     }
 
     var shortcutAction: KeyboardShortcutSettings.Action {
@@ -117,27 +95,8 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
         case .increaseWorkspaceTerminalFontSize: return .increaseWorkspaceTerminalFontSize
         case .decreaseWorkspaceTerminalFontSize: return .decreaseWorkspaceTerminalFontSize
         case .resetWorkspaceTerminalFontSize: return .resetWorkspaceTerminalFontSize
-        case .focusPaneLeft: return .focusLeft
-        case .focusPaneRight: return .focusRight
-        case .focusPaneUp: return .focusUp
-        case .focusPaneDown: return .focusDown
-        case .focusPreviousPane: return .focusPreviousPane
-        case .focusNextPane: return .focusNextPane
         case .groupSelectedWorkspaces: return .groupSelectedWorkspaces
         case .toggleFocusedWorkspaceGroupCollapsed: return .toggleFocusedWorkspaceGroupCollapsed
-        }
-    }
-
-    /// The pane focus move for the focus commands, or nil for the others.
-    var paneFocusRoute: GhosttyGotoSplitRoute? {
-        switch self {
-        case .focusPaneLeft: return .direction(.left)
-        case .focusPaneRight: return .direction(.right)
-        case .focusPaneUp: return .direction(.up)
-        case .focusPaneDown: return .direction(.down)
-        case .focusPreviousPane: return .previous
-        case .focusNextPane: return .next
-        default: return nil
         }
     }
 
@@ -149,9 +108,6 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
              .resetWorkspaceTerminalFontSize, .groupSelectedWorkspaces,
              .toggleFocusedWorkspaceGroupCollapsed:
             return .workspace
-        case .focusPaneLeft, .focusPaneRight, .focusPaneUp, .focusPaneDown,
-             .focusPreviousPane, .focusNextPane:
-            return .splits
         }
     }
 
@@ -165,18 +121,6 @@ enum ShortcutParityPaletteCommand: String, CaseIterable {
             return ["terminal", "font", "size", "zoom", "smaller", "decrease", "workspace"]
         case .resetWorkspaceTerminalFontSize:
             return ["terminal", "font", "size", "zoom", "reset", "default", "workspace"]
-        case .focusPaneLeft:
-            return ["pane", "split", "focus", "move", "navigate", "left"]
-        case .focusPaneRight:
-            return ["pane", "split", "focus", "move", "navigate", "right"]
-        case .focusPaneUp:
-            return ["pane", "split", "focus", "move", "navigate", "up"]
-        case .focusPaneDown:
-            return ["pane", "split", "focus", "move", "navigate", "down"]
-        case .focusPreviousPane:
-            return ["pane", "split", "focus", "cycle", "previous"]
-        case .focusNextPane:
-            return ["pane", "split", "focus", "cycle", "next"]
         case .groupSelectedWorkspaces:
             return ["workspace", "group", "selected", "folder", "combine"]
         case .toggleFocusedWorkspaceGroupCollapsed:
@@ -222,9 +166,6 @@ extension ContentView {
             case .workspace:
                 subtitle = workspaceSubtitle
                 when = { $0.bool(CommandPaletteContextKeys.hasWorkspace) }
-            case .splits:
-                subtitle = workspaceSubtitle
-                when = { $0.bool(CommandPaletteContextKeys.workspaceHasSplits) }
             }
             return CommandPaletteCommandContribution(
                 commandId: command.rawValue,
@@ -258,12 +199,6 @@ extension ContentView {
         _ command: ShortcutParityPaletteCommand,
         preferredWindow: NSWindow?
     ) -> Bool {
-        if let route = command.paneFocusRoute {
-            return AppDelegate.shared?.performPaneFocusShortcut(
-                route,
-                preferredWindow: preferredWindow
-            ) ?? false
-        }
         switch command {
         case .toggleTerminalCopyMode:
             return AppDelegate.shared?.performToggleTerminalCopyModeShortcut(
@@ -283,9 +218,6 @@ extension ContentView {
             return AppDelegate.shared?.handleToggleFocusedWorkspaceGroupCollapsedShortcut(
                 preferredWindow: preferredWindow
             ) ?? false
-        case .focusPaneLeft, .focusPaneRight, .focusPaneUp, .focusPaneDown,
-             .focusPreviousPane, .focusNextPane:
-            return false
         }
     }
 }

@@ -6,39 +6,14 @@ struct PaneBounds {
     let bounds: CGRect
 }
 
-/// Recursive structure representing the split tree
-/// - pane: A leaf node containing a single pane with tabs
-/// - split: A branch node containing two children with a divider
-indirect enum SplitNode: Identifiable, Equatable {
+/// The layout tree: a single pane with tabs
+enum SplitNode: Identifiable, Equatable {
     case pane(PaneState)
-    case split(SplitState)
 
     var id: UUID {
         switch self {
         case .pane(let state):
             return state.id.id
-        case .split(let state):
-            return state.id
-        }
-    }
-
-    /// Find a pane by its ID
-    func findPane(_ paneId: PaneID) -> PaneState? {
-        switch self {
-        case .pane(let state):
-            return state.id == paneId ? state : nil
-        case .split(let state):
-            return state.first.findPane(paneId) ?? state.second.findPane(paneId)
-        }
-    }
-
-    /// Find the leaf node for a pane by ID.
-    func findNode(containing paneId: PaneID) -> SplitNode? {
-        switch self {
-        case .pane(let state):
-            return state.id == paneId ? self : nil
-        case .split(let state):
-            return state.first.findNode(containing: paneId) ?? state.second.findNode(containing: paneId)
         }
     }
 
@@ -47,8 +22,6 @@ indirect enum SplitNode: Identifiable, Equatable {
         switch self {
         case .pane(let state):
             return [state.id]
-        case .split(let state):
-            return state.first.allPaneIds + state.second.allPaneIds
         }
     }
 
@@ -57,21 +30,6 @@ indirect enum SplitNode: Identifiable, Equatable {
         switch self {
         case .pane(let state):
             return [state]
-        case .split(let state):
-            return state.first.allPanes + state.second.allPanes
-        }
-    }
-
-    /// Discriminator for detecting structural changes in the tree
-    enum NodeType: Equatable {
-        case pane
-        case split
-    }
-
-    var nodeType: NodeType {
-        switch self {
-        case .pane: return .pane
-        case .split: return .split
         }
     }
 
@@ -86,27 +44,6 @@ indirect enum SplitNode: Identifiable, Equatable {
         switch self {
         case .pane(let paneState):
             return [PaneBounds(paneId: paneState.id, bounds: availableRect)]
-
-        case .split(let splitState):
-            let dividerPos = splitState.dividerPosition
-            let firstRect: CGRect
-            let secondRect: CGRect
-
-            switch splitState.orientation {
-            case .horizontal:  // Side-by-side: first=LEFT, second=RIGHT
-                firstRect = CGRect(x: availableRect.minX, y: availableRect.minY,
-                                   width: availableRect.width * dividerPos, height: availableRect.height)
-                secondRect = CGRect(x: availableRect.minX + availableRect.width * dividerPos, y: availableRect.minY,
-                                    width: availableRect.width * (1 - dividerPos), height: availableRect.height)
-            case .vertical:  // Stacked: first=TOP, second=BOTTOM
-                firstRect = CGRect(x: availableRect.minX, y: availableRect.minY,
-                                   width: availableRect.width, height: availableRect.height * dividerPos)
-                secondRect = CGRect(x: availableRect.minX, y: availableRect.minY + availableRect.height * dividerPos,
-                                    width: availableRect.width, height: availableRect.height * (1 - dividerPos))
-            }
-
-            return splitState.first.computePaneBounds(in: firstRect)
-                 + splitState.second.computePaneBounds(in: secondRect)
         }
     }
 }

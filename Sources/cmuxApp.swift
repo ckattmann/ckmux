@@ -3360,14 +3360,10 @@ private struct TabBarBackdropLabSample: View {
             tabMaxWidth: 210,
             tabTitleFontSize: 11,
             tabSpacing: 0,
-            minimumPaneWidth: 120,
-            minimumPaneHeight: 80,
-            showSplitButtons: true,
+            showSplitButtons: false,
             splitButtons: BonsplitConfiguration.SplitActionButton.defaults,
             splitButtonsOnHover: false,
             splitButtonBackdropEffect: variant.effect,
-            animationDuration: 0.0,
-            enableAnimations: false,
             chromeColors: .init(
                 backgroundHex: variant.chromeHex,
                 tabBarBackgroundHex: variant.tabBarHex,
@@ -3380,7 +3376,6 @@ private struct TabBarBackdropLabSample: View {
 
     private static func makeConfiguration(for variant: TabBarBackdropLabVariant) -> BonsplitConfiguration {
         BonsplitConfiguration(
-            allowSplits: false,
             allowCloseTabs: true,
             allowTabReordering: false,
             allowCrossPaneTabMove: false,

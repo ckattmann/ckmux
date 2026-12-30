@@ -5,7 +5,7 @@ import Testing
 struct ShortcutActionNumberedDigitTests {
     @Test func onlyNumberedSelectionActionsUseDigitMatching() {
         for action in ShortcutAction.allCases {
-            let expected = [.selectSurfaceByNumber, .selectWorkspaceByNumber, .focusPaneByNumber].contains(action)
+            let expected = [.selectSurfaceByNumber, .selectWorkspaceByNumber].contains(action)
             #expect(
                 action.usesNumberedDigitMatching == expected,
                 "\(action) usesNumberedDigitMatching should be \(expected)"
@@ -13,11 +13,8 @@ struct ShortcutActionNumberedDigitTests {
         }
     }
 
-    /// Classic keys added without a call (#19324, #19263) are unbound by
-    /// default; people bind them in Settings > Shortcuts.
-    @Test func focusSidebarAndFocusPaneByNumberAreUnboundByDefault() {
+    @Test func focusSidebarIsUnboundByDefault() {
         #expect(ShortcutAction.focusSidebar.defaultShortcut == nil)
-        #expect(ShortcutAction.focusPaneByNumber.defaultShortcut == nil)
     }
 
     @Test func diffViewerScrollToTopDefaultIsChord() {

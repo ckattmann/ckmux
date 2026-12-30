@@ -93,8 +93,6 @@ enum CmuxSocketEventMapper {
             return DomainEventMapping(name: "workspace.moved", category: "workspace", params: .unchanged)
         case "workspace.action":
             return DomainEventMapping(name: "workspace.action", category: "workspace", params: .unchanged)
-        case "surface.split_off", "surface.drag_to_split":
-            return DomainEventMapping(name: "pane.created", category: "pane", params: .unchanged)
         case "surface.move":
             return DomainEventMapping(name: "surface.moved", category: "surface", params: .unchanged)
         case "surface.reorder":
@@ -105,15 +103,6 @@ enum CmuxSocketEventMapper {
             return DomainEventMapping(name: "surface.input_sent", category: "surface", params: .redactedInput)
         case "surface.send_key":
             return DomainEventMapping(name: "surface.key_sent", category: "surface", params: .unchanged)
-        case "pane.resize":
-            return DomainEventMapping(
-                name: "pane.resized",
-                remoteName: "pane.resize_requested",
-                category: "pane",
-                params: .unchanged
-            )
-        case "pane.swap":
-            return DomainEventMapping(name: "pane.swapped", category: "pane", params: .unchanged)
         case "pane.break":
             return DomainEventMapping(name: "pane.broken", category: "pane", params: .unchanged)
         case "pane.join":
@@ -165,7 +154,7 @@ enum CmuxSocketEventMapper {
         switch name {
         case "new_window", "focus_window", "close_window", "resize_window":
             break
-        case "new_workspace", "select_workspace", "close_workspace", "new_split", "new_pane", "new_surface":
+        case "new_workspace", "select_workspace", "close_workspace", "new_surface":
             break
         case "focus_surface", "focus_surface_by_panel", "focus_pane":
             break

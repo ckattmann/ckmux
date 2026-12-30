@@ -76,16 +76,6 @@ extension DockSplitStore {
                 focus: true,
                 focusWindow: false
             )
-        case .moveToLeftPane:
-            moveDockContextTab(
-                panelId: panelId,
-                movement: .left
-            )
-        case .moveToRightPane:
-            moveDockContextTab(
-                panelId: panelId,
-                movement: .right
-            )
         case .newTerminalToRight:
             createDockContextSurfaceToRight(
                 kind: .terminal,
@@ -98,16 +88,10 @@ extension DockSplitStore {
             setDockTabUnread(panelId: panelId, tabId: tab.id, unread: false)
         case .markAsUnread:
             setDockTabUnread(panelId: panelId, tabId: tab.id, unread: true)
-        case .toggleZoom:
-            _ = toggleDockPaneZoom(inPane: pane)
         case .toggleFullWidthTab:
             _ = toggleDockFullWidthTab(panelId: panelId)
         case .disconnectRemote,
              .forkConversation,
-             .forkConversationRight,
-             .forkConversationLeft,
-             .forkConversationTop,
-             .forkConversationBottom,
              .forkConversationNewTab,
              .forkConversationNewWorkspace,
              // Dock terminals are local and never carry shared-terminal
@@ -252,22 +236,6 @@ extension DockSplitStore {
             return []
         }
         return tabs[(index + 1)...].map(\.id)
-    }
-
-    private func moveDockContextTab(
-        panelId: UUID,
-        movement: SurfacePaneMovement
-    ) {
-        focusPanelFromDockInteraction(
-            panelId,
-            window: dockContextMenuWindow
-        )
-        _ = performShortcutCommand(
-            .moveSurfaceToPane(
-                movement,
-                allowMissingDestinationSplit: false
-            )
-        )
     }
 
     private func createDockContextSurfaceToRight(

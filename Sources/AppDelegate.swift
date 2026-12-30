@@ -733,12 +733,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     var shortcutEventAlternateScreenCache: ShortcutEventAlternateScreenCache?
     private var ghosttyConfigObserver: NSObjectProtocol?
     private var globalFontMagnificationObserver: NSObjectProtocol?
-    var ghosttyGotoSplitLeftShortcut: StoredShortcut?
-    var ghosttyGotoSplitRightShortcut: StoredShortcut?
-    var ghosttyGotoSplitUpShortcut: StoredShortcut?
-    var ghosttyGotoSplitDownShortcut: StoredShortcut?
-    var ghosttyGotoSplitPreviousShortcut: StoredShortcut?
-    var ghosttyGotoSplitNextShortcut: StoredShortcut?
     let updateLog = UpdateLogStore()
     let focusLog = FocusLogStore()
     /// Process-wide identity of the workspace currently being sidebar-dragged in
@@ -1467,7 +1461,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         titlebarAccessoryController.start()
         windowDecorationsController.start()
         installMainWindowKeyObserver()
-        refreshGhosttyGotoSplitShortcuts()
         installGhosttyConfigObserver()
         if !isRunningUnderXCTest {
             startGhosttyConfigLiveReload()
@@ -4926,15 +4919,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         toWorkspace targetWorkspaceId: UUID,
         targetPane: PaneID? = nil,
         targetIndex: Int? = nil,
-        splitTarget: (orientation: SplitOrientation, insertFirst: Bool)? = nil,
         focus: Bool = true,
         focusWindow: Bool = true
     ) -> Bool {
 #if DEBUG
         let moveStart = ProcessInfo.processInfo.systemUptime
-        let splitLabel = splitTarget.map { split in
-            "\(split.orientation.rawValue):\(split.insertFirst ? 1 : 0)"
-        } ?? "none"
         func elapsedMs(since start: TimeInterval) -> String {
             let ms = (ProcessInfo.processInfo.systemUptime - start) * 1000
             return String(format: "%.2f", ms)
@@ -4942,7 +4931,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         cmuxDebugLog(
             "surface.move.begin panel=\(panelId.uuidString.prefix(5)) targetWs=\(targetWorkspaceId.uuidString.prefix(5)) " +
             "targetPane=\(targetPane?.id.uuidString.prefix(5) ?? "auto") targetIndex=\(targetIndex.map(String.init) ?? "nil") " +
-            "split=\(splitLabel) focus=\(focus ? 1 : 0) focusWindow=\(focusWindow ? 1 : 0)"
+            "focus=\(focus ? 1 : 0) focusWindow=\(focusWindow ? 1 : 0)"
         )
 #endif
         guard let source = locateSurface(surfaceId: panelId) else {
@@ -4995,36 +4984,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         if destinationWorkspace.id == sourceWorkspace.id {
-            if let splitTarget {
-                guard let sourceTabId = sourceWorkspace.surfaceIdFromPanelId(panelId),
-                      sourceWorkspace.splitPaneMovingTab(
-                        resolvedTargetPane,
-                        orientation: splitTarget.orientation,
-                        movingTab: sourceTabId,
-                        insertFirst: splitTarget.insertFirst,
-                        focusIntent: focus ? .activateMovedTab : .preserveCurrent
-                      ) != nil else {
-#if DEBUG
-                    cmuxDebugLog(
-                        "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=sameWorkspaceSplitFailed " +
-                        "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) split=\(splitLabel) " +
-                        "elapsedMs=\(elapsedMs(since: moveStart))"
-                    )
-#endif
-                    return false
-                }
-                if focus {
-                    source.tabManager.focusTab(sourceWorkspace.id, surfaceId: panelId, suppressFlash: true)
-                }
-#if DEBUG
-                cmuxDebugLog(
-                    "surface.move.end panel=\(panelId.uuidString.prefix(5)) path=sameWorkspaceSplit moved=1 " +
-                    "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) elapsedMs=\(elapsedMs(since: moveStart))"
-                )
-#endif
-                return true
-            }
-
             let moved = sourceWorkspace.moveSurface(
                 panelId: panelId,
                 toPane: resolvedTargetPane,
@@ -5083,42 +5042,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 #if DEBUG
         let attachMs = elapsedMs(since: attachStart)
-        var splitMs = "0.00"
 #endif
-
-        if let splitTarget {
-#if DEBUG
-            let splitStart = ProcessInfo.processInfo.systemUptime
-#endif
-            guard let movedTabId = destinationWorkspace.surfaceIdFromPanelId(panelId),
-                  destinationWorkspace.splitPaneMovingTab(
-                    resolvedTargetPane,
-                    orientation: splitTarget.orientation,
-                    movingTab: movedTabId,
-                    insertFirst: splitTarget.insertFirst,
-                    focusIntent: focus ? .activateMovedTab : .preserveCurrent
-                  ) != nil else {
-                if let detachedFromDestination = destinationWorkspace.detachSurface(panelId: panelId) {
-                    rollbackDetachedSurface(
-                        detachedFromDestination,
-                        to: sourceWorkspace,
-                        sourcePane: sourcePane,
-                        sourceIndex: sourceIndex,
-                        focus: focus
-                    )
-                }
-#if DEBUG
-                cmuxDebugLog(
-                    "surface.move.fail panel=\(panelId.uuidString.prefix(5)) reason=postAttachSplitFailed " +
-                    "detachMs=\(detachMs) attachMs=\(attachMs) elapsedMs=\(elapsedMs(since: moveStart))"
-                )
-#endif
-                return false
-            }
-#if DEBUG
-            splitMs = elapsedMs(since: splitStart)
-#endif
-        }
 
 #if DEBUG
         let cleanupStart = ProcessInfo.processInfo.systemUptime
@@ -5155,7 +5079,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             "surface.move.end panel=\(panelId.uuidString.prefix(5)) path=crossWorkspace moved=1 " +
             "sourceWs=\(sourceWorkspace.id.uuidString.prefix(5)) destinationWs=\(destinationWorkspace.id.uuidString.prefix(5)) " +
             "targetPane=\(resolvedTargetPane.id.uuidString.prefix(5)) targetIndex=\(targetIndex.map(String.init) ?? "nil") " +
-            "split=\(splitLabel) detachMs=\(detachMs) attachMs=\(attachMs) splitMs=\(splitMs) " +
+            "detachMs=\(detachMs) attachMs=\(attachMs) " +
             "cleanupMs=\(cleanupMs) focusMs=\(focusMs) elapsedMs=\(elapsedMs(since: moveStart))"
         )
 #endif
@@ -9362,7 +9286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var debugStressWorkspaceCreationInProgress = false
     private var debugStressLagProbeEnabled = false
     private let debugStressWorkspaceCount = 20
-    private let debugStressPaneCount = 4
+    private let debugStressPaneCount = 1
     private let debugStressTabsPerPane = 4
     private let debugStressYieldInterval = 4
     private let debugStressSurfaceLoadTimeoutSeconds: TimeInterval = 10.0
@@ -9565,34 +9489,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         paneCount: Int,
         tabsPerPane: Int
     ) async -> Bool {
-        guard let topLeftPanelId = workspace.focusedTerminalPanel?.id ?? workspace.focusedPanelId else {
-            return false
-        }
-        guard let topRight = workspace.newTerminalSplit(
-            from: topLeftPanelId,
-            orientation: .horizontal,
-            focus: false
-        ) else {
-            return false
-        }
-        await Task.yield()
-        guard workspace.newTerminalSplit(
-            from: topLeftPanelId,
-            orientation: .vertical,
-            focus: false
-        ) != nil else {
-            return false
-        }
-        await Task.yield()
-        guard workspace.newTerminalSplit(
-            from: topRight.id,
-            orientation: .vertical,
-            focus: false
-        ) != nil else {
-            return false
-        }
-        await Task.yield()
-
         let paneIds = workspace.bonsplitController.allPaneIds
         guard paneIds.count == paneCount else { return false }
 
@@ -10024,7 +9920,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     guard let tab = tabManager.addWorkspaceIfActive() else { return }
                     guard let initialPanelId = tab.focusedPanelId else { return }
 
-                    _ = tabManager.newSplit(tabId: tab.id, surfaceId: initialPanelId, direction: .right)
+                    _ = tab.newTerminalSurfaceInFocusedPane(focus: true)
                     guard let targetPanelId = tab.focusedPanelId else { return }
                     // Find another panel that's not the currently focused one
                     let otherPanelId = tab.panels.keys.first(where: { $0 != targetPanelId })
@@ -11206,7 +11102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.refreshGhosttyGotoSplitShortcuts()
             Task { @MainActor [weak self] in
                 self?.ghosttyConfigDidReloadForLiveReload()
             }
@@ -11373,27 +11268,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func refreshWindowTitlesAfterConfigReload() {
         refreshWindowTitlesAcrossMainWindows()
-    }
-
-    private func refreshGhosttyGotoSplitShortcuts() {
-        ghosttyGotoSplitLeftShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:left"
-        )
-        ghosttyGotoSplitRightShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:right"
-        )
-        ghosttyGotoSplitUpShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:up"
-        )
-        ghosttyGotoSplitDownShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:down"
-        )
-        ghosttyGotoSplitPreviousShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:previous"
-        )
-        ghosttyGotoSplitNextShortcut = GhosttyApp.shared.storedShortcut(
-            forBindingAction: "goto_split:next"
-        )
     }
 
     private func handleQuitShortcutWarning(
@@ -12563,134 +12437,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             return true
         }
 
-        if handlePaneNumberShortcut(event) { return true }
-        // Pane focus navigation (defaults to Cmd+Option+Arrow, but can be customized to letter/number keys).
-        if matchConfiguredDirectionalShortcut(
-            event: event,
-            action: .focusLeft,
-            arrowGlyph: "←",
-            arrowKeyCode: 123
-        ) || matchesGhosttyGotoSplitFallback(event: event, route: .direction(.left)) {
-            if performFocusedDockShortcut(
-                .focusPane(.left),
-                action: .focusLeft,
-                event: event
-            ) {
-                return true
-            }
-            let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            AppDelegate.moveMainAreaPaneFocus(.direction(.left), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-            return true
-        }
-        if matchConfiguredDirectionalShortcut(
-            event: event,
-            action: .focusRight,
-            arrowGlyph: "→",
-            arrowKeyCode: 124
-        ) || matchesGhosttyGotoSplitFallback(event: event, route: .direction(.right)) {
-            if performFocusedDockShortcut(
-                .focusPane(.right),
-                action: .focusRight,
-                event: event
-            ) {
-                return true
-            }
-            let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            AppDelegate.moveMainAreaPaneFocus(.direction(.right), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-            return true
-        }
-        if matchConfiguredDirectionalShortcut(
-            event: event,
-            action: .focusUp,
-            arrowGlyph: "↑",
-            arrowKeyCode: 126
-        ) || matchesGhosttyGotoSplitFallback(event: event, route: .direction(.up)) {
-            if performFocusedDockShortcut(
-                .focusPane(.up),
-                action: .focusUp,
-                event: event
-            ) {
-                return true
-            }
-            let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            AppDelegate.moveMainAreaPaneFocus(.direction(.up), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-            return true
-        }
-        if matchConfiguredDirectionalShortcut(
-            event: event,
-            action: .focusDown,
-            arrowGlyph: "↓",
-            arrowKeyCode: 125
-        ) || matchesGhosttyGotoSplitFallback(event: event, route: .direction(.down)) {
-            if performFocusedDockShortcut(
-                .focusPane(.down),
-                action: .focusDown,
-                event: event
-            ) {
-                return true
-            }
-            let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            AppDelegate.moveMainAreaPaneFocus(.direction(.down), tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-            return true
-        }
-
-        // Pane focus cycling. `focusPreviousPane` / `focusNextPane` are the
-        // cmux-owned rebindable entries (default unbound). Ghostty's imported
-        // goto_split:previous/next triggers (⌘[ / ⌘] in Ghostty's macOS
-        // defaults) remain compatibility fallbacks that yield to any live
-        // configured shortcut (matchesGhosttyGotoSplitFallback), so a bound
-        // Focus Back/Forward keeps ⌘[ / ⌘] on global focus history.
-        if matchConfiguredShortcut(event: event, action: .focusPreviousPane) ||
-            matchesGhosttyGotoSplitFallback(event: event, route: .previous) {
-            if performFocusedDockShortcut(
-                .cyclePaneFocus(forward: false),
-                action: .focusPreviousPane,
-                event: event
-            ) {
-                return true
-            }
-            let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            let moved = AppDelegate.moveMainAreaPaneFocus(.previous, tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-            if moved, let workspace = routedTabs?.selectedWorkspace {
-            }
-#endif
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .focusNextPane) ||
-            matchesGhosttyGotoSplitFallback(event: event, route: .next) {
-            if performFocusedDockShortcut(
-                .cyclePaneFocus(forward: true),
-                action: .focusNextPane,
-                event: event
-            ) {
-                return true
-            }
-            let routedTabs = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-            let moved = AppDelegate.moveMainAreaPaneFocus(.next, tabManager: routedTabs, window: shortcutRoutingKeyWindow)
-#if DEBUG
-            if moved, let workspace = routedTabs?.selectedWorkspace {
-            }
-#endif
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .toggleSplitZoom) {
-            if performFocusedDockShortcut(
-                .togglePaneZoom,
-                action: .toggleSplitZoom,
-                event: event
-            ) {
-                return true
-            }
-            let routedManager = preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
-#if DEBUG
-            if routedManager?.selectedWorkspace?.layoutMode != .canvas {
-            }
-#endif
-            return true
-        }
         let workspaceTerminalFontSizeActions: [KeyboardShortcutSettings.Action] = [
             .increaseWorkspaceTerminalFontSize,
             .decreaseWorkspaceTerminalFontSize,
@@ -12700,7 +12446,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             event: event,
             actions: workspaceTerminalFontSizeActions
         )
-        let equalizeSplitsMatches = matchConfiguredShortcut(event: event, action: .equalizeSplits)
         // These defaults are new. If their stroke was already assigned to any
         // explicit action that has not consumed the event earlier, keep routing
         // so that action's existing handler below retains upgrade precedence.
@@ -12712,16 +12457,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                     actionFamily: workspaceTerminalFontSizeActions
                 )
             } ?? false
-        // Equalize moved to a previously free default. Preserve an older
-        // explicit binding on that stroke until the user explicitly assigns
-        // equalize there too.
-        let matchingExplicitActionShouldPreemptEqualizeDefault =
-            equalizeSplitsMatches
-            && explicitShortcutOverrideShouldPreemptImplicitDefault(
-                event: event,
-                matchedAction: .equalizeSplits,
-                actionFamily: [.equalizeSplits]
-            )
         if let workspaceTerminalFontSizeAction,
            !matchingExplicitActionShouldPreemptFontSizeDefault {
             let routedContext = preferredMainWindowContextForShortcutRouting(event: event)
@@ -12752,57 +12487,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
             return true
         }
-        if handlePaneSizingShortcut(event: event, equalize: equalizeSplitsMatches && !matchingExplicitActionShouldPreemptEqualizeDefault) {
-            return true
-        }
-        // Configured split actions.
-        if matchConfiguredShortcut(event: event, action: .splitRight) {
-#if DEBUG
-            cmuxDebugLog("shortcut.action name=splitRight \(debugShortcutRouteSnapshot(event: event))")
-#endif
-            // When the Dock owns keyboard focus, split the focused Dock pane
-            // instead of the main area (checked before the transient-focus
-            // suppression, which only guards main-terminal states).
-            if routeSplitToFocusedDock(
-                kind: .terminal,
-                direction: .right,
-                action: .splitRight,
-                preferredWindow: event.window
-            ) {
-                return true
-            }
-            if shouldSuppressSplitShortcutForTransientTerminalFocusState(direction: .right) {
-                return true
-            }
-            _ = performSplitShortcut(
-                direction: .right,
-                preferredWindow: event.window ?? shortcutRoutingActiveWindow
-            )
-            return true
-        }
-
-        if matchConfiguredShortcut(event: event, action: .splitDown) {
-#if DEBUG
-            cmuxDebugLog("shortcut.action name=splitDown \(debugShortcutRouteSnapshot(event: event))")
-#endif
-            if routeSplitToFocusedDock(
-                kind: .terminal,
-                direction: .down,
-                action: .splitDown,
-                preferredWindow: event.window
-            ) {
-                return true
-            }
-            if shouldSuppressSplitShortcutForTransientTerminalFocusState(direction: .down) {
-                return true
-            }
-            _ = performSplitShortcut(
-                direction: .down,
-                preferredWindow: event.window ?? shortcutRoutingActiveWindow
-            )
-            return true
-        }
-
         // Legacy Ctrl+Tab has no configurable action of its own. It
         // intentionally reuses nextSurface/prevSurface for Dock ownership so
         // both strokes follow the same routing classification.
@@ -13049,108 +12733,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return accepted ? .acceptedMutation : .rejected
     }
 
-    func shouldSuppressSplitShortcutForTransientTerminalFocusState(
-        direction: SplitDirection? = nil,
-        tabManager preferredTabManager: TabManager? = nil
-    ) -> Bool {
-        let targetTabManager = preferredTabManager ?? tabManager
-        guard let targetTabManager,
-              let workspace = targetTabManager.selectedWorkspace,
-              let terminalPanel = workspace.focusedTerminalInputTarget()?.panel else {
-            return false
-        }
-
-        let hostedView = terminalPanel.hostedView
-        let hostedSize = hostedView.bounds.size
-        let hostedHiddenInHierarchy = hostedView.isHiddenOrHasHiddenAncestor
-        let hostedAttachedToWindow = terminalPanel.surface.isViewInWindow
-        let firstResponderIsWindow = shortcutRoutingKeyWindow?.firstResponder is NSWindow
-
-        let shouldSuppress = shouldSuppressSplitShortcutForTransientTerminalFocusInputs(
-            firstResponderIsWindow: firstResponderIsWindow,
-            hostedSize: hostedSize,
-            hostedHiddenInHierarchy: hostedHiddenInHierarchy,
-            hostedAttachedToWindow: hostedAttachedToWindow
-        )
-        guard shouldSuppress else { return false }
-
-        targetTabManager.reconcileFocusedPanelFromFirstResponderForKeyboard()
-
-#if DEBUG
-        let directionLabel = direction.map { String(describing: $0) } ?? "splitGeometry"
-        let firstResponderType = shortcutRoutingKeyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        cmuxDebugLog(
-            "split.shortcut suppressed dir=\(directionLabel) reason=transient_focus_state " +
-            "fr=\(firstResponderType) hidden=\(hostedHiddenInHierarchy ? 1 : 0) " +
-            "attached=\(hostedAttachedToWindow ? 1 : 0) " +
-            "frame=\(String(format: "%.1fx%.1f", hostedSize.width, hostedSize.height))"
-        )
-#endif
-        return true
-    }
-
-    @discardableResult
-    func performSplitShortcut(direction: SplitDirection, preferredWindow: NSWindow? = nil) -> Bool {
-        let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
-        let terminalContext = focusedTerminalShortcutContext(preferredWindow: targetWindow)
-        _ = synchronizeActiveMainWindowContext(preferredWindow: targetWindow)
-
-        let directionLabel: String
-        switch direction {
-        case .left: directionLabel = "left"
-        case .right: directionLabel = "right"
-        case .up: directionLabel = "up"
-        case .down: directionLabel = "down"
-        }
-
-        #if DEBUG
-        let keyWindow = shortcutRoutingKeyWindow
-        let firstResponder = keyWindow?.firstResponder
-        let firstResponderType = firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-        let firstResponderPtr = firstResponder.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-        let firstResponderWindow: Int = {
-            if let v = firstResponder as? NSView {
-                return v.window?.windowNumber ?? -1
-            }
-            if let w = firstResponder as? NSWindow {
-                return w.windowNumber
-            }
-            return -1
-        }()
-        let splitContext = "keyWin=\(keyWindow?.windowNumber ?? -1) mainWin=\(NSApp.mainWindow?.windowNumber ?? -1) fr=\(firstResponderType)@\(firstResponderPtr) frWin=\(firstResponderWindow)"
-        #endif
-
-        let didCreateSplit: Bool = {
-            if let terminalContext {
-                return terminalContext.tabManager.createSplitOutcome(
-                    tabId: terminalContext.workspaceId,
-                    surfaceId: terminalContext.panelId,
-                    direction: direction
-                ).isAccepted
-            }
-            return tabManager?.createSplitOutcome(direction: direction).isAccepted ?? false
-        }()
-#if DEBUG
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            let keyWindow = self?.shortcutRoutingKeyWindow
-            let firstResponder = keyWindow?.firstResponder
-            let firstResponderType = firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
-            let firstResponderPtr = firstResponder.map { String(describing: Unmanaged.passUnretained($0).toOpaque()) } ?? "nil"
-            let firstResponderWindow: Int = {
-                if let v = firstResponder as? NSView {
-                    return v.window?.windowNumber ?? -1
-                }
-                if let w = firstResponder as? NSWindow {
-                    return w.windowNumber
-                }
-                return -1
-            }()
-            let splitContext = "keyWin=\(keyWindow?.windowNumber ?? -1) mainWin=\(NSApp.mainWindow?.windowNumber ?? -1) fr=\(firstResponderType)@\(firstResponderPtr) frWin=\(firstResponderWindow)"
-        }
-#endif
-        return didCreateSplit
-    }
-
     /// Allow AppKit-backed browser surfaces (WKWebView) to route non-menu shortcuts
     /// through the same app-level shortcut handler used by the local key monitor.
     @discardableResult
@@ -13388,37 +12970,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         preferredMainWindowContextForShortcutRouting(event: event)?.tabManager ?? tabManager
     }
 
-    func matchConfiguredDirectionalShortcut(
-        event: NSEvent,
-        action: KeyboardShortcutSettings.Action,
-        arrowGlyph: String,
-        arrowKeyCode: UInt16
-    ) -> Bool {
-        guard shortcutWhenClauseAllows(action: action, event: event) else {
-            return false
-        }
-        let shortcut = KeyboardShortcutSettings.shortcut(for: action)
-        guard !shortcut.isUnbound else { return false }
-        if let prefix = activeConfiguredShortcutChordPrefixForCurrentEvent {
-            guard let secondStroke = shortcut.secondStroke,
-                  shortcut.firstStroke == prefix else {
-                return false
-            }
-            return shortcutMatcher.matchesDirectional(
-                event: event,
-                stroke: secondStroke,
-                arrowGlyph: arrowGlyph,
-                arrowKeyCode: arrowKeyCode
-            )
-        }
-        return shortcutMatcher.matchesDirectional(
-            event: event,
-            shortcut: shortcut,
-            arrowGlyph: arrowGlyph,
-            arrowKeyCode: arrowKeyCode
-        )
-    }
-
     func configuredShortcutChordWindowNumber(for event: NSEvent) -> Int? {
         if let window = mainWindowForShortcutEvent(event) {
             return window.windowNumber
@@ -13612,34 +13163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 context.tabManager.newSurface()
                 onExecuted?()
                 return true
-            case .newBrowser, .newSimulator:
+            case .newBrowser, .newSimulator, .splitRight, .splitDown:
                 return false
-            case .splitRight:
-                if shouldSuppressSplitShortcutForTransientTerminalFocusState(
-                    direction: .right,
-                    tabManager: context.tabManager
-                ) {
-                    return true
-                }
-                let didSplit = performSplitShortcut(
-                    direction: .right,
-                    preferredWindow: preferredWindow ?? shortcutRoutingActiveWindow
-                )
-                if didSplit { onExecuted?() }
-                return didSplit
-            case .splitDown:
-                if shouldSuppressSplitShortcutForTransientTerminalFocusState(
-                    direction: .down,
-                    tabManager: context.tabManager
-                ) {
-                    return true
-                }
-                let didSplit = performSplitShortcut(
-                    direction: .down,
-                    preferredWindow: preferredWindow ?? shortcutRoutingActiveWindow
-                )
-                if didSplit { onExecuted?() }
-                return didSplit
             case .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
                 guard let copyAction = builtIn.terminalCopyAction else { return false }
                 let workspace = context.tabManager.selectedWorkspace
@@ -13693,11 +13218,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func matchShortcut(event: NSEvent, shortcut: StoredShortcut) -> Bool {
         shortcutMatcher.matches(event: event, shortcut: shortcut)
-    }
-
-    fileprivate func shouldRouteGhosttyGotoSplitCycleShortcutToTerminal(_ event: NSEvent) -> Bool {
-        matchesGhosttyGotoSplitFallback(event: event, route: .previous)
-            || matchesGhosttyGotoSplitFallback(event: event, route: .next)
     }
 
     private func matchesKeyboardShortcutEvent(
@@ -13818,20 +13338,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func matchTabShortcut(event: NSEvent, shortcut: StoredShortcut) -> Bool {
         shortcutMatcher.matchesTab(event: event, shortcut: shortcut)
-    }
-
-    func matchDirectionalShortcut(
-        event: NSEvent,
-        shortcut: StoredShortcut,
-        arrowGlyph: String,
-        arrowKeyCode: UInt16
-    ) -> Bool {
-        shortcutMatcher.matchesDirectional(
-            event: event,
-            shortcut: shortcut,
-            arrowGlyph: arrowGlyph,
-            arrowKeyCode: arrowKeyCode
-        )
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -15387,13 +14893,6 @@ private extension NSWindow {
                     return true
                 }
                 return false
-            }
-            if AppDelegate.shared?.shouldRouteGhosttyGotoSplitCycleShortcutToTerminal(event) == true,
-               firstResponderGhosttyView.performKeyEquivalentAfterMenuMiss(with: event) {
-#if DEBUG
-                cmuxDebugLog("  → terminal goto_split cycle handled before mainMenu")
-#endif
-                return true
             }
             guard let mainMenu = NSApp.mainMenu else { return false }
             let consumedByMenu = mainMenu.performKeyEquivalent(with: event)

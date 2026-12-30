@@ -2,63 +2,19 @@ import AppKit
 import Bonsplit
 import CmuxPanes
 
-enum GhosttyGotoSplitRoute {
-    case direction(NavigationDirection)
-    case previous
-    case next
-}
-
-extension GhosttyGotoSplitRoute {
-    /// The rebindable cmux shortcut that performs this pane focus move.
-    var shortcutAction: KeyboardShortcutSettings.Action {
-        switch self {
-        case .direction(.left): return .focusLeft
-        case .direction(.right): return .focusRight
-        case .direction(.up): return .focusUp
-        case .direction(.down): return .focusDown
-        case .previous: return .focusPreviousPane
-        case .next: return .focusNextPane
-        }
-    }
-
-    /// The Dock command for this move when the Dock owns keyboard focus.
-    var dockCommand: DockShortcutCommand {
-        switch self {
-        case .direction(let direction): return .focusPane(direction)
-        case .previous: return .cyclePaneFocus(forward: false)
-        case .next: return .cyclePaneFocus(forward: true)
-        }
-    }
-}
-
 extension KeyboardShortcutSettings.Action {
     /// Selects whether an action resolves through the Dock, responder, or main workspace.
     var dockShortcutRoutingDisposition:
         DockShortcutRoutingDisposition {
         switch self {
-        case .triggerFlash,
-             .nextSurface, .prevSurface,
-             .moveSurfaceLeft, .moveSurfaceRight,
-             .moveSurfaceToPreviousPane, .moveSurfaceToNextPane,
-             .moveSurfaceToPaneLeft, .moveSurfaceToPaneRight,
-             .moveSurfaceToPaneUp, .moveSurfaceToPaneDown,
-             .selectSurfaceByNumber,
+        case .triggerFlash, .nextSurface, .prevSurface,
+             .moveSurfaceLeft, .moveSurfaceRight, .selectSurfaceByNumber,
              .focusHistoryBack, .focusHistoryForward, .focusHistoryLast,
-             .renameTab,
-             .closeTab, .closeOtherTabsInPane,
-             .reopenClosedBrowserPanel,
-             .newSurface,
-             .toggleTerminalCopyMode,
-             .focusTextBoxInput, .attachTextBoxFile,
-             .sendCtrlFToTerminal,
-             .pasteLastScreenshot,
-             .clearScreenKeepScrollback,
-             .focusLeft, .focusRight, .focusUp, .focusDown,
-             .focusPreviousPane, .focusNextPane,
-             .splitRight, .splitDown, .newPaneAutoLayout, .toggleSplitZoom,
-             .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown,
-             .equalizeSplits,
-             .find, .findNext, .findPrevious, .hideFind,
+             .renameTab, .closeTab, .closeOtherTabsInPane,
+             .reopenClosedBrowserPanel, .newSurface, .toggleTerminalCopyMode,
+             .focusTextBoxInput, .attachTextBoxFile, .sendCtrlFToTerminal,
+             .pasteLastScreenshot, .clearScreenKeepScrollback, .find,
+             .findNext, .findPrevious, .hideFind,
              .useSelectionForFind:
             .dockScoped
 
@@ -82,47 +38,29 @@ extension KeyboardShortcutSettings.Action {
             .focusResolved
 
         case .openSettings, .openTeamPicker, .reloadConfiguration,
-             .showHideAllWindows, .globalSearch,
-             .newWindow, .closeWindow, .toggleFullScreen, .quit,
-             .toggleSidebar, .focusSidebar, .showWindowHints, .newTab, .newLocalWorkspace, 
-             .saveLayoutTemplate, .openFolder,
-             .reopenPreviousSession, .goToWorkspace,
-             .commandPalette, .agentInbox, .showAllTerminals, .sendFeedback,
-             .showNotifications, .jumpToUnread, .jumpToLastPrompt, .toggleUnread,
-             .markOldestUnreadAndJumpNext,
-             .markAllNotificationsRead, .clearAllNotifications,
-             .focusRightSidebar,
-             .switchRightSidebarToFiles,
-             .switchRightSidebarToFind,
-             .switchRightSidebarToSessions,
-             .switchRightSidebarToFeed,
-             .switchRightSidebarToDock,
-             .nextSidebarTab, .prevSidebarTab,
-             .nextSidebarTabInGroup, .prevSidebarTabInGroup,
-             .moveWorkspaceUp, .moveWorkspaceDown,
-             .selectWorkspaceByNumber,
-             .renameWorkspace, .editWorkspaceDescription,
-             .markWorkspaceDone, .cycleWorkspaceStatus,
-             .closeWorkspace,
-             .newWorkspaceGroup, .groupSelectedWorkspaces,
-             .toggleFocusedWorkspaceGroupCollapsed,
-             .reopenClosedWorkspace,
-             .sizeTerminalToMyWindow,
-             .increaseWorkspaceTerminalFontSize,
-             .decreaseWorkspaceTerminalFontSize,
-             .resetWorkspaceTerminalFontSize,
-             .toggleCanvasLayout,
-             .canvasRevealFocusedPane, .canvasOverview,
-             .canvasZoomIn, .canvasZoomOut, .canvasZoomReset,
-             .canvasTidy,
-             .canvasAlignLeft, .canvasAlignRight,
-             .canvasAlignTop, .canvasAlignBottom,
-             .canvasEqualizeWidths, .canvasEqualizeHeights,
-             .canvasDistributeHorizontally,
-             .canvasDistributeVertically,
-             .toggleRightSidebar,
-             .focusPaneByNumber,
-             .findInDirectory,
+             .showHideAllWindows, .globalSearch, .newWindow,
+             .closeWindow, .toggleFullScreen, .quit,
+             .toggleSidebar, .focusSidebar, .showWindowHints,
+             .newTab, .newLocalWorkspace, .saveLayoutTemplate,
+             .openFolder, .reopenPreviousSession, .goToWorkspace,
+             .commandPalette, .agentInbox, .showAllTerminals,
+             .sendFeedback, .showNotifications, .jumpToUnread,
+             .jumpToLastPrompt, .toggleUnread, .markOldestUnreadAndJumpNext,
+             .markAllNotificationsRead, .clearAllNotifications, .focusRightSidebar,
+             .switchRightSidebarToFiles, .switchRightSidebarToFind, .switchRightSidebarToSessions,
+             .switchRightSidebarToFeed, .switchRightSidebarToDock, .nextSidebarTab,
+             .prevSidebarTab, .nextSidebarTabInGroup, .prevSidebarTabInGroup,
+             .moveWorkspaceUp, .moveWorkspaceDown, .selectWorkspaceByNumber,
+             .renameWorkspace, .editWorkspaceDescription, .markWorkspaceDone,
+             .cycleWorkspaceStatus, .closeWorkspace, .newWorkspaceGroup,
+             .groupSelectedWorkspaces, .toggleFocusedWorkspaceGroupCollapsed, .reopenClosedWorkspace,
+             .sizeTerminalToMyWindow, .increaseWorkspaceTerminalFontSize, .decreaseWorkspaceTerminalFontSize,
+             .resetWorkspaceTerminalFontSize, .toggleCanvasLayout, .canvasRevealFocusedPane,
+             .canvasOverview, .canvasZoomIn, .canvasZoomOut,
+             .canvasZoomReset, .canvasTidy, .canvasAlignLeft,
+             .canvasAlignRight, .canvasAlignTop, .canvasAlignBottom,
+             .canvasEqualizeWidths, .canvasEqualizeHeights, .canvasDistributeHorizontally,
+             .canvasDistributeVertically, .toggleRightSidebar, .findInDirectory,
              .openDiffViewer:
             .mainContainer
         }
@@ -215,40 +153,6 @@ extension AppDelegate {
         return panelId
     }
 
-    /// Splits the focused Dock pane (terminal or browser). Returns `true` when
-    /// handled, or `false` to fall through to the main-area split path. Reuses the
-    /// main area's `SplitDirection` → orientation/insert mapping so Dock splits
-    /// match the main split affordances (Cmd+D = side-by-side, Cmd+Shift+D = stacked).
-    @discardableResult
-    func routeSplitToFocusedDock(
-        kind: DockSurfaceKind,
-        direction: SplitDirection,
-        action: KeyboardShortcutSettings.Action,
-        preferredWindow: NSWindow?
-    ) -> Bool {
-        guard let store = focusedDockStoreForShortcut(
-            action: action,
-            preferredWindow: preferredWindow
-        ) else {
-            return false
-        }
-        store.noteKeyboardFocusIntent(window: preferredWindow)
-        guard let panelId = store.newSplit(
-            kind: kind,
-            orientation: direction.orientation,
-            insertFirst: direction.insertFirst,
-            sourcePanelId: store.focusedPanelId,
-            focus: false
-        ) else {
-            return false
-        }
-        store.focusPanelFromDockInteraction(
-            panelId,
-            window: preferredWindow
-        )
-        return true
-    }
-
     /// Executes a semantic surface/focus command when the Dock owns keyboard
     /// focus. Callers invoke this from the command's existing dispatcher
     /// position so configured and compatibility shortcuts keep the same
@@ -269,53 +173,6 @@ extension AppDelegate {
         }
         if !store.performShortcutCommand(command) { NSSound.beep() }
         return true
-    }
-
-    /// Moves pane focus in the main workspace area. The focus shortcuts and
-    /// the command palette both end here, so they share one mutation path.
-    ///
-    /// - Returns: Whether a pane focus move was attempted.
-    @discardableResult
-    static func moveMainAreaPaneFocus(
-        _ route: GhosttyGotoSplitRoute,
-        tabManager: TabManager?,
-        window: NSWindow?
-    ) -> Bool {
-        cmuxRememberFindSelectionBeforePanelFocusMove(tabManager: tabManager, window: window)
-        switch route {
-        case .direction(let direction):
-            tabManager?.movePaneFocus(direction: direction)
-            return tabManager != nil
-        case .previous:
-            return tabManager?.cyclePaneFocus(forward: false) ?? false
-        case .next:
-            return tabManager?.cyclePaneFocus(forward: true) ?? false
-        }
-    }
-
-    /// Runs a pane focus move from a non-keyboard entrypoint (command
-    /// palette). Like the keyboard shortcut, the focused Dock gets the move
-    /// first; otherwise the main workspace area moves focus.
-    ///
-    /// - Returns: Whether the move was handled.
-    @discardableResult
-    func performPaneFocusShortcut(
-        _ route: GhosttyGotoSplitRoute,
-        preferredWindow: NSWindow? = nil
-    ) -> Bool {
-        let targetWindow = preferredWindow ?? shortcutRoutingActiveWindow
-        if let dock = focusedDockStoreForShortcut(
-            action: route.shortcutAction,
-            preferredWindow: targetWindow
-        ) {
-            dock.noteKeyboardFocusIntent(window: targetWindow)
-            return dock.performShortcutCommand(route.dockCommand)
-        }
-        return AppDelegate.moveMainAreaPaneFocus(
-            route,
-            tabManager: activeTabManagerForCommands(preferredWindow: targetWindow),
-            window: targetWindow
-        )
     }
 
     /// Toggles terminal copy mode from a non-keyboard entrypoint (command
@@ -348,102 +205,5 @@ extension AppDelegate {
             event: event,
             shortcut: StoredShortcut(key: "\t", command: false, shift: true, option: false, control: true)
         )
-    }
-
-    func ghosttyGotoSplitShortcut(for direction: NavigationDirection) -> StoredShortcut? {
-        switch direction {
-        case .left: ghosttyGotoSplitLeftShortcut
-        case .right: ghosttyGotoSplitRightShortcut
-        case .up: ghosttyGotoSplitUpShortcut
-        case .down: ghosttyGotoSplitDownShortcut
-        }
-    }
-
-    func ghosttyGotoSplitShortcut(for route: GhosttyGotoSplitRoute) -> StoredShortcut? {
-        switch route {
-        case let .direction(direction):
-            ghosttyGotoSplitShortcut(for: direction)
-        case .previous:
-            ghosttyGotoSplitPreviousShortcut
-        case .next:
-            ghosttyGotoSplitNextShortcut
-        }
-    }
-
-    /// Ghostty's imported `goto_split` bindings are compatibility fallbacks, not
-    /// peers of cmux's live shortcut configuration. Any configured cmux action
-    /// that currently owns the stroke wins. Keeping this arbitration in one
-    /// place prevents cached Ghostty bindings from shadowing later handlers
-    /// after a Settings rebind.
-    func matchesGhosttyGotoSplitFallback(
-        event: NSEvent,
-        route: GhosttyGotoSplitRoute
-    ) -> Bool {
-        guard event.type == .keyDown,
-              let shortcut = ghosttyGotoSplitShortcut(for: route),
-              matchesRawGhosttyGotoSplitShortcut(event: event, shortcut: shortcut, route: route) else {
-            return false
-        }
-
-        return !KeyboardShortcutSettings.Action.allCases.contains { action in
-            liveConfiguredShortcut(action, owns: event)
-        }
-    }
-
-    private func matchesRawGhosttyGotoSplitShortcut(
-        event: NSEvent,
-        shortcut: StoredShortcut,
-        route: GhosttyGotoSplitRoute
-    ) -> Bool {
-        switch route {
-        case let .direction(direction):
-            let directionalKey = directionalArrowKey(for: direction)
-            return matchDirectionalShortcut(
-                event: event,
-                shortcut: shortcut,
-                arrowGlyph: directionalKey.glyph,
-                arrowKeyCode: directionalKey.keyCode
-            )
-        case .previous, .next:
-            guard !shortcut.hasChord else { return false }
-            return matchShortcutStroke(event: event, stroke: shortcut.firstStroke)
-        }
-    }
-
-    private func liveConfiguredShortcut(
-        _ action: KeyboardShortcutSettings.Action,
-        owns event: NSEvent
-    ) -> Bool {
-        if action.usesNumberedDigitMatching {
-            return routableNumberedConfiguredShortcutDigit(event: event, action: action) != nil
-        }
-
-        let directionalKey: (glyph: String, keyCode: UInt16)? = switch action {
-        case .focusLeft: directionalArrowKey(for: .left)
-        case .focusRight: directionalArrowKey(for: .right)
-        case .focusUp: directionalArrowKey(for: .up)
-        case .focusDown: directionalArrowKey(for: .down)
-        default: nil
-        }
-        if let directionalKey {
-            return matchConfiguredDirectionalShortcut(
-                event: event,
-                action: action,
-                arrowGlyph: directionalKey.glyph,
-                arrowKeyCode: directionalKey.keyCode
-            )
-        }
-        return matchConfiguredShortcut(event: event, action: action)
-    }
-
-    private func directionalArrowKey(
-        for direction: NavigationDirection
-    ) -> (glyph: String, keyCode: UInt16) {
-        switch direction {
-        case .left: ("←", 123)
-        case .right: ("→", 124)
-        case .up: ("↑", 126)
-        case .down: ("↓", 125)
-        }
     }
 }

@@ -245,31 +245,6 @@ extension CmuxEventBus {
         )
     }
 
-    func publishPaneCreated(
-        workspaceId: UUID,
-        paneId: UUID,
-        sourcePaneId: UUID?,
-        orientation: String,
-        surfaceId: UUID?,
-        origin: String
-    ) {
-        publish(
-            name: "pane.created",
-            category: "pane",
-            source: "workspace.lifecycle",
-            workspaceId: workspaceId.uuidString,
-            surfaceId: surfaceId?.uuidString,
-            paneId: paneId.uuidString,
-            payload: [
-                "pane_id": paneId.uuidString,
-                "source_pane_id": sourcePaneId?.uuidString ?? NSNull(),
-                "orientation": orientation,
-                "surface_id": surfaceId?.uuidString ?? NSNull(),
-                "origin": origin
-            ]
-        )
-    }
-
     func publishSurfaceCreated(
         workspaceId: UUID,
         surfaceId: UUID,
@@ -351,21 +326,6 @@ extension CmuxEventBus {
                 "surface_id": surfaceId.uuidString,
                 "pane_id": paneId?.uuidString ?? NSNull(),
                 "kind": kind ?? NSNull(),
-                "origin": origin
-            ]
-        )
-    }
-
-    func publishPaneClosed(workspaceId: UUID, paneId: UUID, closedSurfaceIds: [UUID], origin: String) {
-        publish(
-            name: "pane.closed",
-            category: "pane",
-            source: "workspace.lifecycle",
-            workspaceId: workspaceId.uuidString,
-            paneId: paneId.uuidString,
-            payload: [
-                "pane_id": paneId.uuidString,
-                "closed_surface_ids": closedSurfaceIds.map(\.uuidString),
                 "origin": origin
             ]
         )

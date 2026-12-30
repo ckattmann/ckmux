@@ -57,17 +57,8 @@ extension Workspace {
             return customPanel
         }
 
-        if let targetPane = preferredRightSideTargetPane(fromPanelId: panelId) {
-            return newCustomSidebarSurface(inPane: targetPane, name: name, focus: true)
-        }
-
         guard let sourcePaneId = paneId(forPanelId: panelId) else { return nil }
-        return splitPaneWithCustomSidebar(
-            targetPane: sourcePaneId,
-            orientation: .horizontal,
-            insertFirst: false,
-            name: name
-        )
+        return newCustomSidebarSurface(inPane: sourcePaneId, name: name, focus: true)
     }
 
     @discardableResult
@@ -126,68 +117,6 @@ extension Workspace {
             )
         }
 
-        return customPanel
-    }
-
-    @discardableResult
-    func splitPaneWithCustomSidebar(
-        targetPane paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        name rawName: String
-    ) -> CustomSidebarPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let fileURL = CmuxExtensionSidebarSelection.customSidebarFileURL(forName: name) else {
-            return nil
-        }
-        guard admitsSplitSpacePreflight(splitting: paneId, orientation: orientation) else { return nil }
-
-        let customPanel = CustomSidebarPanel(workspace: self, name: name, fileURL: fileURL)
-        panels[customPanel.id] = customPanel
-        panelTitles[customPanel.id] = customPanel.displayTitle
-
-        let newTab = Bonsplit.Tab(
-            title: customPanel.displayTitle,
-            icon: customPanel.displayIcon,
-            kind: SurfaceKind.customSidebar.rawValue,
-            isDirty: false,
-            isLoading: false,
-            isPinned: false
-        )
-        bindSurface(newTab.id, toPanelId: customPanel.id)
-        let previousHostedView = focusedTerminalInputTarget()?.panel.hostedView
-
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = false }
-        guard let newPaneId = bonsplitController.splitPane(
-            paneId,
-            orientation: orientation,
-            withTab: newTab,
-            insertFirst: insertFirst
-        ) else {
-            panels.removeValue(forKey: customPanel.id)
-            panelTitles.removeValue(forKey: customPanel.id)
-            removeSurfaceMapping(forSurfaceId: newTab.id)
-            customPanel.close()
-            return nil
-        }
-
-        bonsplitController.selectTab(newTab.id)
-        suppressReparentFocusUntilLayoutFollowUp(
-            previousHostedView,
-            reason: "workspace.customSidebarSplitReparent"
-        )
-        focusPanel(customPanel.id, previousHostedView: previousHostedView)
-        publishCmuxSplitCreated(
-            newPaneId,
-            sourcePaneId: paneId,
-            orientation: orientation,
-            surfaceId: customPanel.id,
-            kind: Self.cmuxEventSurfaceKind(customPanel),
-            origin: "custom_sidebar_split",
-            focused: true
-        )
         return customPanel
     }
 }

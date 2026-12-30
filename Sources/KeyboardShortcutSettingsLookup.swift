@@ -127,7 +127,7 @@ extension KeyboardShortcutSettings.Action {
 
     var usesNumberedDigitMatching: Bool {
         switch self {
-        case .selectSurfaceByNumber, .selectWorkspaceByNumber, .focusPaneByNumber:
+        case .selectSurfaceByNumber, .selectWorkspaceByNumber:
             return true
         default:
             return false

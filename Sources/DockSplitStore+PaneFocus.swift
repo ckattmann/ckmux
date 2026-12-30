@@ -194,16 +194,11 @@ extension DockSplitStore {
 
     func collapseToSingleEmptyPane() {
         guard let rootPane = bonsplitController.allPaneIds.first else { return }
-        for paneId in bonsplitController.allPaneIds where paneId != rootPane {
-            _ = bonsplitController.closePane(paneId)
-        }
         bonsplitController.focusPane(rootPane)
     }
 
     func paneIsRenderedInVisibleDock(_ paneId: PaneID) -> Bool {
-        guard isVisibleInUI else { return false }
-        guard let zoomedPaneId = bonsplitController.zoomedPaneId else { return true }
-        return zoomedPaneId == paneId
+        isVisibleInUI
     }
 
     func panelIsSelectedInVisibleDockPane(_ panelId: UUID) -> Bool {
@@ -215,18 +210,6 @@ extension DockSplitStore {
 
     func panelIsActiveInVisibleDockPane(_ panelId: UUID) -> Bool {
         panelIsSelectedInVisibleDockPane(panelId) && focusedPanelId == panelId
-    }
-
-    @discardableResult
-    func toggleDockPaneZoom(inPane paneId: PaneID) -> Bool {
-        guard bonsplitController.togglePaneZoom(inPane: paneId) else { return false }
-        focusPaneFromDockInteraction(
-            paneId,
-            window: NSApp.keyWindow ?? NSApp.mainWindow
-        )
-        applyVisibilityToAllPanels()
-        scheduleDockPortalReconcile(reason: "dock.zoom")
-        return true
     }
 
     func applyVisibilityToAllPanels() {
@@ -293,31 +276,6 @@ extension DockSplitStore {
         }
     }
 
-    func splitTabBarDividerDragDidBegin(_ controller: BonsplitController) {
-        TerminalWindowPortalRegistry.beginInteractiveGeometryResize(
-            owner: controller,
-            in: terminalResizeInteractionWindow()
-        )
-    }
-
-    func splitTabBarDividerDragDidEnd(_ controller: BonsplitController) {
-        TerminalWindowPortalRegistry.endInteractiveGeometryResize(owner: controller)
-    }
-
-    private func terminalResizeInteractionWindow() -> NSWindow? {
-        if let eventWindow = TerminalWindowPortalRegistry.pointerEventWindow() { return eventWindow }
-        if let hostedWindow = panels.values.lazy.compactMap({ panel in
-            (panel as? TerminalPanel)?.hostedView.window
-        }).first {
-            return hostedWindow
-        }
-        // Programmatic divider-session notifications (and deterministic tests)
-        // can arrive after the portal host has been detached but while the
-        // Dock still owns the active key window. Keep the resize transaction
-        // scoped to that current window instead of silently dropping it.
-        return NSApp.keyWindow ?? NSApp.mainWindow
-    }
-
     func splitTabBar(_ controller: BonsplitController, didSelectTab tab: Bonsplit.Tab, inPane pane: PaneID) {
         applyDockSelection(tabId: tab.id, inPane: pane)
     }
@@ -330,43 +288,6 @@ extension DockSplitStore {
         applyDockSelection(tabId: tab.id, inPane: pane)
     }
 
-    /// Mirrors `Workspace.splitTabBar(_:didSplitPane:…)` so the Dock's split
-    /// buttons (Split Right / Split Down) and drag-to-split behave like the main
-    /// split area. `splitPane` always creates an EMPTY new pane; without this the
-    /// Dock's `autoCloseEmptyPanes` config tears it down immediately, so a split
-    /// appeared to do nothing.
-    func splitTabBar(
-        _ controller: BonsplitController,
-        didSplitPane originalPane: PaneID,
-        newPane: PaneID,
-        orientation: SplitOrientation
-    ) {
-        synchronizeOwnedPaneIds(with: controller)
-        scheduleDockPortalReconcile(reason: "dock.splitPane")
-        // Programmatic splits (config seed, `newSplit`, cross-container transfer)
-        // seed their own new-pane tab, so don't auto-create another.
-        guard !isProgrammaticDockSplit else { return }
-
-        if !controller.tabs(inPane: newPane).isEmpty {
-            // Drag-to-split: an existing tab was dragged to a pane edge. Bonsplit
-            // may leave the source pane holding only a placeholder "Empty" tab —
-            // replace it with a real terminal so we never show a tabless pane.
-            repairPlaceholderOnlyDockPane(originalPane)
-            return
-        }
-
-        // Split button: the new pane is empty. Seed a terminal in it, matching
-        // the main area (which always seeds a terminal on a UI split).
-        let sourcePanelId = (controller.selectedTab(inPane: originalPane)?.id)
-            .flatMap { surfaceIdToPanelId[$0] }
-        _ = newSurfaceFromDockAffordance(
-            kind: .terminal,
-            inPane: newPane,
-            window: NSApp.keyWindow ?? NSApp.mainWindow,
-            sourcePanelId: sourcePanelId
-        )
-    }
-
     /// Mirrors `Workspace.splitTabBar(_:didMoveTab:…)`: keep the moved panel
     /// selected/focused in its destination pane and re-render it at the new
     /// geometry when a tab is dragged between Dock panes.
@@ -376,17 +297,7 @@ extension DockSplitStore {
         fromPane source: PaneID,
         toPane destination: PaneID
     ) {
-        // Bonsplit auto-closes an emptied source pane during a cross-pane move
-        // without emitting `didClosePane`, so this callback must reconcile the
-        // full ownership snapshot.
         synchronizeOwnedPaneIds(with: controller)
-        // Some Bonsplit paths retain an emptied source pane when a programmatic
-        // move completes. Keep Dock ownership aligned with the visible split
-        // tree by closing that pane explicitly once the move has landed.
-        if controller.tabs(inPane: source).isEmpty,
-           controller.allPaneIds.contains(source) {
-            _ = controller.closePane(source)
-        }
         let movedPanel = panel(for: tab.id)
         (movedPanel as? TerminalPanel)?.recordPortalHostOwnershipChange()
         if let movedPanel {

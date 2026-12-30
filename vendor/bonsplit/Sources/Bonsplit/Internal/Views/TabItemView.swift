@@ -316,7 +316,6 @@ struct TabItemView: View {
     /// Owned by the tab strip so hover follows the pointer when tabs move
     /// under it (see `TabBarView.hoveredTabId`).
     let isHovered: Bool
-    let showsZoomIndicator: Bool
     let appearance: BonsplitConfiguration.Appearance
     /// When true, the tab drops its fixed maximum width and grows to fill the slack
     /// the enclosing tab strip distributes (see ``BonsplitConfiguration/Appearance/tabWidthMode``).
@@ -340,12 +339,10 @@ struct TabItemView: View {
     let forkConversationAvailabilityRefreshHandler: @MainActor () async -> Void
     let onSelect: () -> Void
     let onClose: (TabCloseRequestSource) -> Void
-    let onZoomToggle: () -> Void
     let onContextAction: (TabContextAction) -> Void
     let onMoveDestination: (String) -> Void
 
     @State private var closeButtonPointerInside = false
-    @State private var isZoomHovered = false
     @State private var isAudioHovered = false
     @State private var isPresenceHovered = false
     @State private var showGlobeFallback = true
@@ -428,11 +425,6 @@ struct TabItemView: View {
         .onTapGesture {
             onSelect()
         }
-        .simultaneousGesture(
-            TapGesture(count: 2).onEnded {
-                onZoomToggle()
-            }
-        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(tab.title)
         // The close button is only built while selected or hovered and is
@@ -736,38 +728,6 @@ struct TabItemView: View {
                     .saturation(saturation)
                     .safeHelp(audioLabel)
                     .accessibilityLabel(audioLabel)
-                    .tabBarButtonAnimationsDisabled()
-                }
-
-                if showsZoomIndicator {
-                    Button {
-                        onZoomToggle()
-                    } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: accessoryFontSize, weight: .semibold))
-                            .foregroundStyle(
-                                isZoomHovered
-                                    ? TabBarColors.activeText(for: appearance)
-                                    : TabBarColors.inactiveText(for: appearance)
-                            )
-                            .frame(width: accessorySlotSize, height: accessorySlotSize)
-                            .background(
-                                Circle()
-                                    .fill(
-                                        isZoomHovered
-                                            ? TabBarColors.hoveredTabBackground(for: appearance)
-                                            : .clear
-                                    )
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .onHover { hovering in
-                        withTransaction(Transaction(animation: nil)) {
-                            isZoomHovered = hovering
-                        }
-                    }
-                    .saturation(saturation)
-                    .accessibilityLabel("Exit zoom")
                     .tabBarButtonAnimationsDisabled()
                 }
             }
@@ -1127,7 +1087,6 @@ struct TabItemView: View {
         if tab.showsRemoteIndicator {
             parts.append(BonsplitResourceBundle.localizedString(forKey: "tabContext.remoteConnectedAccessibility", defaultValue: "Connected over SSH"))
         }
-        if showsZoomIndicator { parts.append("Zoomed") }
         return parts.joined(separator: ", ")
     }
 
@@ -1802,21 +1761,6 @@ enum TabContextMenuBuilder {
 
     private static func forkConversationDefaultTitle(for action: TabContextAction) -> String {
         switch action {
-        case .forkConversationLeft:
-            return localized(
-                "tabContext.forkConversation.default.left",
-                defaultValue: "Fork Conversation to the Left"
-            )
-        case .forkConversationTop:
-            return localized(
-                "tabContext.forkConversation.default.top",
-                defaultValue: "Fork Conversation to the Top"
-            )
-        case .forkConversationBottom:
-            return localized(
-                "tabContext.forkConversation.default.bottom",
-                defaultValue: "Fork Conversation to the Bottom"
-            )
         case .forkConversationNewTab:
             return localized(
                 "tabContext.forkConversation.default.newTab",
@@ -1827,11 +1771,10 @@ enum TabContextMenuBuilder {
                 "tabContext.forkConversation.default.newWorkspace",
                 defaultValue: "Fork Conversation to New Workspace"
             )
-        case .forkConversationRight,
-             .forkConversation:
+        case .forkConversation:
             return localized(
-                "tabContext.forkConversation.default.right",
-                defaultValue: "Fork Conversation to the Right"
+                "tabContext.forkConversation.default.newTab",
+                defaultValue: "Fork Conversation to New Tab"
             )
         case .rename,
              .clearName,
@@ -1842,14 +1785,11 @@ enum TabContextMenuBuilder {
              .closeOthers,
              .move,
              .moveToNewWorkspace,
-             .moveToLeftPane,
-             .moveToRightPane,
              .newTerminalToRight,
              .toggleAudioMute,
              .togglePin,
              .markAsRead,
              .markAsUnread,
-             .toggleZoom,
              .toggleFullWidthTab,
              .disconnectRemote,
              .sizeToMyWindow,
@@ -1862,8 +1802,8 @@ enum TabContextMenuBuilder {
              .disconnectOtherClients:
             assertionFailure("Non-fork action cannot be the default fork destination: \(action)")
             return localized(
-                "tabContext.forkConversation.default.right",
-                defaultValue: "Fork Conversation to the Right"
+                "tabContext.forkConversation.default.newTab",
+                defaultValue: "Fork Conversation to New Tab"
             )
         }
     }

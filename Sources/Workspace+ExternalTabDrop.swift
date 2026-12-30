@@ -14,7 +14,6 @@ extension Workspace {
 
         let targetPane: PaneID
         let targetIndex: Int?
-        let splitTarget: (orientation: SplitOrientation, insertFirst: Bool)?
 #if DEBUG
         let destinationLabel: String
 #endif
@@ -23,16 +22,8 @@ extension Workspace {
         case .insert(let paneId, let index):
             targetPane = paneId
             targetIndex = index
-            splitTarget = nil
 #if DEBUG
             destinationLabel = "insert pane=\(paneId.id.uuidString.prefix(5)) index=\(index.map(String.init) ?? "nil")"
-#endif
-        case .split(let paneId, let orientation, let insertFirst):
-            targetPane = paneId
-            targetIndex = nil
-            splitTarget = (orientation, insertFirst)
-#if DEBUG
-            destinationLabel = "split pane=\(paneId.id.uuidString.prefix(5)) orientation=\(orientation.rawValue) insertFirst=\(insertFirst ? 1 : 0)"
 #endif
         }
 
@@ -47,7 +38,6 @@ extension Workspace {
             toWorkspace: id,
             targetPane: targetPane,
             targetIndex: targetIndex,
-            splitTarget: splitTarget,
             focus: true,
             focusWindow: true
         )

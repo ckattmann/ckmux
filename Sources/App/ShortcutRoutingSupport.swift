@@ -598,16 +598,6 @@ func browserZoomShortcutKeyCandidates(
     return keys
 }
 
-func shouldSuppressSplitShortcutForTransientTerminalFocusInputs(
-    firstResponderIsWindow: Bool,
-    hostedSize: CGSize,
-    hostedHiddenInHierarchy: Bool,
-    hostedAttachedToWindow: Bool
-) -> Bool {
-    guard firstResponderIsWindow else { return false }
-    let tinyGeometry = hostedSize.width <= 1 || hostedSize.height <= 1
-    return tinyGeometry || hostedHiddenInHierarchy || !hostedAttachedToWindow
-}
 func focusedTerminalKeyRepairNeeded(
     responderIsWindow: Bool,
     responderHasViableKeyRoutingOwner: Bool,

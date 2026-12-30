@@ -3,7 +3,7 @@ public import Foundation
 /// The sidebar-domain slice of the control-command seam (a constituent of the
 /// ``ControlCommandContext`` umbrella): live app reach for the v1 sidebar
 /// metadata commands (`set_status` … `sidebar_state`), the v1 bonsplit pane
-/// commands (`list_panes` … `new_pane`), and the v1 misc surface ops
+/// commands (`list_panes` … `focus_surface_by_panel`), and the v1 misc surface ops
 /// (`reload_config` / `refresh_surfaces` / `surface_health` / `close_surface`
 /// / `new_surface`).
 ///
@@ -303,32 +303,6 @@ public protocol ControlSidebarContext: AnyObject {
 
     /// Focuses a surface by panel UUID (`focus_surface_by_panel`).
     func controlSidebarFocusSurfaceByPanel(panelID: UUID) -> Bool
-
-    /// Refreshes the `kind:N` handle registry from live app state (the legacy
-    /// `v2RefreshKnownRefs` pre-pass of `drag_surface_to_split`).
-    func controlSidebarRefreshKnownRefs()
-
-    /// Forwards a stable-ref `drag_surface_to_split` to the shared app-side
-    /// `v2SurfaceSplitOff` body.
-    func controlSidebarSplitOffSurface(surfaceID: UUID, directionRawValue: String) -> ControlSidebarSplitOffOutcome
-
-    /// Runs the `drag_surface_to_split` fallback (selected-workspace surface
-    /// argument resolution + bonsplit move).
-    func controlSidebarDragSurfaceToSplit(
-        surfaceArg: String,
-        orientationIsHorizontal: Bool,
-        insertFirst: Bool
-    ) -> ControlSidebarDragToSplitResolution
-
-    /// Creates a `new_pane` split off the focused panel (focus allowance is
-    /// read app-side from the active socket-command policy, as the original
-    /// did). Terminal splits on a remote tmux mirror workspace are routed to
-    /// the remote instead of created locally — the resolution distinguishes
-    /// that from failure.
-    func controlSidebarCreatePaneSplit(
-        orientationIsHorizontal: Bool,
-        insertFirst: Bool
-    ) -> ControlSidebarPaneSplitResolution
 
     /// Creates a `new_surface` in a pane (UUID-or-index argument, focused
     /// pane otherwise).

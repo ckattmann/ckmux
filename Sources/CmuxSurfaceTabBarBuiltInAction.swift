@@ -97,14 +97,11 @@ enum CmuxSurfaceTabBarBuiltInAction: String, Codable, Sendable, CaseIterable, Ha
     var bonsplitAction: BonsplitConfiguration.SplitActionButton.Action? {
         switch self {
         case .newWorkspace, .newAgentChat, .newBrowser, .newSimulator,
+             .splitRight, .splitDown,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen:
             return nil
         case .newTerminal:
             return .newTerminal
-        case .splitRight:
-            return .splitRight
-        case .splitDown:
-            return .splitDown
         }
     }
 }
@@ -119,9 +116,7 @@ extension CmuxSurfaceTabBarBuiltInAction {
         switch self {
         case .newWorkspace: return .newTab
         case .newTerminal: return .newSurface
-        case .splitRight: return .splitRight
-        case .splitDown: return .splitDown
-        case .newAgentChat, .newBrowser, .newSimulator,
+        case .newAgentChat, .newBrowser, .newSimulator, .splitRight, .splitDown,
              .copyWorkingDirectory, .copyProjectRoot, .copyScreen: return nil
         }
     }

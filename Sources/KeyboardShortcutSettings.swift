@@ -123,9 +123,6 @@ enum KeyboardShortcutSettings {
         case nextSurface
         case prevSurface
         case moveSurfaceLeft, moveSurfaceRight
-        case moveSurfaceToPreviousPane, moveSurfaceToNextPane
-        case moveSurfaceToPaneLeft, moveSurfaceToPaneRight
-        case moveSurfaceToPaneUp, moveSurfaceToPaneDown
         case selectSurfaceByNumber
         case nextSidebarTab
         case prevSidebarTab
@@ -158,21 +155,9 @@ enum KeyboardShortcutSettings {
         case sizeTerminalToMyWindow
         case clearScreenKeepScrollback
         // Panes / splits
-        case focusLeft
-        case focusRight
-        case focusUp
-        case focusDown
-        case focusPreviousPane
-        case focusNextPane, focusPaneByNumber
-        case splitRight, splitDown, toggleSplitZoom, newPaneAutoLayout
         case increaseWorkspaceTerminalFontSize
         case decreaseWorkspaceTerminalFontSize
         case resetWorkspaceTerminalFontSize
-        case equalizeSplits
-        case resizePaneLeft = "resize-pane-left"
-        case resizePaneRight = "resize-pane-right"
-        case resizePaneUp = "resize-pane-up"
-        case resizePaneDown = "resize-pane-down"
 
         // Canvas layout
         case toggleCanvasLayout
@@ -268,12 +253,6 @@ enum KeyboardShortcutSettings {
             case .prevSurface: return String(localized: "shortcut.previousSurface.label", defaultValue: "Previous Surface")
             case .moveSurfaceLeft: return String(localized: "shortcut.moveSurfaceLeft.label", defaultValue: "Reorder Surface Left")
             case .moveSurfaceRight: return String(localized: "shortcut.moveSurfaceRight.label", defaultValue: "Reorder Surface Right")
-            case .moveSurfaceToPreviousPane: return SurfacePaneMovement.previous.title
-            case .moveSurfaceToNextPane: return SurfacePaneMovement.next.title
-            case .moveSurfaceToPaneLeft: return SurfacePaneMovement.left.title
-            case .moveSurfaceToPaneRight: return SurfacePaneMovement.right.title
-            case .moveSurfaceToPaneUp: return SurfacePaneMovement.up.title
-            case .moveSurfaceToPaneDown: return SurfacePaneMovement.down.title
             case .selectSurfaceByNumber: return String(localized: "shortcut.selectSurfaceByNumber.label", defaultValue: "Select Surface 1…9")
             case .nextSidebarTab: return String(localized: "shortcut.nextWorkspace.label", defaultValue: "Next Workspace")
             case .prevSidebarTab: return String(localized: "shortcut.previousWorkspace.label", defaultValue: "Previous Workspace")
@@ -308,17 +287,6 @@ enum KeyboardShortcutSettings {
             case .pasteLastScreenshot: return String(localized: "shortcut.pasteLastScreenshot.label", defaultValue: "Paste Last Screenshot")
             case .sizeTerminalToMyWindow: return String(localized: "shortcut.sizeTerminalToMyWindow.label", defaultValue: "Size Terminal to My Window")
             case .clearScreenKeepScrollback: return String(localized: "shortcut.clearScreenKeepScrollback.label", defaultValue: "Clear Screen (Keep Scrollback)")
-            case .focusLeft: return String(localized: "shortcut.focusPaneLeft.label", defaultValue: "Focus Pane Left")
-            case .focusRight: return String(localized: "shortcut.focusPaneRight.label", defaultValue: "Focus Pane Right")
-            case .focusUp: return String(localized: "shortcut.focusPaneUp.label", defaultValue: "Focus Pane Up")
-            case .focusDown: return String(localized: "shortcut.focusPaneDown.label", defaultValue: "Focus Pane Down")
-            case .focusPreviousPane: return String(localized: "shortcut.focusPreviousPane.label", defaultValue: "Focus Previous Pane")
-            case .focusNextPane: return String(localized: "shortcut.focusNextPane.label", defaultValue: "Focus Next Pane")
-            case .focusPaneByNumber: return String(localized: "shortcut.focusPaneByNumber.label", defaultValue: "Focus Pane 1…9")
-            case .splitRight: return String(localized: "shortcut.splitRight.label", defaultValue: "Split Right")
-            case .splitDown: return String(localized: "shortcut.splitDown.label", defaultValue: "Split Down")
-            case .newPaneAutoLayout: return String(localized: "shortcut.newPaneAutoLayout.label", defaultValue: "New Pane (Auto Layout)")
-            case .toggleSplitZoom: return String(localized: "shortcut.togglePaneZoom.label", defaultValue: "Toggle Pane Zoom")
             case .increaseWorkspaceTerminalFontSize:
                 return String(
                     localized: "shortcut.increaseWorkspaceTerminalFontSize.label",
@@ -334,11 +302,6 @@ enum KeyboardShortcutSettings {
                     localized: "shortcut.resetWorkspaceTerminalFontSize.label",
                     defaultValue: "Reset Font Size for Workspace Terminals"
                 )
-            case .equalizeSplits: return String(localized: "shortcut.equalizeSplits.label", defaultValue: "Equalize Splits")
-            case .resizePaneLeft: return String(localized: "shortcut.resizePaneLeft.label", defaultValue: "Resize Pane Left")
-            case .resizePaneRight: return String(localized: "shortcut.resizePaneRight.label", defaultValue: "Resize Pane Right")
-            case .resizePaneUp: return String(localized: "shortcut.resizePaneUp.label", defaultValue: "Resize Pane Up")
-            case .resizePaneDown: return String(localized: "shortcut.resizePaneDown.label", defaultValue: "Resize Pane Down")
             case .toggleCanvasLayout: return String(localized: "shortcut.toggleCanvasLayout.label", defaultValue: "Toggle Canvas Layout")
             case .canvasRevealFocusedPane: return String(localized: "shortcut.canvasRevealFocusedPane.label", defaultValue: "Canvas: Reveal Focused Pane")
             case .canvasOverview: return String(localized: "shortcut.canvasOverview.label", defaultValue: "Canvas: Toggle Overview")
@@ -517,37 +480,17 @@ enum KeyboardShortcutSettings {
                 return .unbound
             case .reopenClosedBrowserPanel:
                 return StoredShortcut(key: "t", command: true, shift: true, option: false, control: false)
-            case .focusLeft:
-                return StoredShortcut(key: "←", command: true, shift: false, option: true, control: false)
-            case .focusRight:
-                return StoredShortcut(key: "→", command: true, shift: false, option: true, control: false)
-            case .focusUp:
-                return StoredShortcut(key: "↑", command: true, shift: false, option: true, control: false)
-            case .focusDown:
-                return StoredShortcut(key: "↓", command: true, shift: false, option: true, control: false)
             // Unbound by default: Ghostty's goto_split:previous/next mirror still
             // cycles panes on the terminal-config keys when Focus Back/Forward do
             // not claim them; these entries exist so pane cycling stays rebindable
             // now that ⌘[ / ⌘] reach global focus history.
-            case .focusPreviousPane, .focusNextPane:
-                return .unbound
             // Unbound by default (added without a call; people bind it).
-            case .focusPaneByNumber: return .unbound
-            case .splitRight: return StoredShortcut(key: "d", command: true, shift: false, option: false, control: false)
-            case .splitDown: return StoredShortcut(key: "d", command: true, shift: true, option: false, control: false)
-            case .newPaneAutoLayout: return StoredShortcut(key: "n", command: true, shift: false, option: false, control: true)
-            case .toggleSplitZoom: return StoredShortcut(key: "\r", command: true, shift: true, option: false, control: false)
             case .increaseWorkspaceTerminalFontSize:
                 return StoredShortcut(key: "=", command: true, shift: false, option: false, control: true)
             case .decreaseWorkspaceTerminalFontSize:
                 return StoredShortcut(key: "-", command: true, shift: false, option: false, control: true)
             case .resetWorkspaceTerminalFontSize:
                 return StoredShortcut(key: "0", command: true, shift: false, option: false, control: true)
-            case .equalizeSplits: return StoredShortcut(key: "=", command: true, shift: true, option: false, control: true)
-            case .resizePaneLeft: return StoredShortcut(key: "h", command: false, shift: true, option: false, control: true)
-            case .resizePaneRight: return StoredShortcut(key: "l", command: false, shift: true, option: false, control: true)
-            case .resizePaneUp: return StoredShortcut(key: "k", command: false, shift: true, option: false, control: true)
-            case .resizePaneDown: return StoredShortcut(key: "j", command: false, shift: true, option: false, control: true)
             case .toggleCanvasLayout:
                 return StoredShortcut(key: "c", command: true, shift: false, option: false, control: true)
             case .canvasRevealFocusedPane:
@@ -579,18 +522,6 @@ enum KeyboardShortcutSettings {
                 return StoredShortcut(key: "[", command: true, shift: true, option: false, control: false)
             case .moveSurfaceLeft: return StoredShortcut(key: "[", command: true, shift: true, option: true, control: false)
             case .moveSurfaceRight: return StoredShortcut(key: "]", command: true, shift: true, option: true, control: false)
-            case .moveSurfaceToPreviousPane:
-                return StoredShortcut(key: "[", command: true, shift: true, option: false, control: true)
-            case .moveSurfaceToNextPane:
-                return StoredShortcut(key: "]", command: true, shift: true, option: false, control: true)
-            case .moveSurfaceToPaneLeft:
-                return StoredShortcut(key: "←", command: true, shift: true, option: true, control: false)
-            case .moveSurfaceToPaneRight:
-                return StoredShortcut(key: "→", command: true, shift: true, option: true, control: false)
-            case .moveSurfaceToPaneUp:
-                return StoredShortcut(key: "↑", command: true, shift: true, option: true, control: false)
-            case .moveSurfaceToPaneDown:
-                return StoredShortcut(key: "↓", command: true, shift: true, option: true, control: false)
             case .selectSurfaceByNumber:
                 return StoredShortcut(key: "1", command: false, shift: false, option: false, control: true)
             case .newSurface:
@@ -780,7 +711,7 @@ enum KeyboardShortcutSettings {
                 )
             case .globalSearch:
                 return .accepted(shortcut)
-            case .selectSurfaceByNumber, .selectWorkspaceByNumber, .focusPaneByNumber:
+            case .selectSurfaceByNumber, .selectWorkspaceByNumber:
                 return resolvedNumberedDigitShortcut(shortcut)
             default:
                 return .accepted(shortcut)

@@ -2298,7 +2298,6 @@ struct ContentView: View {
         }
 
         sidebarSelectionState.selection = .tabs
-        workspace.clearSplitZoom()
         _ = workspace.openOrFocusRightSidebarToolSurface(inPane: paneId, mode: mode, focus: true)
     }
 
@@ -5139,7 +5138,7 @@ struct ContentView: View {
 
     nonisolated static func commandPaletteForkPriorityBoost(commandId: String, query: String) -> Int {
         guard CommandPaletteFuzzyMatcher.normalizeForSearch(query) == "fork",
-              commandId == "palette.forkAgentConversationRight" else {
+              commandId == "palette.forkAgentConversationNewTab" else {
             return 0
         }
         return 10_000
@@ -6958,11 +6957,6 @@ struct ContentView: View {
                 !workspace.sidebarPullRequestsInDisplayOrder().isEmpty
             )
             snapshot.setBool(
-                CommandPaletteContextKeys.workspaceHasSplits,
-                (focusedDock?.bonsplitController.allPaneIds.count
-                    ?? workspace.bonsplitController.allPaneIds.count) > 1
-            )
-            snapshot.setBool(
                 CommandPaletteContextKeys.workspaceCanvasLayout,
                 workspace.layoutMode == .canvas
             )
@@ -7058,33 +7052,12 @@ struct ContentView: View {
         "palette.browserZoomReset",
         "palette.copyPaneID",
         "palette.copyPaneLink",
-        "palette.equalizeSplits",
-        "palette.focusNextPane",
-        "palette.focusPaneDown",
-        "palette.focusPaneLeft",
-        "palette.focusPaneRight",
-        "palette.focusPaneUp",
-        "palette.focusPreviousPane",
-        "palette.moveSurfaceToNextPane",
-        "palette.moveSurfaceToPaneDown",
-        "palette.moveSurfaceToPaneLeft",
-        "palette.moveSurfaceToPaneRight",
-        "palette.moveSurfaceToPaneUp",
-        "palette.moveSurfaceToPreviousPane",
-        "palette.newPaneAutoLayout",
         "palette.newSimulatorPane",
         "palette.openFilesPane",
         "palette.openFindPane",
         "palette.openVaultPane",
         "palette.openWorkspaceTodoPane",
-        "palette.reopenClosedBrowserTab",
-        "palette.resizePaneDown",
-        "palette.resizePaneLeft",
-        "palette.resizePaneRight",
-        "palette.resizePaneUp",
-        "palette.terminalSplitDown",
-        "palette.terminalSplitRight",
-        "palette.toggleSplitZoom"
+        "palette.reopenClosedBrowserTab"
     ]
 
     private func commandPaletteCommandContributions() -> [CommandPaletteCommandContribution] {
@@ -7924,63 +7897,6 @@ struct ContentView: View {
         contributions.append(contentsOf: Self.commandPaletteAgentMessagesContributions(subtitle: terminalPanelSubtitle))
         contributions.append(
             CommandPaletteCommandContribution(
-                commandId: "palette.terminalSplitRight",
-                title: constant(String(localized: "command.terminalSplitRight.title", defaultValue: "Split Right")),
-                subtitle: constant(String(localized: "command.terminalSplitRight.subtitle", defaultValue: "Terminal Layout")),
-                keywords: ["terminal", "split", "right"],
-                when: { $0.bool(CommandPaletteContextKeys.panelIsTerminal) }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.forkAgentConversationRight",
-                title: constant(String(localized: "command.forkAgentConversationRight.title", defaultValue: "Fork Conversation to the Right")),
-                subtitle: terminalPanelSubtitle,
-                keywords: ["terminal", "agent", "fork", "conversation", "session", "claude", "codex", "opencode", "right", "split"],
-                when: {
-                    $0.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    $0.bool(CommandPaletteContextKeys.panelHasForkableAgent)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.forkAgentConversationLeft",
-                title: constant(String(localized: "command.forkAgentConversationLeft.title", defaultValue: "Fork Conversation to the Left")),
-                subtitle: terminalPanelSubtitle,
-                keywords: ["terminal", "agent", "fork", "conversation", "session", "claude", "codex", "opencode", "left", "split"],
-                when: {
-                    $0.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    $0.bool(CommandPaletteContextKeys.panelHasForkableAgent)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.forkAgentConversationTop",
-                title: constant(String(localized: "command.forkAgentConversationTop.title", defaultValue: "Fork Conversation to the Top")),
-                subtitle: terminalPanelSubtitle,
-                keywords: ["terminal", "agent", "fork", "conversation", "session", "claude", "codex", "opencode", "top", "up", "above", "split"],
-                when: {
-                    $0.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    $0.bool(CommandPaletteContextKeys.panelHasForkableAgent)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.forkAgentConversationBottom",
-                title: constant(String(localized: "command.forkAgentConversationBottom.title", defaultValue: "Fork Conversation to the Bottom")),
-                subtitle: terminalPanelSubtitle,
-                keywords: ["terminal", "agent", "fork", "conversation", "session", "claude", "codex", "opencode", "bottom", "down", "below", "split"],
-                when: {
-                    $0.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    $0.bool(CommandPaletteContextKeys.panelHasForkableAgent)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
                 commandId: "palette.forkAgentConversationNewTab",
                 title: constant(String(localized: "command.forkAgentConversationNewTab.title", defaultValue: "Fork Conversation to New Tab")),
                 subtitle: terminalPanelSubtitle,
@@ -8003,15 +7919,6 @@ struct ContentView: View {
                 }
             )
         )
-        contributions.append(
-            CommandPaletteCommandContribution(
-                commandId: "palette.terminalSplitDown",
-                title: constant(String(localized: "command.terminalSplitDown.title", defaultValue: "Split Down")),
-                subtitle: constant(String(localized: "command.terminalSplitDown.subtitle", defaultValue: "Terminal Layout")),
-                keywords: ["terminal", "split", "down"],
-                when: { $0.bool(CommandPaletteContextKeys.panelIsTerminal) }
-            )
-        )
         for copyAction in [
             CmuxSurfaceTabBarBuiltInAction.copyWorkingDirectory,
             .copyProjectRoot,
@@ -8030,18 +7937,6 @@ struct ContentView: View {
         }
         contributions.append(
             CommandPaletteCommandContribution(
-                commandId: "palette.toggleSplitZoom",
-                title: constant(String(localized: "command.toggleSplitZoom.title", defaultValue: "Toggle Pane Zoom")),
-                subtitle: constant(String(localized: "command.toggleSplitZoom.subtitle", defaultValue: "Terminal Layout")),
-                keywords: ["terminal", "pane", "split", "zoom", "maximize"],
-                when: { context in
-                    context.bool(CommandPaletteContextKeys.panelIsTerminal) &&
-                    context.bool(CommandPaletteContextKeys.workspaceHasSplits)
-                }
-            )
-        )
-        contributions.append(
-            CommandPaletteCommandContribution(
                 commandId: "palette.toggleFullWidthTab",
                 title: constant(String(localized: "command.toggleFullWidthTab.title", defaultValue: "Toggle Full Width Tab")),
                 subtitle: constant(String(localized: "command.toggleSplitZoom.subtitle", defaultValue: "Terminal Layout")),
@@ -8052,7 +7947,6 @@ struct ContentView: View {
                 }
             )
         )
-        contributions.append(contentsOf: paneSizingContributions(subtitle: workspaceSubtitle))
         contributions.append(
             contentsOf: Self.commandPaletteShortcutParityContributions(
                 workspaceSubtitle: workspaceSubtitle,
@@ -8496,10 +8390,7 @@ struct ContentView: View {
                 NSSound.beep()
             }
         }
-        registerSurfaceNavigationCommandHandlers(
-            &registry,
-            dock: nil
-        ) { observedWindow }
+        registerSurfaceNavigationCommandHandlers(&registry, dock: nil)
         registry.register(commandId: "palette.openWorkspacePullRequests") {
             DispatchQueue.main.async {
             }
@@ -8612,33 +8503,11 @@ struct ContentView: View {
                 NSSound.beep()
             }
         }
-        registry.register(commandId: "palette.terminalSplitRight") {
-            if !executeConfiguredAction(id: CmuxSurfaceTabBarBuiltInAction.splitRight.configID) {
-                tabManager.createSplit(direction: .right)
-            }
-        }
-        registry.register(commandId: "palette.forkAgentConversationRight") {
-            forkFocusedAgentConversationRight()
-        }
-        registry.register(commandId: "palette.forkAgentConversationLeft") {
-            forkFocusedAgentConversationLeft()
-        }
-        registry.register(commandId: "palette.forkAgentConversationTop") {
-            forkFocusedAgentConversationTop()
-        }
-        registry.register(commandId: "palette.forkAgentConversationBottom") {
-            forkFocusedAgentConversationBottom()
-        }
         registry.register(commandId: "palette.forkAgentConversationNewTab") {
             forkFocusedAgentConversationToNewTab()
         }
         registry.register(commandId: "palette.forkAgentConversationNewWorkspace") {
             forkFocusedAgentConversationToNewWorkspace()
-        }
-        registry.register(commandId: "palette.terminalSplitDown") {
-            if !executeConfiguredAction(id: CmuxSurfaceTabBarBuiltInAction.splitDown.configID) {
-                tabManager.createSplit(direction: .down)
-            }
         }
         for copyAction in [
             CmuxSurfaceTabBarBuiltInAction.copyWorkingDirectory,
@@ -8656,24 +8525,11 @@ struct ContentView: View {
                 }
             }
         }
-        registry.register(commandId: "palette.toggleSplitZoom") {
-            if !tabManager.toggleFocusedSplitZoom() {
-                NSSound.beep()
-            }
-        }
         registry.register(commandId: "palette.toggleFullWidthTab") {
             if !tabManager.toggleFocusedFullWidthTab() {
                 NSSound.beep()
             }
         }
-        registry.register(commandId: "palette.equalizeSplits") {
-            if let workspace = tabManager.selectedWorkspace, !tabManager.equalizeSplits(tabId: workspace.id) {
-#if DEBUG
-                cmuxDebugLog("palette.equalizeSplits result=noSplitOrFailed workspaceId=\(workspace.id)")
-#endif
-            }
-        }
-        registerPaneResizeHandlers(&registry) { observedWindow ?? NSApp.keyWindow ?? NSApp.mainWindow }
 
         for issue in cmuxConfigStore.configurationIssues {
             let captured = issue
@@ -12164,35 +12020,11 @@ struct VerticalTabsSidebar: View, Equatable {
             tabManager.closePanelWithConfirmation(tabId: workspaceId, surfaceId: surfaceId)
             return .accepted
 
-        case .splitTerminal(let workspaceId, let surfaceId, let direction):
-            let outcome = splitDirection(from: direction).map { tabManager.createSplitOutcome(tabId: workspaceId, surfaceId: surfaceId, direction: $0) }
-            if case .noSpace? = outcome {
-                return .rejected(String(localized: "sidebar.extensions.action.noSpaceForPane", defaultValue: "No space for new pane"))
-            }
-            guard let outcome, outcome.isAccepted else {
-                return .rejected(String(localized: "sidebar.extensions.action.surfaceCreateRejected", defaultValue: "Surface could not be created"))
-            }
-            return CmuxSidebarActionResult(accepted: true, message: outcome.panel?.id.uuidString)
-
-        case .splitBrowser(let workspaceId, let surfaceId, let direction, let urlString):
-            let validatedURL = cmuxSidebarExtensionOptionalHTTPURL(from: urlString)
-            guard validatedURL.accepted else {
-                return .rejected(String(localized: "sidebar.extensions.action.urlRejected", defaultValue: "URL could not be opened"))
-            }
-            guard let splitDirection = splitDirection(from: direction),
-                  let tab = tabManager.tabs.first(where: { $0.id == workspaceId }),
-                  tab.panels[surfaceId] != nil else {
-                return .rejected(String(localized: "sidebar.extensions.action.surfaceCreateRejected", defaultValue: "Surface could not be created"))
-            }
-            tabManager.selectWorkspace(tab)
-            tab.focusPanel(surfaceId)
+        case .splitTerminal, .splitBrowser:
             return .rejected(String(localized: "sidebar.extensions.action.surfaceCreateRejected", defaultValue: "Surface could not be created"))
 
-        case .toggleSurfaceZoom(let workspaceId, let surfaceId):
-            guard tabManager.toggleSplitZoom(tabId: workspaceId, surfaceId: surfaceId) else {
-                return .rejected(String(localized: "sidebar.extensions.action.surfaceNotFound", defaultValue: "Surface not found"))
-            }
-            return .accepted
+        case .toggleSurfaceZoom:
+            return .rejected(String(localized: "sidebar.extensions.action.surfaceNotFound", defaultValue: "Surface not found"))
 
         case .openURL(let urlString):
             guard let url = cmuxSidebarExtensionRequiredHTTPURL(from: urlString),
@@ -12225,19 +12057,6 @@ struct VerticalTabsSidebar: View, Equatable {
             return nil
         }
         return url
-    }
-
-    private func splitDirection(from direction: CmuxSidebarSplitDirection) -> SplitDirection? {
-        switch direction {
-        case .left:
-            return .left
-        case .right:
-            return .right
-        case .up:
-            return .up
-        case .down:
-            return .down
-        }
     }
 
     private func extensionSidebarSnapshot(

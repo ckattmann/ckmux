@@ -2,9 +2,9 @@ public import Foundation
 public import Observation
 public import Bonsplit
 
-/// The per-workspace split-layout sub-model: owns the split/detach
+/// The per-workspace layout sub-model: owns the detach
 /// choreography state the legacy `Workspace` god object kept as loose
-/// stored properties (`isProgrammaticSplit`, `detachingTabIds`,
+/// stored properties (`detachingTabIds`,
 /// `pendingDetachedSurfaces`, `activeDetachCloseTransactions`). The split
 /// tree itself lives in `BonsplitController`; this model owns the
 /// workspace-side bookkeeping around it.
@@ -17,11 +17,6 @@ public import Bonsplit
 @MainActor
 @Observable
 public final class SplitLayoutModel<Transfer> {
-    /// True while a programmatic split is in flight, suppressing
-    /// auto-creation in the `didSplitPane` delegate callback (legacy
-    /// `Workspace.isProgrammaticSplit`).
-    public var isProgrammaticSplit = false
-
     /// Surface ids currently being detached for transfer to another
     /// workspace (legacy `Workspace.detachingTabIds`).
     public var detachingTabIds: Set<TabID> = []
@@ -39,7 +34,7 @@ public final class SplitLayoutModel<Transfer> {
     public var isDetachingCloseTransaction: Bool { activeDetachCloseTransactions > 0 }
 
     /// Creates an idle model; the owning workspace drives it from its
-    /// split/detach flows.
+    /// detach flows.
     public init() {}
 
     // MARK: Detach choreography

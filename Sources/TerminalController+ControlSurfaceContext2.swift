@@ -57,111 +57,6 @@ extension TerminalController {
         String(localized: "socket.surface.error.surfaceNotFound", defaultValue: "Surface not found")
     }
     // MARK: - split
-    func controlSurfaceSplit(
-        routing: ControlRoutingSelectors,
-        inputs: ControlSurfaceSplitInputs
-    ) -> ControlSurfaceSplitResolution {
-        guard let tabManager = resolveTabManager(routing: routing) else {
-            return .tabManagerUnavailable
-        }
-        // The coordinator pre-validates the same token set; if parseSplitDirection
-        // ever drifts this still surfaces as the legacy invalid_params error.
-        guard let direction = parseSplitDirection(inputs.directionRaw) else {
-            return .invalidDirection
-        }
-        let panelType = inputs.typeRaw.flatMap { surfacePanelType(forRawToken: $0) } ?? .terminal
-        if panelType == .agentSession {
-            return .agentSessionRejected(typeRawValue: panelType.rawValue)
-        }
-        guard let ws = resolveSurfaceWorkspace(routing: routing, tabManager: tabManager) else {
-            return .workspaceNotFound
-        }
-        let targetSurfaceId: UUID?
-        if let requested = inputs.requestedSourceSurfaceID {
-            guard ws.panels[requested] != nil else {
-                return .requestedSurfaceNotFound(requested)
-            }
-            targetSurfaceId = requested
-        } else {
-            targetSurfaceId = ws.focusedPanelId
-        }
-        guard let targetSurfaceId, ws.panels[targetSurfaceId] != nil else {
-            return .noFocusedSurface
-        }
-        guard remoteRelayTargetIsCurrent(
-            routing: routing,
-            workspace: ws,
-            surfaceID: targetSurfaceId
-        ) else {
-            return .requestedSurfaceNotFound(targetSurfaceId)
-        }
-
-        v2MaybeFocusWindow(for: tabManager)
-        v2MaybeSelectWorkspace(tabManager, workspace: ws)
-
-        let focus = v2FocusAllowed(requested: inputs.requestedFocus)
-        let orientation = direction.orientation
-        let insertFirst = direction.insertFirst
-        let dividerPosition = inputs.initialDividerPosition.map { CGFloat($0) }
-        // Terminal splits check the minimum pane size in
-        // `newTerminalSplitOutcome`; other panel types check it here (#15371).
-        if panelType != .terminal,
-           ws.splitSpaceVerdict(
-               splittingPanel: targetSurfaceId,
-               orientation: orientation,
-               dividerPosition: dividerPosition
-           ) == .noSpace {
-            return .noSpace
-        }
-        let newId: UUID?
-        if panelType == .terminal {
-            switch ws.newTerminalSplitOutcome(
-                from: targetSurfaceId,
-                orientation: orientation,
-                insertFirst: insertFirst,
-                focus: focus,
-                workingDirectory: inputs.workingDirectory,
-                initialCommand: inputs.initialCommand,
-                initialInput: inputs.initialInput,
-                tmuxStartCommand: inputs.tmuxStartCommand,
-                startupEnvironment: inputs.startupEnvironment,
-                initialDividerPosition: dividerPosition,
-                remotePTYSessionID: inputs.remotePTYSessionID,
-                allowTextBoxFocusDefault: false,
-                inheritStartupWork: false
-            ) {
-            case .created(let panel):
-                newId = panel.id
-            case .routedToRemote:
-                return .routedToRemote(
-                    windowID: v2ResolveWindowId(tabManager: tabManager),
-                    workspaceID: ws.id,
-                    typeRawValue: panelType.rawValue
-                )
-            case .noSpace:
-                return .noSpace
-            case .failed:
-                newId = nil
-            }
-        } else {
-            newId = nil
-        }
-
-        guard let newId else {
-            return .createFailed
-        }
-        // An explicit divider position wins over equalize-on-create.
-        if dividerPosition == nil {
-            ws.equalizeSplitsAfterCreatingSplitIfEnabled(newPanelId: newId)
-        }
-        return .created(
-            windowID: v2ResolveWindowId(tabManager: tabManager),
-            workspaceID: ws.id,
-            paneID: ws.paneId(forPanelId: newId)?.id,
-            surfaceID: newId,
-            typeRawValue: ws.panels[newId]?.panelType.rawValue
-        )
-    }
 
     // MARK: - respawn
 
@@ -337,7 +232,7 @@ extension TerminalController {
                     workspaceID: ws.id,
                     typeRawValue: panelType.rawValue
                 )
-            case .failed, .noSpace:
+            case .failed:
                 newPanelId = nil
             }
         }

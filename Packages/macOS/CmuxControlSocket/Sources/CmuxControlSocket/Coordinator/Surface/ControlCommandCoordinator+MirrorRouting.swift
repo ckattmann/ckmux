@@ -1,8 +1,7 @@
 internal import Foundation
 
-/// Shared rendering for terminal split/create requests aimed at a remote tmux
-/// mirror workspace (used by `surface.split`, `surface.create`, and
-/// `pane.create`).
+/// Shared rendering for terminal create requests aimed at a remote tmux
+/// mirror workspace (used by `surface.create`).
 extension ControlCommandCoordinator {
     /// Success payload for a request that was routed to the remote tmux mirror:
     /// the new pane/tab arrives asynchronously via the mirror's topology events

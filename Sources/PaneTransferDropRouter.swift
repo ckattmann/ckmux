@@ -75,17 +75,11 @@ final class PaneTransferDropRouter {
             return reject()
         }
         feedback.clear()
-        let zone = container.portalPaneDropZone(
-            tabId: transfer.tabId,
-            sourcePaneId: transfer.sourcePaneId,
-            targetPane: context.paneId,
-            proposedZone: proposedZone
-        )
         let plan = Plan(
             context: context,
             transfer: transfer,
             source: source,
-            zone: zone
+            zone: proposedZone
         )
         activePlan = plan
         return .accepted(plan)

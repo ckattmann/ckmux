@@ -207,23 +207,16 @@ extension TerminalController: ControlProjectContext {
             return .sourceSurfaceNotFound(sourceSurfaceId)
         }
 
-        let sourcePaneUUID = ws.paneId(forPanelId: sourceSurfaceId)?.id
-
-        guard let direction = parseSplitDirection(directionRaw) else {
-            return .invalidDirection
-        }
-        let orientation: SplitOrientation = direction.isHorizontal ? .horizontal : .vertical
-        let insertFirst = (direction == .left || direction == .up)
-
         if fontSizeInvalid {
             return .invalidFontSize
         }
         let clampedFontSize = fontSize.map { MarkdownFontSizeSettings.clamp($0) }
 
-        let createdPanel = ws.newMarkdownSplit(
-            from: sourceSurfaceId,
-            orientation: orientation,
-            insertFirst: insertFirst,
+        guard let sourcePaneId = ws.paneId(forPanelId: sourceSurfaceId) else {
+            return .createFailed
+        }
+        let createdPanel = ws.newMarkdownSurface(
+            inPane: sourcePaneId,
             filePath: filePath,
             focus: v2FocusAllowed(requested: requestedFocus),
             fontSize: clampedFontSize
@@ -240,7 +233,7 @@ extension TerminalController: ControlProjectContext {
             targetPaneID: targetPaneUUID,
             surfaceID: markdownPanelId,
             sourceSurfaceID: sourceSurfaceId,
-            sourcePaneID: sourcePaneUUID
+            sourcePaneID: sourcePaneId.id
         ))
     }
 

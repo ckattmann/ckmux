@@ -174,19 +174,6 @@ public protocol ControlWorkspaceContext: AnyObject {
     /// - Returns: The navigation resolution.
     func controlSelectLastWorkspace(routing: ControlRoutingSelectors) -> ControlWorkspaceNavigationResolution
 
-    /// Equalizes splits for `workspace.equalize_splits`.
-    ///
-    /// - Parameters:
-    ///   - routing: The routing selectors used for TabManager + workspace
-    ///     resolution.
-    ///   - orientationFilter: The optional `orientation` filter, trimmed
-    ///     non-empty or `nil`.
-    /// - Returns: The equalize resolution.
-    func controlEqualizeWorkspaceSplits(
-        routing: ControlRoutingSelectors,
-        orientationFilter: String?
-    ) -> ControlWorkspaceEqualizeResolution
-
     /// Runs `workspace.remote.configure`. The body is app-typed end to end (it
     /// validates ~40 params against `WorkspaceRemote*` app types and mutates the
     /// workspace), so the coordinator passes the raw params and the resolved

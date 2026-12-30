@@ -13,7 +13,6 @@ struct SplitLayoutModelTests {
     @Test("starts idle, matching the legacy stored-property defaults")
     func initialState() {
         let model = SplitLayoutModel<StubTransfer>()
-        #expect(model.isProgrammaticSplit == false)
         #expect(model.detachingTabIds.isEmpty)
         #expect(model.pendingDetachedSurfaces.isEmpty)
         #expect(model.activeDetachCloseTransactions == 0)

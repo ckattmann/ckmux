@@ -174,7 +174,6 @@ struct CmuxConfigExecutor {
             case .currentTerminal:
                 targetTerminal?.sendInput(shellInput)
             case .newTabInCurrentPane:
-                targetWorkspace?.clearSplitZoom()
                 targetWorkspace?.newTerminalSurfaceInFocusedPane(focus: true, initialInput: shellInput)
             }
             onExecuted?()

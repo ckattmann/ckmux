@@ -7,7 +7,6 @@ extension DockSplitStore {
         tabCloseButtonCloseDockTabIds.removeAll()
         closeHistoryEligibleDockTabIds.removeAll()
         pendingClosedPanelHistoryEntries.removeAll()
-        pendingClosedPaneHistoryEntries.removeAll()
         forceCloseDockTabIds.formUnion(tabIds)
         defer { forceCloseDockTabIds.subtract(tabIds) }
         for tabId in tabIds { _ = bonsplitController.closeTab(tabId) }

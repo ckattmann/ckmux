@@ -1,28 +1,5 @@
 internal import Foundation
 
-/// The v1 split direction tokens shared by `drag_surface_to_split` /
-/// `new_pane` (the typed twin of the app's `SplitDirection` compat enum).
-enum ControlSidebarSplitDirectionV1: Sendable, Equatable {
-    case left, right, up, down
-
-    /// Whether the direction splits horizontally (left/right).
-    var isHorizontal: Bool { self == .left || self == .right }
-
-    /// Whether the new pane inserts on the first (left/top) side.
-    var insertFirst: Bool { self == .left || self == .up }
-
-    /// The legacy `parseSplitDirection` token table.
-    static func parse(_ value: String) -> ControlSidebarSplitDirectionV1? {
-        switch value.lowercased() {
-        case "left", "l": return .left
-        case "right", "r": return .right
-        case "up", "u": return .up
-        case "down", "d": return .down
-        default: return nil
-        }
-    }
-}
-
 /// The v1 sidebar domain dispatch plus the ported option-parsing helpers the
 /// sidebar metadata commands share (byte-faithful twins of the legacy
 /// `tokenizeArgs` / `parseOptions` / `parseOptionsNoStop` family; the
@@ -53,8 +30,6 @@ extension ControlCommandCoordinator {
         case "list_pane_surfaces": return sidebarListPaneSurfaces(args)
         case "focus_pane": return sidebarFocusPane(args)
         case "focus_surface_by_panel": return sidebarFocusSurfaceByPanel(args)
-        case "drag_surface_to_split": return sidebarDragSurfaceToSplit(args)
-        case "new_pane": return sidebarNewPane(args)
         case "new_surface": return sidebarNewSurface(args)
         case "close_surface": return sidebarCloseSurface(args)
         case "reload_config": return sidebarReloadConfig(args)

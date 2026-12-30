@@ -3,12 +3,6 @@ import Bonsplit
 import CmuxPanes
 import Foundation
 
-private struct DockClosedPanelFallbackPlan {
-    let orientation: SplitOrientation
-    let insertFirst: Bool
-    let anchorPanelId: UUID?
-}
-
 extension DockSplitStore {
     /// Marks a user-requested close without snapshotting live panel state.
     /// Snapshotting happens only after any close confirmation is accepted.
@@ -33,7 +27,6 @@ extension DockSplitStore {
             pendingClosedPanelHistoryEntries.removeValue(forKey: tabId)
         }
 
-        let fallbackPlan = dockClosedPanelFallbackPlan(for: paneId)
         let agentIndex = dockClosedPanelAgentIndex(for: eligibleTabs)
         for (tabIndex, tab) in paneTabs.enumerated()
         where eligibleTabIds.contains(tab.id) {
@@ -43,7 +36,6 @@ extension DockSplitStore {
                     inPane: paneId,
                     tabIndex: tabIndex,
                     paneTabs: paneTabs,
-                    fallbackPlan: fallbackPlan,
                     restorableAgentIndex: agentIndex
                 )
         }
@@ -61,54 +53,6 @@ extension DockSplitStore {
             pendingClosedPanelHistoryEntries.removeValue(forKey: tabId)
         guard wasEligible, let entry else { return }
         closedItemHistoryStore.push(.panel(entry))
-    }
-
-    func stageDockClosedPaneHistory(
-        _ paneId: PaneID,
-        tabIds: Set<TabID>
-    ) {
-        let paneTabs = bonsplitController.tabs(inPane: paneId)
-        let tabs = paneTabs.filter { tabIds.contains($0.id) }
-        for tab in tabs {
-            closeHistoryEligibleDockTabIds.remove(tab.id)
-            pendingClosedPanelHistoryEntries.removeValue(
-                forKey: tab.id
-            )
-        }
-        let fallbackPlan = dockClosedPanelFallbackPlan(for: paneId)
-        let agentIndex = dockClosedPanelAgentIndex(for: tabs)
-        let entries: [ClosedPanelHistoryEntry] =
-            paneTabs.enumerated().compactMap { tabIndex, tab in
-                guard tabIds.contains(tab.id) else { return nil }
-                return dockClosedPanelHistoryEntry(
-                    tabId: tab.id,
-                    inPane: paneId,
-                    tabIndex: tabIndex,
-                    paneTabs: paneTabs,
-                    fallbackPlan: fallbackPlan,
-                    restorableAgentIndex: agentIndex
-                )
-            }
-        if entries.isEmpty {
-            pendingClosedPaneHistoryEntries.removeValue(
-                forKey: paneId.id
-            )
-        } else {
-            pendingClosedPaneHistoryEntries[paneId.id] = entries
-        }
-    }
-
-    func discardDockClosedPaneHistory(_ paneId: PaneID) {
-        pendingClosedPaneHistoryEntries.removeValue(forKey: paneId.id)
-    }
-
-    func commitDockClosedPaneHistory(_ paneId: PaneID) {
-        let entries =
-            pendingClosedPaneHistoryEntries.removeValue(forKey: paneId.id)
-            ?? []
-        for entry in entries {
-            closedItemHistoryStore.push(.panel(entry))
-        }
     }
 
     @discardableResult
@@ -141,7 +85,6 @@ extension DockSplitStore {
         inPane paneId: PaneID,
         tabIndex: Int,
         paneTabs: [Bonsplit.Tab],
-        fallbackPlan: DockClosedPanelFallbackPlan?,
         restorableAgentIndex: RestorableAgentSessionIndex?
     ) -> ClosedPanelHistoryEntry? {
         guard let panelId = surfaceIdToPanelId[tabId],
@@ -170,13 +113,6 @@ extension DockSplitStore {
             paneAnchorPanelId: paneAnchorPanelId,
             tabIndex: tabIndex,
             snapshot: snapshot,
-            fallbackSplitPlacement: fallbackPlan.map {
-                ClosedPanelSplitPlacement(
-                    orientation: $0.orientation,
-                    insertFirst: $0.insertFirst,
-                    anchorPanelId: $0.anchorPanelId
-                )
-            },
             sourceWorkspaceId: sourceTransfer?.sourceWorkspaceId,
             sourceSnapshotWorkspaceId:
                 sourceTransfer?.sessionRestoreWorkspaceId
@@ -212,10 +148,6 @@ extension DockSplitStore {
         if let paneAnchorPanelId = entry.paneAnchorPanelId,
            let paneId = paneId(forPanelId: paneAnchorPanelId) {
             return restoreDockClosedPanel(entry, inPane: paneId)
-        }
-        if let restoredPanelId =
-            restoreDockClosedPanelInFallbackSplit(entry) {
-            return restoredPanelId
         }
         guard let paneId =
             bonsplitController.focusedPaneId
@@ -260,117 +192,5 @@ extension DockSplitStore {
         focusPanelFromDockInteraction(panelId, window: NSApp.keyWindow ?? NSApp.mainWindow)
         triggerFocusFlash(panelId: panelId)
         return panelId
-    }
-
-    private func restoreDockClosedPanelInFallbackSplit(
-        _ entry: ClosedPanelHistoryEntry
-    ) -> UUID? {
-        guard let placement = entry.fallbackSplitPlacement,
-              let anchorPanelId = placement.anchorPanelId,
-              panels[anchorPanelId] != nil,
-              let anchorPaneId = paneId(forPanelId: anchorPanelId) else {
-            return nil
-        }
-
-        let layoutCodec = SessionSplitContainerLayoutCodec(
-            controller: bonsplitController
-        )
-        guard let placeholder = withProgrammaticDockSplit({
-            layoutCodec.createRestorePlaceholderSplit(
-                inPane: anchorPaneId,
-                orientation: placement.orientation,
-                insertFirst: placement.insertFirst
-            )
-        }) else {
-            return nil
-        }
-        defer {
-            forceCloseDockTabIds.insert(placeholder.tabId)
-            _ = bonsplitController.closeTab(placeholder.tabId)
-            forceCloseDockTabIds.remove(placeholder.tabId)
-        }
-        return restoreDockClosedPanel(entry, inPane: placeholder.paneId)
-    }
-
-    private func dockClosedPanelFallbackPlan(
-        for paneId: PaneID
-    ) -> DockClosedPanelFallbackPlan? {
-        let paneIdsById = Dictionary(
-            uniqueKeysWithValues:
-                bonsplitController.allPaneIds.map { ($0.id, $0) }
-        )
-        return dockClosedPanelFallbackPlan(
-            forPaneId: paneId.id.uuidString,
-            in: bonsplitController.treeSnapshot(),
-            paneIdsById: paneIdsById
-        )
-    }
-
-    private func dockClosedPanelFallbackPlan(
-        forPaneId targetPaneId: String,
-        in node: ExternalTreeNode,
-        paneIdsById: [UUID: PaneID]
-    ) -> DockClosedPanelFallbackPlan? {
-        switch node {
-        case .pane:
-            return nil
-        case .split(let split):
-            if split.first.orderedPaneIds.contains(targetPaneId) {
-                if let nested = dockClosedPanelFallbackPlan(
-                    forPaneId: targetPaneId,
-                    in: split.first,
-                    paneIdsById: paneIdsById
-                ) {
-                    return nested
-                }
-                return DockClosedPanelFallbackPlan(
-                    orientation: split.orientation.lowercased() == "vertical"
-                        ? .vertical
-                        : .horizontal,
-                    insertFirst: true,
-                    anchorPanelId: firstDockPanelId(
-                        in: split.second,
-                        paneIdsById: paneIdsById
-                    )
-                )
-            }
-            if split.second.orderedPaneIds.contains(targetPaneId) {
-                if let nested = dockClosedPanelFallbackPlan(
-                    forPaneId: targetPaneId,
-                    in: split.second,
-                    paneIdsById: paneIdsById
-                ) {
-                    return nested
-                }
-                return DockClosedPanelFallbackPlan(
-                    orientation: split.orientation.lowercased() == "vertical"
-                        ? .vertical
-                        : .horizontal,
-                    insertFirst: false,
-                    anchorPanelId: firstDockPanelId(
-                        in: split.first,
-                        paneIdsById: paneIdsById
-                    )
-                )
-            }
-            return nil
-        }
-    }
-
-    private func firstDockPanelId(
-        in node: ExternalTreeNode,
-        paneIdsById: [UUID: PaneID]
-    ) -> UUID? {
-        for paneIdString in node.orderedPaneIds {
-            guard let paneUUID = UUID(uuidString: paneIdString),
-                  let paneId = paneIdsById[paneUUID],
-                  let tab = bonsplitController.selectedTab(inPane: paneId)
-                    ?? bonsplitController.tabs(inPane: paneId).first,
-                  let panelId = surfaceIdToPanelId[tab.id] else {
-                continue
-            }
-            return panelId
-        }
-        return nil
     }
 }

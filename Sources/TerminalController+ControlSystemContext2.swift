@@ -221,7 +221,7 @@ extension TerminalController {
                 return finish(.created(newPanel.id))
             case .routedToRemote:
                 return finish(.routedToRemote)
-            case .failed, .noSpace:
+            case .failed:
                 return .createFailed
             }
 

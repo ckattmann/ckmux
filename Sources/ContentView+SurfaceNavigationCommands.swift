@@ -14,7 +14,7 @@ extension ContentView {
                 defaultValue: "Surface Navigation"
             )
         )
-        var contributions = [
+        let contributions = [
             CommandPaletteCommandContribution(
                 commandId: "palette.nextTabInPane",
                 title: constant(
@@ -40,22 +40,12 @@ extension ContentView {
                 when: { $0.bool(CommandPaletteContextKeys.hasFocusedPanel) }
             ),
         ]
-        contributions.append(contentsOf: SurfacePaneMovement.allCases.map { movement in
-            CommandPaletteCommandContribution(
-                commandId: movement.commandID,
-                title: constant(movement.title),
-                subtitle: subtitle,
-                keywords: movement.keywords,
-                when: { $0.bool(CommandPaletteContextKeys.hasFocusedPanel) }
-            )
-        })
         return contributions
     }
 
     func registerSurfaceNavigationCommandHandlers(
         _ registry: inout CommandPaletteHandlerRegistry,
-        dock: DockSplitStore? = nil,
-        preferredWindow: @escaping () -> NSWindow?
+        dock: DockSplitStore? = nil
     ) {
         registry.register(commandId: "palette.nextTabInPane") {
             if let dock {
@@ -70,32 +60,6 @@ extension ContentView {
                 return
             }
             tabManager.selectPreviousSurface()
-        }
-        for movement in SurfacePaneMovement.allCases {
-            registry.register(commandId: movement.commandID) {
-                if let dock {
-                    if !dock.performShortcutCommand(
-                        .moveSurfaceToPane(
-                            movement,
-                            allowMissingDestinationSplit: true
-                        )
-                    ) {
-                        NSSound.beep()
-                    }
-                    return
-                }
-                guard let preferredWindow = preferredWindow() else {
-                    NSSound.beep()
-                    return
-                }
-                if AppDelegate.shared?.performSurfacePaneMovement(
-                    movement,
-                    tabManager: tabManager,
-                    preferredWindow: preferredWindow
-                ) != true {
-                    NSSound.beep()
-                }
-            }
         }
     }
 }

@@ -99,24 +99,12 @@ extension AppDelegate {
 
         guard let detached = detachSurfaceFromContainer(source) else { return false }
 
-        let attachedPanelId: UUID?
-        if let split = target.split {
-            attachedPanelId = destinationDock.attachDetachedSurface(
-                detached,
-                bySplitting: target.pane,
-                orientation: split.orientation,
-                insertFirst: split.insertFirst,
-                focus: true
-            )
-        } else {
-            attachedPanelId = destinationDock.attachDetachedSurface(
-                detached,
-                inPane: target.pane,
-                atIndex: target.index,
-                focus: true
-            )
-        }
-        guard attachedPanelId != nil else {
+        guard destinationDock.attachDetachedSurface(
+            detached,
+            inPane: target.pane,
+            atIndex: target.index,
+            focus: true
+        ) != nil else {
             reattachSurfaceToContainer(detached, source)
             return false
         }
@@ -157,7 +145,6 @@ extension AppDelegate {
         toWorkspace targetWorkspaceId: UUID,
         targetPane: PaneID?,
         targetIndex: Int?,
-        splitTarget: (orientation: SplitOrientation, insertFirst: Bool)?,
         focus: Bool,
         focusWindow: Bool
     ) -> Bool {
@@ -193,15 +180,6 @@ extension AppDelegate {
             return false
         }
 
-        if let splitTarget, let movedTabId = destinationWorkspace.surfaceIdFromPanelId(panelId) {
-            _ = destinationWorkspace.splitPaneMovingTab(
-                resolvedPane,
-                orientation: splitTarget.orientation,
-                movingTab: movedTabId,
-                insertFirst: splitTarget.insertFirst,
-                focusIntent: focus ? .activateMovedTab : .preserveCurrent
-            )
-        }
         destinationWorkspace.scheduleTerminalGeometryReconcile()
         sourceDock.scheduleDockPortalReconcile(reason: "dock.moveSurfaceToWorkspace.source")
 
@@ -250,12 +228,10 @@ extension AppDelegate {
 
     private func resolveDockDropDestination(
         _ destination: BonsplitController.ExternalTabDropRequest.Destination
-    ) -> (pane: PaneID, index: Int?, split: (orientation: SplitOrientation, insertFirst: Bool)?) {
+    ) -> (pane: PaneID, index: Int?) {
         switch destination {
         case .insert(let pane, let index):
-            return (pane, index, nil)
-        case .split(let pane, let orientation, let insertFirst):
-            return (pane, nil, (orientation, insertFirst))
+            return (pane, index)
         }
     }
 

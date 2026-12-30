@@ -5,10 +5,6 @@ import CmuxTerminal
 import CoreGraphics
 
 extension DockSplitStore {
-    /// Minimum Dock pane size (points) in either axis. Smaller than Bonsplit's
-    /// 100pt default because the Dock is hosted in the narrow right sidebar.
-    static let minimumDockPaneSize: CGFloat = 48
-
     /// Applies Dock chrome using the window's already-resolved theme color.
     /// Bonsplit is an AppKit-hosted subtree, so it cannot safely infer the
     /// active cmux scheme from the ambient window appearance.
@@ -25,9 +21,7 @@ extension DockSplitStore {
     static func makeConfiguration() -> BonsplitConfiguration {
         let config = GhosttyConfig.loadForCmux()
         return BonsplitConfiguration(
-            allowSplits: false,
             allowCloseTabs: !CloseTabWarningStore(defaults: .standard).hidesTabCloseButton,
-            allowCloseLastPane: false,
             allowTabReordering: true,
             allowCrossPaneTabMove: true,
             autoCloseEmptyPanes: true,
@@ -81,18 +75,8 @@ extension DockSplitStore {
         return BonsplitConfiguration.Appearance(
             tabBarHeight: WindowChromeMetrics.bonsplitTabBarHeight,
             tabTitleFontSize: config.surfaceTabBarFontSize,
-            // The Dock lives in the narrow right sidebar. Bonsplit's default
-            // 100pt pane minimum leaves a side-by-side split almost no divider
-            // travel in a ~220-300pt-wide sidebar (the divider clamps to roughly
-            // 46-54%), which reads as "the divider is stuck". Use a small
-            // sidebar-appropriate minimum so panes stay resizable in both
-            // orientations while still keeping a usable floor.
-            minimumPaneWidth: Self.minimumDockPaneSize,
-            minimumPaneHeight: Self.minimumDockPaneSize,
-            dividerHitExpansion: PortalSplitDividerRegion.dividerHitExpansion,
             splitButtonBackdropEffect: Workspace.bonsplitSplitButtonBackdropEffect(),
             splitButtonTooltips: Workspace.currentSplitButtonTooltips(),
-            enableAnimations: false,
             chromeColors: Workspace.bonsplitChromeColors(
                 backgroundColor: config.backgroundColor,
                 backgroundOpacity: config.backgroundOpacity,

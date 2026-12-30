@@ -156,34 +156,17 @@ final class LocalSurfaceProvider: SurfaceProvider {
     struct MoveTarget: Equatable {
         var pane: PaneID?
         var index: Int?
-        var split: (orientation: SplitOrientation, insertFirst: Bool)?
-
-        static func == (lhs: MoveTarget, rhs: MoveTarget) -> Bool {
-            lhs.pane == rhs.pane && lhs.index == rhs.index
-                && lhs.split?.orientation == rhs.split?.orientation && lhs.split?.insertFirst == rhs.split?.insertFirst
-        }
     }
 
-    /// Maps a catalog destination onto the pane/index/split triple `moveBonsplitTab` takes.
-    /// `.left`/`.up` insert before the target pane, `.right`/`.down` after — the same
-    /// convention `Workspace.handleSessionDrop` uses for dropped Vault sessions.
+    /// Maps a catalog destination onto the pane/index pair `moveBonsplitTab` takes.
     static func moveTarget(for destination: SurfaceDestination, focusedPane: PaneID?) -> MoveTarget {
         switch destination {
-        case .workspace(_, let placement):
-            switch placement {
-            case .split: return MoveTarget(pane: focusedPane, index: nil, split: (.horizontal, false))
-            case .tab: return MoveTarget(pane: focusedPane, index: nil, split: nil)
-            }
-        case .split(_, let paneID, let direction):
-            let pane = UUID(uuidString: paneID).map(PaneID.init(id:))
-            switch direction {
-            case .left: return MoveTarget(pane: pane, index: nil, split: (.horizontal, true))
-            case .right: return MoveTarget(pane: pane, index: nil, split: (.horizontal, false))
-            case .up: return MoveTarget(pane: pane, index: nil, split: (.vertical, true))
-            case .down: return MoveTarget(pane: pane, index: nil, split: (.vertical, false))
-            }
+        case .workspace:
+            return MoveTarget(pane: focusedPane, index: nil)
+        case .split(_, let paneID, _):
+            return MoveTarget(pane: UUID(uuidString: paneID).map(PaneID.init(id:)), index: nil)
         case .tab(_, let paneID, let index):
-            return MoveTarget(pane: UUID(uuidString: paneID).map(PaneID.init(id:)), index: index, split: nil)
+            return MoveTarget(pane: UUID(uuidString: paneID).map(PaneID.init(id:)), index: index)
         }
     }
 
@@ -208,7 +191,6 @@ final class LocalSurfaceProvider: SurfaceProvider {
             toWorkspace: target.id,
             targetPane: moveTarget.pane,
             targetIndex: moveTarget.index,
-            splitTarget: moveTarget.split,
             focus: focus,
             focusWindow: focus
         ) else {

@@ -6623,9 +6623,6 @@ struct CMUXCLI {
         case "move-surface":
             try runMoveSurface(commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat)
 
-        case "split-off":
-            try runSplitOff(commandName: "split-off", commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat)
-
         case "reorder-surface":
             try runReorderSurface(commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat)
 
@@ -6757,35 +6754,6 @@ struct CMUXCLI {
                 honorJSONOutput: false
             )
 
-        case "new-split":
-            let (wsArg, rem0) = parseOption(commandArgs, name: "--workspace")
-            let (panelArg, rem1) = parseOption(rem0, name: "--panel")
-            let (sfArg, rem2) = parseOption(rem1, name: "--surface")
-            let (focusOpt, rem3) = parseOption(rem2, name: "--focus")
-            let (windowOpt, rem4) = parseOption(rem3, name: "--window")
-            let (commandOpt, rem5) = try parseTerminalCreationCommandOption(
-                rem4,
-                commandName: "new-split"
-            )
-            let windowRaw = windowOpt ?? windowId
-            let surfaceRaw = sfArg ?? panelArg ?? (wsArg == nil && windowRaw == nil ? ProcessInfo.processInfo.environment["CMUX_SURFACE_ID"] : nil)
-            let workspaceArg = wsArg ?? callerWorkspace(owningSurface: surfaceRaw, windowRaw: windowRaw, client: client)
-            let direction = try validatedSplitDirection(rem5.first, commandName: "new-split")
-            if let unknown = rem5.dropFirst().first(where: { $0.hasPrefix("--") }) {
-                throw CLIError(message: "new-split: unknown flag '\(unknown)'")
-            }
-            var params: [String: Any] = ["direction": direction]
-            let winId = try normalizeWindowHandle(windowRaw, client: client)
-            if let winId { params["window_id"] = winId }
-            let wsId = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: winId)
-            if let wsId { params["workspace_id"] = wsId }
-            let sfId = try normalizeSurfaceHandle(surfaceRaw, client: client, workspaceHandle: wsId, windowHandle: winId)
-            if let sfId { params["surface_id"] = sfId }
-            applyTerminalCreationCommandOption(commandOpt, to: &params)
-            try applyFocusOption(focusOpt, defaultValue: false, to: &params)
-            let payload = try client.sendV2(method: "surface.split", params: params)
-            printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2CreationSummary(payload, idFormat: idFormat))
-
         case "list-panes":
             let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowId)
             var params: [String: Any] = [:]
@@ -6878,32 +6846,6 @@ struct CMUXCLI {
             let payload = try client.sendV2(method: "pane.focus", params: params)
             printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2OKSummary(payload, idFormat: idFormat, kinds: ["pane", "workspace"]))
 
-        case "new-pane":
-            let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowId)
-            let type = optionValue(commandArgs, name: "--type")
-            let direction = optionValue(commandArgs, name: "--direction") ?? "right"
-            let placement = optionValue(commandArgs, name: "--placement")
-            let focusOpt = optionValue(commandArgs, name: "--focus")
-            let commandOpt = try parseTerminalCreationCommandOption(
-                commandArgs,
-                commandName: "new-pane"
-            ).command
-            try validateTerminalCreationCommandOption(
-                commandOpt,
-                type: type,
-                commandName: "new-pane"
-            )
-            var params: [String: Any] = ["direction": direction]
-            let winId = try normalizeWindowHandle(windowFromArgsOrOverride(commandArgs, windowOverride: windowId), client: client)
-            if let winId { params["window_id"] = winId }
-            let wsId = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: winId)
-            if let wsId { params["workspace_id"] = wsId }
-            if let type { params["type"] = type }
-            if let placement { params["placement"] = placement }
-            applyTerminalCreationCommandOption(commandOpt, to: &params)
-            try applyFocusOption(focusOpt, defaultValue: false, to: &params)
-            let payload = try client.sendV2(method: "pane.create", params: params)
-            printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2CreationSummary(payload, idFormat: idFormat, kinds: ["surface", "pane", "dock_surface", "dock_pane", "workspace"]))
         case "new-surface":
             let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowId)
             let type = optionValue(commandArgs, name: "--type")
@@ -7030,9 +6972,6 @@ struct CMUXCLI {
                 )
             }
             printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2OKSummary(payload, idFormat: idFormat))
-
-        case "drag-surface-to-split":
-            try runSplitOff(commandName: "drag-surface-to-split", commandArgs: commandArgs, client: client, jsonOutput: jsonOutput, idFormat: idFormat)
 
         case "refresh-surfaces":
             let response = try sendV1Command("refresh_surfaces", client: client)
@@ -7874,14 +7813,11 @@ struct CMUXCLI {
             try runCodexTeamsWatcher(commandArgs: commandArgs, client: client, socketPassword: socketPasswordArg)
 
         case "capture-pane",
-             "resize-pane",
              "pipe-pane",
              "wait-for",
-             "swap-pane",
              "break-pane",
              "join-pane",
              "last-window",
-             "last-pane",
              "next-window",
              "previous-window",
              "find-window",
@@ -7965,7 +7901,7 @@ struct CMUXCLI {
         let (workspaceOpt, argsAfterWorkspace) = parseOption(args, name: "--workspace")
         let (windowOpt, argsAfterWindow) = parseOption(argsAfterWorkspace, name: "--window")
         let (surfaceOpt, argsAfterSurface) = parseOption(argsAfterWindow, name: "--surface")
-        let (directionOpt, argsAfterDirection) = parseOption(argsAfterSurface, name: "--direction")
+        let (_, argsAfterDirection) = parseOption(argsAfterSurface, name: "--direction")
         let (focusOpt, argsAfterFocus) = parseOption(argsAfterDirection, name: "--focus")
         let (fontSizeOpt, argsAfterFontSize) = parseOption(argsAfterFocus, name: "--font-size")
         args = argsAfterFontSize
@@ -7985,7 +7921,7 @@ struct CMUXCLI {
             if let first = args.first, first.hasPrefix("-") {
                 throw CLIError(
                     message:
-                        "markdown open: unknown flag '\(first)'. Usage: cmux markdown open <path> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--direction right|down|left|up] [--focus <true|false>] [--font-size <points>]"
+                        "markdown open: unknown flag '\(first)'. Usage: cmux markdown open <path> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--font-size <points>]"
                 )
             } else if let first = args.first, looksLikePath(first) || first.contains(".") {
                 subArgs = args
@@ -8003,21 +7939,20 @@ struct CMUXCLI {
         if let unknownFlag = trailingArgs.first(where: { $0.hasPrefix("-") }) {
             throw CLIError(
                 message:
-                    "markdown open: unknown flag '\(unknownFlag)'. Usage: cmux markdown open <path> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--direction right|down|left|up] [--focus <true|false>] [--font-size <points>]"
+                    "markdown open: unknown flag '\(unknownFlag)'. Usage: cmux markdown open <path> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--font-size <points>]"
             )
         }
         if let extraArg = trailingArgs.first {
             throw CLIError(
                 message:
-                    "markdown open: unexpected argument '\(extraArg)'. Usage: cmux markdown open <path> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--direction right|down|left|up] [--focus <true|false>] [--font-size <points>]"
+                    "markdown open: unexpected argument '\(extraArg)'. Usage: cmux markdown open <path> [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--font-size <points>]"
             )
         }
 
         let absolutePath = resolvePath(rawPath)
 
         // Build params
-        let direction = directionOpt ?? "right"
-        var params: [String: Any] = ["path": absolutePath, "direction": direction]
+        var params: [String: Any] = ["path": absolutePath]
         if let fontSize {
             params["font_size"] = fontSize
         }
@@ -12867,25 +12802,6 @@ struct CMUXCLI {
               cmux remote-daemon-status
               cmux remote-daemon-status --os linux --arch arm64
             """
-        case "new-split":
-            return """
-            Usage: cmux new-split <left|right|up|down> [flags]
-
-            Split the current pane in the given direction.
-
-            Flags:
-              --workspace <id|ref>   Target workspace (default: $CMUX_WORKSPACE_ID)
-              --surface <id|ref>     Surface to split from (default: $CMUX_SURFACE_ID)
-              --panel <id|ref>       Alias for --surface
-              --window <id|ref|index>
-                                      Window context for workspace/surface refs and indexes
-              --command <text>     \(initialCommandDescription)
-              --focus <true|false>   Focus the new split (default: false)
-
-            Example:
-              cmux new-split right
-              cmux new-split down --workspace workspace:1
-            """
         case "list-panes":
             return """
             Usage: cmux list-panes [--workspace <id|ref|index>] [--window <id|ref|index>]
@@ -13014,28 +12930,6 @@ struct CMUXCLI {
               cmux focus-pane pane:1
               cmux focus-pane --pane pane:1 --workspace workspace:2
             """
-        case "new-pane":
-            return """
-            Usage: cmux new-pane [flags]
-
-            Create a new pane in the workspace.
-
-            Flags:
-              --type <terminal|simulator|chief>
-                                                  Pane type (default: terminal)
-              --direction <left|right|up|down>    Split direction (default: right)
-              --placement <workspace|dock>        Target container (default: workspace).
-                                                  dock splits the right-sidebar Dock.
-              --workspace <id|ref|index>          Target workspace (default: $CMUX_WORKSPACE_ID)
-              --window <id|ref|index>             Window context for workspace refs and indexes
-              --command <text>                     \(initialCommandDescription)
-              --focus <true|false>                Focus the new pane (default: false)
-
-            Example:
-              cmux new-pane
-              cmux new-pane --type simulator --direction right
-              cmux new-pane --type chief --direction right
-            """
         case "new-surface":
             return """
             Usage: cmux new-surface [flags]
@@ -13079,40 +12973,6 @@ struct CMUXCLI {
             Example:
               cmux close-surface
               cmux close-surface --surface surface:3
-            """
-        case "drag-surface-to-split":
-            return """
-            Usage: cmux drag-surface-to-split --surface <id|ref|index> <left|right|up|down> [flags]
-
-            Drag a surface into a new split in the given direction.
-
-            Flags:
-              --surface <id|ref|index>     Surface to drag (required)
-              --panel <id|ref|index>       Alias for --surface
-              --workspace <id|ref|index>   Workspace context for ref/index resolution
-              --window <id|ref|index>      Window context for workspace/surface refs and indexes
-              --focus <true|false>         Focus the split-off surface (default: false)
-
-            Example:
-              cmux drag-surface-to-split --surface surface:1 right
-              cmux drag-surface-to-split --panel surface:2 down
-            """
-        case "split-off":
-            return """
-            Usage: cmux split-off --surface <id|ref|index> <left|right|up|down> [flags]
-
-            Move an existing surface into a new split without changing focus by default.
-
-            Flags:
-              --surface <id|ref|index>     Surface to move (required)
-              --panel <id|ref|index>       Alias for --surface
-              --workspace <id|ref|index>   Workspace context for ref/index resolution
-              --window <id|ref|index>      Window context for workspace/surface refs and indexes
-              --focus <true|false>         Focus the split-off surface (default: false)
-
-            Example:
-              cmux split-off --surface surface:1 right
-              cmux split-off --workspace workspace:2 --surface surface:4 down
             """
         case "refresh-surfaces":
             return """
@@ -13160,8 +13020,7 @@ struct CMUXCLI {
             ls / open / new-terminal: the surface catalog. Terminals
             on This Mac are resources (`<machine>/<kind>/<key>`,
             e.g. local/terminal/<uuid>); panes project them. `open` reuses the pane already
-            showing a resource unless --new; --pane with a side splits that pane on that side,
-            --tab adds a tab to it. A local terminal moves to the destination (it is shown once).
+            showing a resource unless --new; otherwise it adds a tab to the pane. A local terminal moves to the destination (it is shown once).
             `new-terminal` creates a terminal on the machine.
 
             resume: attach restart command metadata to a terminal surface.
@@ -13300,19 +13159,6 @@ struct CMUXCLI {
             Example:
               cmux capture-pane --workspace workspace:2 --surface surface:1 --scrollback --lines 200
             """
-        case "resize-pane":
-            return """
-            Usage: cmux resize-pane [--pane <id|ref|index>] [--workspace <id|ref|index>] [--window <id|ref|index>] [-L|-R|-U|-D] [--amount <n>]
-
-            tmux-compatible pane resize command.
-
-            Flags:
-              --pane <id|ref|index>        Pane to resize (default: focused pane)
-              --workspace <id|ref|index>   Workspace context (default: $CMUX_WORKSPACE_ID)
-              --window <id|ref|index>      Window context for workspace/pane refs and indexes
-              -L|-R|-U|-D            Direction (default: -R)
-              --amount <n>           Resize amount (default: 1)
-            """
         case "pipe-pane":
             return """
             Usage: cmux pipe-pane [--workspace <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--command <shell-command> | <shell-command>]
@@ -13337,19 +13183,6 @@ struct CMUXCLI {
               -U                     Release the token's lock
               --timeout <seconds>    Wait timeout (default: 30)
             """)
-        case "swap-pane":
-            return """
-            Usage: cmux swap-pane --pane <id|ref|index> --target-pane <id|ref|index> [--workspace <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>]
-
-            Swap two panes.
-
-            Flags:
-              --pane <id|ref|index>         Source pane (required)
-              --target-pane <id|ref|index>  Target pane (required)
-              --workspace <id|ref|index>    Workspace context (default: $CMUX_WORKSPACE_ID)
-              --window <id|ref|index>       Window context for workspace/pane refs and indexes
-              --focus <true|false>    Focus the target pane after swapping (default: false)
-            """
         case "break-pane":
             return """
             Usage: cmux break-pane [--workspace <id|ref|index>] [--pane <id|ref|index>] [--surface <id|ref|index>] [--window <id|ref|index>] [--focus <true|false>] [--no-focus]
@@ -13384,16 +13217,6 @@ struct CMUXCLI {
             Usage: cmux \(command) [--window <id|ref|index>]
 
             Switch workspace selection (next/previous/last) in a window.
-            """
-        case "last-pane":
-            return """
-            Usage: cmux last-pane [--workspace <id|ref|index>] [--window <id|ref|index>]
-
-            Focus the previously focused pane in a workspace.
-
-            Flags:
-              --workspace <id|ref|index>   Workspace context (default: $CMUX_WORKSPACE_ID)
-              --window <id|ref|index>      Window context for workspace refs and indexes
             """
         case "find-window":
             return """
@@ -13888,22 +13711,20 @@ struct CMUXCLI {
             Usage: cmux markdown open <path> [options]
                    cmux markdown <path>       (shorthand for 'open')
 
-            Open a markdown file in a formatted viewer panel with live file watching.
+            Open a markdown file as a tab in a formatted viewer panel with live file watching.
             The file is rendered with rich formatting (headings, code blocks, tables,
             lists, blockquotes) and automatically updates when the file changes on disk.
 
             Options:
               --workspace <id|ref|index>   Target workspace (default: $CMUX_WORKSPACE_ID)
-              --surface <id|ref|index>     Source surface to split from (default: focused surface)
+              --surface <id|ref|index>     Surface whose pane gets the new tab (default: focused surface)
               --window <id|ref|index>      Target window
-              --direction <left|right|up|down>  Split direction (default: right)
               --focus <true|false>         Focus the markdown panel (default: false)
 
             Examples:
               cmux markdown open plan.md
               cmux markdown ~/project/CHANGELOG.md
               cmux markdown open ./docs/design.md --workspace 0
-              cmux markdown open plan.md --direction down
             """
         default:
             return nil
@@ -16828,69 +16649,6 @@ struct CMUXCLI {
         return (workspaceId, nil, surfaceId)
     }
 
-    private func tmuxAnchoredSplitTarget(
-        workspaceId: String,
-        client: SocketClient
-    ) throws -> (targetSurfaceId: String, callerSurfaceId: String?, direction: String)? {
-        var store = try loadTmuxCompatStore()
-        if let lastColumn = store.mainVerticalLayouts[workspaceId]?.lastColumnSurfaceId {
-            if let lastColumnId = try? tmuxCanonicalSurfaceId(
-                lastColumn,
-                workspaceId: workspaceId,
-                client: client
-            ) {
-                // Once the agent column exists, keep stacking into it even if the
-                // caller surface handle has churned from a stale surface:<n> ref.
-                return (lastColumnId, nil, "down")
-            }
-
-            // Right-column anchors can outlive the pane they pointed at.
-            // Drop stale state and rebuild from the caller surface instead.
-            try? withLockedTmuxCompatStoreIfChanged { store in
-                guard let layout = store.mainVerticalLayouts[workspaceId],
-                      layout.lastColumnSurfaceId == lastColumn else { return false }
-                var updatedLayout = layout
-                updatedLayout.lastColumnSurfaceId = nil
-                store.mainVerticalLayouts[workspaceId] = updatedLayout
-                store.lastSplitSurface.removeValue(forKey: workspaceId)
-                return true
-            }
-            store = try loadTmuxCompatStore()
-        }
-
-        let candidateAnchors = [
-            tmuxCallerSurfaceHandle(),
-            store.mainVerticalLayouts[workspaceId]?.mainSurfaceId
-        ].compactMap { $0 }
-        for candidate in candidateAnchors {
-            if let anchorSurfaceId = try? tmuxCanonicalSurfaceId(
-                candidate,
-                workspaceId: workspaceId,
-                client: client
-            ) {
-                return (anchorSurfaceId, anchorSurfaceId, "right")
-            }
-        }
-
-        let observedLayout = store.mainVerticalLayouts[workspaceId]
-        if observedLayout != nil || store.lastSplitSurface[workspaceId] != nil {
-            try? withLockedTmuxCompatStoreIfChanged { store in
-                if let observedLayout,
-                   let currentLayout = store.mainVerticalLayouts[workspaceId],
-                   currentLayout.mainSurfaceId == observedLayout.mainSurfaceId,
-                   currentLayout.lastColumnSurfaceId == observedLayout.lastColumnSurfaceId {
-                    store.mainVerticalLayouts.removeValue(forKey: workspaceId)
-                    store.lastSplitSurface.removeValue(forKey: workspaceId)
-                    return true
-                } else if observedLayout == nil {
-                    return store.lastSplitSurface.removeValue(forKey: workspaceId) != nil
-                }
-                return false
-            }
-        }
-        return nil
-    }
-
     private func tmuxRenderFormat(
         _ format: String?,
         context: [String: String],
@@ -18245,14 +18003,6 @@ struct CMUXCLI {
                 ])
             } catch {
                 // The subagent pane already exists, so a rename failure should not stop watching.
-            }
-            do {
-                _ = try socketClient.sendV2(method: "workspace.equalize_splits", params: [
-                    "workspace_id": workspaceId,
-                    "orientation": "vertical"
-                ])
-            } catch {
-                // Layout polish is best-effort after the pane is opened.
             }
         }
     }
@@ -20016,157 +19766,6 @@ struct CMUXCLI {
                 print(tmuxRenderFormat(parsed.value("-F"), context: context, fallback: "@\(workspaceId)"))
             }
 
-        case "split-window", "splitw":
-            let parsed = try parseTmuxArguments(
-                rawArgs,
-                valueFlags: ["-c", "-F", "-l", "-t"],
-                boolFlags: ["-P", "-b", "-d", "-f", "-h", "-v"]
-            )
-            // tmux joins these arguments and hands the text to a shell, so
-            // classify the text that shell would see.
-            let isOMXHud = tmuxCommandLooksLikeOMXHud(
-                tmuxStartCommand(commandTokens: parsed.positional) ?? ""
-            )
-            if isOMXHud && tmuxOMXHudConfigDisablesHud(cwd: parsed.value("-c")) {
-                tmuxWriteDebugDiagnostic(
-                    "OMX HUD disabled by config; cwd=\(parsed.value("-c") ?? "<default>") command=\(parsed.positional.joined(separator: " "))"
-                )
-                return
-            }
-
-            var direction: String
-            var anchoredCallerSurfaceId: String?
-            if parsed.hasFlag("-h") {
-                direction = parsed.hasFlag("-b") ? "left" : "right"
-            } else {
-                direction = parsed.hasFlag("-b") ? "up" : "down"
-            }
-
-            // Claude's agent teams targets arbitrary panes (from list-panes),
-            // not necessarily the leader pane from TMUX_PANE. Override the
-            // target to anchor all teammate splits to the leader surface.
-            // Only apply caller anchoring when the caller's workspace resolves
-            // successfully. Falling back to target.workspaceId would pair
-            // the caller's surface with a different workspace, creating an
-            // invalid cross-workspace split.
-            var target: (workspaceId: String, paneId: String?, surfaceId: String)
-            if let callerWorkspace = tmuxCallerWorkspaceHandle(),
-               let wsId = try? resolveWorkspaceId(callerWorkspace, client: client),
-               let anchoredTarget = try? tmuxAnchoredSplitTarget(workspaceId: wsId, client: client) {
-                target = (wsId, nil, anchoredTarget.targetSurfaceId)
-                direction = anchoredTarget.direction
-                anchoredCallerSurfaceId = anchoredTarget.callerSurfaceId
-            } else {
-                // Resolve an ordinary target only after attempting the managed
-                // layout anchor. This lets a stale -t pane/surface fall back to
-                // the live leader when a teammate was closed outside the shim.
-                target = try tmuxResolveSurfaceTarget(parsed.value("-t"), client: client)
-            }
-
-            // tmux semantics: the new pane takes focus unless -d ("don't focus
-            // the new pane"), which agent teams pass to keep the leader focused.
-            let focusNewPane = !parsed.hasFlag("-d")
-            var splitParams: [String: Any] = [
-                "workspace_id": target.workspaceId,
-                "surface_id": target.surfaceId,
-                "direction": direction,
-                "focus": focusNewPane
-            ]
-            if let cwd = parsed.value("-c")?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !cwd.isEmpty {
-                splitParams["working_directory"] = resolvePath(cwd)
-            }
-            let startupScript = isOMXHud
-                ? tmuxStartupScript(commandTokens: parsed.positional, cwd: parsed.value("-c"))
-                : nil
-            if let startupScript {
-                splitParams["initial_command"] = startupScript
-            }
-            if let startCommand = tmuxStartCommand(commandTokens: parsed.positional) {
-                splitParams["tmux_start_command"] = startCommand
-            }
-            if parsed.hasFlag("-P") { splitParams["remote_tmux_unsupported_options"] = ["-P"] }
-            let sizeTargetPaneId = target.paneId
-                ?? (try? tmuxResolvePaneTarget(parsed.value("-t"), client: client).paneId)
-                ?? (try? tmuxPaneIdForSurface(
-                    workspaceId: target.workspaceId,
-                    surfaceId: target.surfaceId,
-                    client: client
-                ))
-            if let targetPaneId = sizeTargetPaneId,
-               let targetCells = tmuxSplitSizeCells(parsed.value("-l")),
-               let dividerPosition = try? tmuxInitialDividerPosition(
-                    workspaceId: target.workspaceId,
-                    paneId: targetPaneId,
-                    newPaneDirection: direction,
-                    targetCells: targetCells,
-                    client: client
-               ) {
-                splitParams["initial_divider_position"] = dividerPosition
-            }
-            let created = try client.sendV2(method: "surface.split", params: splitParams)
-            if (created["accepted"] as? Bool) == true {
-                // Routed to a remote tmux mirror: the split was applied to the
-                // remote tmux session and the pane arrives asynchronously.
-                // Option-carrying requests (command, cwd, sizing) are rejected
-                // server-side BEFORE the remote mutation, so reaching here
-                // means a plain split: succeed quietly (tmux split-window
-                // prints nothing without -P) and skip local layout tracking.
-                // Erroring here would invite retries that duplicate the
-                // already-created remote pane. Current apps reject -P before
-                // routing; if an older app still accepts it, the split already happened.
-                break
-            }
-            guard let surfaceId = created["surface_id"] as? String else {
-                throw CLIError(message: "surface.split did not return surface_id")
-            }
-            let paneId = created["pane_id"] as? String
-
-            // Track the newly created pane for main-vertical layout.
-            if !isOMXHud {
-                try withLockedTmuxCompatStore { store in
-                    store.lastSplitSurface[target.workspaceId] = surfaceId
-                    if store.mainVerticalLayouts[target.workspaceId] != nil {
-                        store.mainVerticalLayouts[target.workspaceId]?.lastColumnSurfaceId = surfaceId
-                    } else if direction == "right", let anchoredCallerSurfaceId {
-                        // First right split created the column; seed main-vertical
-                        // state so subsequent splits stack downward.
-                        store.mainVerticalLayouts[target.workspaceId] = MainVerticalState(
-                            mainSurfaceId: anchoredCallerSurfaceId,
-                            lastColumnSurfaceId: surfaceId
-                        )
-                    }
-                }
-
-                // Equalize vertical splits so teammate panes are evenly distributed.
-                // Use orientation: "vertical" to only equalize the agent column,
-                // preserving the leader/column horizontal divider position.
-                _ = try? client.sendV2(method: "workspace.equalize_splits", params: [
-                    "workspace_id": target.workspaceId,
-                    "orientation": "vertical"
-                ])
-            }
-
-            if startupScript == nil,
-               let text = tmuxShellCommandText(commandTokens: parsed.positional, cwd: parsed.value("-c")) {
-                _ = try client.sendV2(method: "surface.send_text", params: [
-                    "workspace_id": target.workspaceId,
-                    "surface_id": surfaceId,
-                    "text": text
-                ])
-            }
-            if parsed.hasFlag("-P") {
-                let context = try tmuxFormatContext(
-                    workspaceId: target.workspaceId,
-                    paneId: paneId,
-                    surfaceId: surfaceId,
-                    client: client,
-                    tmuxSocketOverride: socketOverride
-                )
-                let fallback = context["pane_id"] ?? surfaceId
-                print(tmuxRenderFormat(parsed.value("-F"), context: context, fallback: fallback))
-            }
-
         case "select-window", "selectw", "switch-client":
             let parsed = try parseTmuxArguments(rawArgs, valueFlags: ["-t"], boolFlags: [])
             let workspaceId = try tmuxResolveWorkspaceTarget(parsed.value("-t"), client: client)
@@ -20207,11 +19806,6 @@ struct CMUXCLI {
                 surfaceId: target.surfaceId,
                 client: client
             )
-            // Re-equalize the agent column after removing a pane
-            _ = try? client.sendV2(method: "workspace.equalize_splits", params: [
-                "workspace_id": target.workspaceId,
-                "orientation": "vertical"
-            ])
 
         case "respawn-pane", "respawnp":
             let parsed = try parseTmuxArguments(
@@ -20375,71 +19969,6 @@ struct CMUXCLI {
                 "title": title
             ])
 
-        case "resize-pane", "resizep":
-            let parsed = try parseTmuxArguments(
-                rawArgs,
-                valueFlags: ["-t", "-x", "-y"],
-                boolFlags: ["-D", "-L", "-R", "-U"]
-            )
-            let hasDirectionalFlags = parsed.hasFlag("-L")
-                || parsed.hasFlag("-R")
-                || parsed.hasFlag("-U")
-                || parsed.hasFlag("-D")
-            let target = try tmuxResolvePaneTarget(parsed.value("-t"), client: client)
-            let isAbsoluteHeightOnlyResize = !hasDirectionalFlags
-                && parsed.value("-x") == nil
-                && parsed.value("-y") != nil
-            if isAbsoluteHeightOnlyResize,
-               tmuxPaneLooksLikeOMXHud(
-                    workspaceId: target.workspaceId,
-                    paneId: target.paneId,
-                    client: client
-               ) {
-                return
-            }
-
-            if !hasDirectionalFlags, let absWidth = parsed.value("-x") {
-                try tmuxResizePaneToSize(
-                    workspaceId: target.workspaceId,
-                    paneId: target.paneId,
-                    targetSize: absWidth,
-                    absoluteAxis: "horizontal",
-                    client: client
-                )
-            } else if !hasDirectionalFlags, let absHeight = parsed.value("-y") {
-                try tmuxResizePaneToSize(
-                    workspaceId: target.workspaceId,
-                    paneId: target.paneId,
-                    targetSize: absHeight,
-                    absoluteAxis: "vertical",
-                    client: client
-                )
-            } else if hasDirectionalFlags {
-                let directionFlag = ["-L", "-U", "-D", "-R"]
-                    .first(where: parsed.hasFlag) ?? "-R"
-                let direction: String = switch directionFlag {
-                case "-L": "left"
-                case "-U": "up"
-                case "-D": "down"
-                default: "right"
-                }
-                let firstPositional = parsed.positional.first
-                let attachedAmount = firstPositional.flatMap { raw in
-                    raw.hasPrefix(directionFlag) && raw.count > directionFlag.count
-                        ? String(raw.dropFirst(directionFlag.count)) : nil
-                }
-                let rawAmount = (attachedAmount ?? firstPositional ?? parsed.value("-x") ?? parsed.value("-y") ?? "1")
-                    .replacingOccurrences(of: "%", with: "")
-                let amount = Int(rawAmount) ?? 1
-                try tmuxResizePaneByCells(
-                    workspaceId: target.workspaceId,
-                    paneId: target.paneId,
-                    direction: direction,
-                    amountCells: max(1, amount),
-                    client: client
-                )
-            }
-
         case "wait-for":
             try runTmuxCompatCommand(
                 command: "wait-for",
@@ -20449,11 +19978,6 @@ struct CMUXCLI {
                 idFormat: idFormat,
                 windowOverride: windowOverride
             )
-
-        case "last-pane":
-            let parsed = try parseTmuxArguments(rawArgs, valueFlags: ["-t"], boolFlags: [])
-            let workspaceId = try tmuxResolveWorkspaceTarget(parsed.value("-t"), client: client)
-            _ = try client.sendV2(method: "pane.last", params: ["workspace_id": workspaceId])
 
         case "show-buffer", "showb":
             let parsed = try parseTmuxArguments(rawArgs, valueFlags: ["-b"], boolFlags: [])
@@ -20656,18 +20180,6 @@ struct CMUXCLI {
             }()
             guard !workspaceId.isEmpty else {
                 throw CLIError(message: "Could not resolve workspace for select-layout")
-            }
-            if layoutName == "main-vertical" || layoutName == "main-horizontal" {
-                // For main-* layouts, only equalize the agent column (vertical splits),
-                // not the top-level horizontal split between main and agents.
-                let orientation = layoutName == "main-vertical" ? "vertical" : "horizontal"
-                _ = try? client.sendV2(method: "workspace.equalize_splits", params: [
-                    "workspace_id": workspaceId,
-                    "orientation": orientation
-                ])
-            } else {
-                // For tiled/even-* layouts, equalize everything
-                _ = try? client.sendV2(method: "workspace.equalize_splits", params: ["workspace_id": workspaceId])
             }
             if layoutName == "main-vertical" {
                 if let callerSurface = tmuxCallerSurfaceHandle() {
@@ -20943,33 +20455,6 @@ struct CMUXCLI {
                 print((payload["text"] as? String) ?? "")
             }
 
-        case "resize-pane":
-            let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowOverride)
-            let paneArg = optionValue(commandArgs, name: "--pane")
-            let amountArg = optionValue(commandArgs, name: "--amount")
-            let amount = Int(amountArg ?? "1") ?? 1
-            if amount <= 0 {
-                throw CLIError(message: "--amount must be greater than 0")
-            }
-
-            let direction: String = {
-                if commandArgs.contains("-L") { return "left" }
-                if commandArgs.contains("-R") { return "right" }
-                if commandArgs.contains("-U") { return "up" }
-                if commandArgs.contains("-D") { return "down" }
-                return "right"
-            }()
-
-            var params: [String: Any] = ["direction": direction, "amount": amount]
-            let winId = try normalizeWindowHandle(windowFromArgsOrOverride(commandArgs, windowOverride: windowOverride), client: client)
-            if let winId { params["window_id"] = winId }
-            let wsId = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: winId)
-            if let wsId { params["workspace_id"] = wsId }
-            let paneId = try normalizePaneHandle(paneArg, client: client, workspaceHandle: wsId, windowHandle: winId, allowFocused: true)
-            if let paneId { params["pane_id"] = paneId }
-            let payload = try client.sendV2(method: "pane.resize", params: params)
-            printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2OKSummary(payload, idFormat: idFormat, kinds: ["pane"]))
-
         case "pipe-pane":
             let (workspaceOpt, pipeRem0) = parseOption(commandArgs, name: "--workspace")
             let (surfaceArg, pipeRem1) = parseOption(pipeRem0, name: "--surface")
@@ -21047,28 +20532,6 @@ struct CMUXCLI {
             }
             throw CLIError(message: "wait-for timed out waiting for '\(name)'")
 
-        case "swap-pane":
-            let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowOverride)
-            guard let sourcePaneRaw = optionValue(commandArgs, name: "--pane") else {
-                throw CLIError(message: "swap-pane requires --pane")
-            }
-            guard let targetPaneRaw = optionValue(commandArgs, name: "--target-pane") else {
-                throw CLIError(message: "swap-pane requires --target-pane")
-            }
-            let focusRaw = optionValue(commandArgs, name: "--focus")
-            var params: [String: Any] = [:]
-            let winId = try normalizeWindowHandle(windowFromArgsOrOverride(commandArgs, windowOverride: windowOverride), client: client)
-            if let winId { params["window_id"] = winId }
-            let wsId = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: winId)
-            if let wsId { params["workspace_id"] = wsId }
-            let sourcePane = try normalizePaneHandle(sourcePaneRaw, client: client, workspaceHandle: wsId, windowHandle: winId)
-            let targetPane = try normalizePaneHandle(targetPaneRaw, client: client, workspaceHandle: wsId, windowHandle: winId)
-            if let sourcePane { params["pane_id"] = sourcePane }
-            if let targetPane { params["target_pane_id"] = targetPane }
-            try applyFocusOption(focusRaw, defaultValue: false, to: &params)
-            let payload = try client.sendV2(method: "pane.swap", params: params)
-            printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: "OK")
-
         case "break-pane":
             let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowOverride)
             let paneArg = optionValue(commandArgs, name: "--pane")
@@ -21141,16 +20604,6 @@ struct CMUXCLI {
             }
             let payload = try client.sendV2(method: "workspace.previous", params: params)
             printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2OKSummary(payload, idFormat: idFormat, kinds: ["workspace"]))
-
-        case "last-pane":
-            let workspaceArg = workspaceFromArgsOrEnv(commandArgs, windowOverride: windowOverride)
-            var params: [String: Any] = [:]
-            let winId = try normalizeWindowHandle(windowFromArgsOrOverride(commandArgs, windowOverride: windowOverride), client: client)
-            if let winId { params["window_id"] = winId }
-            let wsId = try normalizeWorkspaceHandle(workspaceArg, client: client, windowHandle: winId)
-            if let wsId { params["workspace_id"] = wsId }
-            let payload = try client.sendV2(method: "pane.last", params: params)
-            printV2Payload(payload, jsonOutput: jsonOutput, idFormat: idFormat, fallbackText: v2OKSummary(payload, idFormat: idFormat, kinds: ["pane"]))
 
         case "find-window":
             let includeContent = commandArgs.contains("--content")

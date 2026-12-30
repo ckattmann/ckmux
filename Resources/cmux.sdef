@@ -89,9 +89,6 @@
       <property name="working directory" code="CMwd" type="text" access="r" description="Current working directory for the terminal process.">
         <cocoa key="workingDirectory"/>
       </property>
-      <responds-to command="split">
-        <cocoa method="handleSplitCommand:"/>
-      </responds-to>
       <responds-to command="focus">
         <cocoa method="handleFocusCommand:"/>
       </responds-to>
@@ -99,13 +96,6 @@
         <cocoa method="handleCloseCommand:"/>
       </responds-to>
     </class>
-
-    <enumeration name="split direction" code="CMSD" description="Direction for a new split.">
-      <enumerator name="right" code="GSrt" description="Split to the right."/>
-      <enumerator name="left" code="GSlf" description="Split to the left."/>
-      <enumerator name="down" code="GSdn" description="Split downward."/>
-      <enumerator name="up" code="GSup" description="Split upward."/>
-    </enumeration>
 
     <command name="perform action" code="CmuxPfAc" description="Perform a Ghostty action string on a terminal.">
       <direct-parameter type="text" description="The Ghostty action string."/>
@@ -124,14 +114,6 @@
         <cocoa key="window"/>
       </parameter>
       <result type="tab" description="The newly created workspace."/>
-    </command>
-
-    <command name="split" code="CmuxSplt" description="Split a terminal in the given direction.">
-      <direct-parameter type="specifier" description="The terminal to split."/>
-      <parameter name="direction" code="CMpd" type="split direction" description="The direction to split.">
-        <cocoa key="direction"/>
-      </parameter>
-      <result type="terminal" description="The newly created terminal."/>
     </command>
 
     <command name="focus" code="CmuxFcus" description="Focus a terminal, bringing its window to the front.">

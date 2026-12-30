@@ -92,91 +92,20 @@ extension PaneDropRoutingHost {
 extension WindowTerminalHostView: PaneDropRoutingHost {}
 
 enum PaneDropRouting {
-    private static func fullPaneSize(for size: CGSize, topChromeHeight: CGFloat) -> CGSize {
-        CGSize(width: size.width, height: size.height + max(0, topChromeHeight))
-    }
-
-    static func zone(for location: CGPoint, in size: CGSize, topChromeHeight: CGFloat = 0) -> DropZone {
-        let fullPaneSize = fullPaneSize(for: size, topChromeHeight: topChromeHeight)
-        let edgeRatio: CGFloat = 0.25
-        let horizontalEdge = max(80, fullPaneSize.width * edgeRatio)
-        let verticalEdge = max(80, fullPaneSize.height * edgeRatio)
-
-        if location.x < horizontalEdge {
-            return .left
-        } else if location.x > fullPaneSize.width - horizontalEdge {
-            return .right
-        } else if location.y > fullPaneSize.height - verticalEdge {
-            return .top
-        } else if location.y < verticalEdge {
-            return .bottom
-        } else {
-            return .center
-        }
-    }
-
     static func destination(
         targetPane paneId: PaneID,
         zone: DropZone
     ) -> BonsplitController.ExternalTabDropRequest.Destination {
-        switch zone {
-        case .center:
-            return .insert(targetPane: paneId, targetIndex: nil)
-        case .left:
-            return .split(targetPane: paneId, orientation: .horizontal, insertFirst: true)
-        case .right:
-            return .split(targetPane: paneId, orientation: .horizontal, insertFirst: false)
-        case .top:
-            return .split(targetPane: paneId, orientation: .vertical, insertFirst: true)
-        case .bottom:
-            return .split(targetPane: paneId, orientation: .vertical, insertFirst: false)
-        }
+        .insert(targetPane: paneId, targetIndex: nil)
     }
 
     static func overlayFrame(for zone: DropZone, in bounds: CGRect) -> CGRect {
-        let midX = bounds.midX
-        let midY = bounds.midY
-
-        switch zone {
-        case .center:
-            return bounds.insetBy(dx: 10, dy: 10)
-        case .left:
-            return CGRect(x: bounds.minX + 8, y: bounds.minY + 8, width: max(0, midX - bounds.minX - 12), height: max(0, bounds.height - 16))
-        case .right:
-            return CGRect(x: midX + 4, y: bounds.minY + 8, width: max(0, bounds.maxX - midX - 12), height: max(0, bounds.height - 16))
-        case .top:
-            return CGRect(x: bounds.minX + 8, y: midY + 4, width: max(0, bounds.width - 16), height: max(0, bounds.maxY - midY - 12))
-        case .bottom:
-            return CGRect(x: bounds.minX + 8, y: bounds.minY + 8, width: max(0, bounds.width - 16), height: max(0, midY - bounds.minY - 12))
-        }
+        bounds.insetBy(dx: 10, dy: 10)
     }
 
-    static func compactOverlayFrame(for zone: DropZone, in size: CGSize, topChromeHeight: CGFloat = 0) -> CGRect {
-        compactOverlayFrame(
-            for: zone,
-            in: CGRect(origin: .zero, size: fullPaneSize(for: size, topChromeHeight: topChromeHeight))
-        )
+    static func compactOverlayFrame(for zone: DropZone, in size: CGSize) -> CGRect {
+        CGRect(origin: .zero, size: size).insetBy(dx: 4, dy: 4)
     }
-
-    static func compactOverlayFrame(for zone: DropZone, in bounds: CGRect) -> CGRect {
-        let padding: CGFloat = 4
-        let midX = bounds.midX
-        let midY = bounds.midY
-
-        switch zone {
-        case .center:
-            return bounds.insetBy(dx: padding, dy: padding)
-        case .left:
-            return CGRect(x: bounds.minX + padding, y: bounds.minY + padding, width: max(0, midX - bounds.minX - padding), height: max(0, bounds.height - padding * 2))
-        case .right:
-            return CGRect(x: midX, y: bounds.minY + padding, width: max(0, bounds.maxX - midX - padding), height: max(0, bounds.height - padding * 2))
-        case .top:
-            return CGRect(x: bounds.minX + padding, y: midY, width: max(0, bounds.width - padding * 2), height: max(0, bounds.maxY - midY - padding))
-        case .bottom:
-            return CGRect(x: bounds.minX + padding, y: bounds.minY + padding, width: max(0, bounds.width - padding * 2), height: max(0, midY - bounds.minY - padding))
-        }
-    }
-
 }
 
 /// Shows, moves and hides a pane drop-zone highlight.

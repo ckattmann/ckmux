@@ -284,9 +284,7 @@ extension Workspace {
             )
             : [:]
         defer { claudeBackgroundAttachRestoresByStablePanelID = nil }
-        let leafEntries: [SessionPaneRestoreEntry] = withSplitSpaceAdmissionBypass {
-            restoreSessionLayout(snapshot.layout)
-        }
+        let leafEntries = restoreSessionLayout(snapshot.layout)
         var oldToNewPanelIds: [UUID: UUID] = [:]
         let deviceProjectionPanelIDs = Set((snapshot.surfaceProjections ?? [])
             .filter { $0.resource.machine.isDevice }.map(\.panelID))
@@ -304,10 +302,6 @@ extension Workspace {
         }
 
         pruneSurfaceMetadata(validSurfaceIds: Set(panels.keys))
-        SessionSplitContainerLayoutCodec(controller: bonsplitController).applyDividerPositions(
-            snapshotNode: snapshot.layout,
-            liveNode: bonsplitController.treeSnapshot()
-        )
 
         restoreTitleState(from: snapshot, restoredPanelIds: oldToNewPanelIds)
         setCustomDescription(snapshot.customDescription)
@@ -756,25 +750,6 @@ extension Workspace {
             }
             return nil
         }()
-        let fallbackPlan = browserCloseFallbackPlan(
-            forPaneId: pane.id.uuidString,
-            in: bonsplitController.treeSnapshot()
-        )
-        let fallbackAnchorPanelId = fallbackPlan?.anchorPaneId.flatMap { anchorPaneId -> UUID? in
-            guard let anchorPane = bonsplitController.allPaneIds.first(where: { $0.id == anchorPaneId }),
-                  let anchorTab = bonsplitController.selectedTab(inPane: anchorPane)
-                    ?? bonsplitController.tabs(inPane: anchorPane).first else {
-                return nil
-            }
-            return panelIdFromSurfaceId(anchorTab.id)
-        }
-        let fallbackSplitPlacement = fallbackPlan.map {
-            ClosedPanelSplitPlacement(
-                orientation: $0.orientation,
-                insertFirst: $0.insertFirst,
-                anchorPanelId: fallbackAnchorPanelId
-            )
-        }
         // Prefer the warm cached agent index over a synchronous `RestorableAgentSessionIndex.load()`
         // (sysctl-per-record + disk, ~350ms-1.8s on machines with large agent history) so closing a
         // tab does not freeze the main thread. Fall back to a fresh load only when the cache has not
@@ -812,7 +787,6 @@ extension Workspace {
             paneAnchorPanelId: paneAnchorPanelId,
             tabIndex: tabIndex,
             snapshot: snapshot,
-            fallbackSplitPlacement: fallbackSplitPlacement,
             layout: SessionSplitContainerLayoutCodec(controller: bonsplitController).snapshot { panelIdFromSurfaceId($0) },
             projection: projection
         )
@@ -843,10 +817,6 @@ extension Workspace {
     @discardableResult
     func restoreClosedPanel(_ entry: ClosedPanelHistoryEntry) -> UUID? {
         guard acceptsRestoredPanel(entry.snapshot, projection: entry.projection) else { return nil }
-        // Inert nested scaffolds must not enter the user-split terminal repair path.
-        let wasProgrammaticSplit = isProgrammaticSplit
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = wasProgrammaticSplit }
         if entry.restoreInOriginalPane,
            let originalPane = bonsplitController.allPaneIds.first(where: { $0.id == entry.paneId }) {
             return restoreClosedPanel(entry, inPane: originalPane)
@@ -854,10 +824,6 @@ extension Workspace {
         if let paneAnchorPanelId = entry.paneAnchorPanelId,
            let pane = paneId(forPanelId: paneAnchorPanelId) {
             return restoreClosedPanel(entry, inPane: pane)
-        }
-        if let splitPanelId = restoreClosedPanelInFallbackSplit(entry) {
-            triggerFocusFlash(panelId: splitPanelId)
-            return splitPanelId
         }
         guard let pane = bonsplitController.focusedPaneId ?? bonsplitController.allPaneIds.first else {
             return nil
@@ -882,44 +848,6 @@ extension Workspace {
         restoreClosedPanelLayout(entry.layout, oldPanelID: entry.snapshot.id, newPanelID: panelId)
         focusPanel(panelId)
         triggerFocusFlash(panelId: panelId)
-        restoreClosedPanelProjection(entry.projection, panelId: panelId)
-        terminalStartupRestoreCoordinator.commitPendingRestores(panelIDs: [panelId])
-        return panelId
-    }
-    @discardableResult
-    private func restoreClosedPanelInFallbackSplit(_ entry: ClosedPanelHistoryEntry) -> UUID? {
-        guard let placement = entry.fallbackSplitPlacement,
-              let anchorPanelId = placement.anchorPanelId,
-              panels[anchorPanelId] != nil else {
-            return nil
-        }
-        guard let sourcePane = paneId(forPanelId: anchorPanelId) ?? bonsplitController.allPaneIds.first,
-              let scaffold = withSplitSpaceAdmissionBypass({
-                  SessionSplitContainerLayoutCodec(controller: bonsplitController).createRestorePlaceholderSplit(
-                      inPane: sourcePane,
-                      orientation: placement.orientation,
-                      insertFirst: placement.insertFirst
-                  )
-              }) else {
-            return nil
-        }
-        let pane = scaffold.paneId
-        guard let panelId = createPanel(
-            from: entry.snapshot,
-            inPane: pane,
-            snapshotWorkspaceId: nil,
-            restorableAgentIndex: restoreAgentIndex(for: [entry.snapshot]),
-            remoteProjectionRecord: entry.projection
-        ) else {
-            _ = bonsplitController.closeTab(scaffold.tabId)
-            return nil
-        }
-        _ = bonsplitController.closeTab(scaffold.tabId)
-        guard panels[panelId] != nil else {
-            return nil
-        }
-        restoreClosedPanelLayout(entry.layout, oldPanelID: entry.snapshot.id, newPanelID: panelId)
-        focusPanel(panelId)
         restoreClosedPanelProjection(entry.projection, panelId: panelId)
         terminalStartupRestoreCoordinator.commitPendingRestores(panelIDs: [panelId])
         return panelId
@@ -1113,66 +1041,7 @@ extension Workspace {
             return []
         }
 
-        guard bonsplitController.configuration.allowSplits else {
-            return [SessionPaneRestoreEntry(paneId: rootPaneId, snapshot: Self.mergedPaneSnapshot(layout))]
-        }
-        var leaves: [SessionPaneRestoreEntry] = []
-        restoreSessionLayoutNode(layout, inPane: rootPaneId, leaves: &leaves)
-        return leaves
-    }
-
-    private static func mergedPaneSnapshot(_ node: SessionWorkspaceLayoutSnapshot) -> SessionPaneLayoutSnapshot {
-        switch node {
-        case .pane(let pane):
-            return pane
-        case .split(let split):
-            let first = mergedPaneSnapshot(split.first)
-            let second = mergedPaneSnapshot(split.second)
-            return SessionPaneLayoutSnapshot(
-                panelIds: first.panelIds + second.panelIds,
-                selectedPanelId: first.selectedPanelId ?? second.selectedPanelId
-            )
-        }
-    }
-
-    private func restoreSessionLayoutNode(
-        _ node: SessionWorkspaceLayoutSnapshot,
-        inPane paneId: PaneID,
-        leaves: inout [SessionPaneRestoreEntry]
-    ) {
-        switch node {
-        case .pane(let pane):
-            leaves.append(SessionPaneRestoreEntry(paneId: paneId, snapshot: pane))
-        case .split(let split):
-            var anchorPanelId = bonsplitController
-                .tabs(inPane: paneId)
-                .compactMap { panelIdFromSurfaceId($0.id) }
-                .first
-
-            if anchorPanelId == nil {
-                anchorPanelId = newTerminalSurface(inPane: paneId, focus: false)?.id
-            }
-
-            guard let anchorPanelId,
-                  let newSplitPanel = newTerminalSplit(
-                    from: anchorPanelId,
-                    orientation: split.orientation.splitOrientation,
-                    insertFirst: false,
-                    focus: false
-                  ),
-                  let secondPaneId = self.paneId(forPanelId: newSplitPanel.id) else {
-                leaves.append(
-                    SessionPaneRestoreEntry(
-                        paneId: paneId,
-                        snapshot: SessionPaneLayoutSnapshot(panelIds: [], selectedPanelId: nil)
-                    )
-                )
-                return
-            }
-
-            restoreSessionLayoutNode(split.first, inPane: paneId, leaves: &leaves)
-            restoreSessionLayoutNode(split.second, inPane: secondPaneId, leaves: &leaves)
-        }
+        return [SessionPaneRestoreEntry(paneId: rootPaneId, snapshot: layout.flattenedPane)]
     }
 
     private func restoreAgentIndex(
@@ -2593,19 +2462,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     /// panel. Moving an agent panel drops the old pairing and lets the new
     /// workspace lazily establish its own terminal on the next command.
     private var agentSessionPairedTerminalPanelIds: [UUID: UUID] = [:]
-
-    /// When true, suppresses auto-creation in didSplitPane (programmatic splits handle their own panels);
-    /// stored in the split-layout sub-model.
-    var isProgrammaticSplit: Bool {
-        get { splitLayout.isProgrammaticSplit }
-        set { splitLayout.isProgrammaticSplit = newValue }
-    }
-    var activeMovingTabSplitFocusIntent: MovingTabSplitFocusIntent?
-    var activeSplitSpaceDividerPosition: CGFloat?
-    var splitSpaceAdmissionBypassDepth = 0
-#if DEBUG
-    var debugTerminalSplitPanelConstructionProbe: ((String?, String?) -> Void)?
-#endif
     private var debugStressPreloadSelectionDepth = 0
 
     /// Last terminal panel used as an inheritance source (typically last focused terminal).
@@ -3080,9 +2936,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
 
     static func currentSplitButtonTooltips() -> BonsplitConfiguration.SplitButtonTooltips {
         BonsplitConfiguration.SplitButtonTooltips(
-            newTerminal: KeyboardShortcutSettings.Action.newSurface.tooltip("New Terminal"),
-            splitRight: KeyboardShortcutSettings.Action.splitRight.tooltip("Split Right"),
-            splitDown: KeyboardShortcutSettings.Action.splitDown.tooltip("Split Down")
+            newTerminal: KeyboardShortcutSettings.Action.newSurface.tooltip("New Terminal")
         )
     }
 
@@ -3312,10 +3166,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         var appearance = BonsplitConfiguration.Appearance(
             tabBarHeight: WindowChromeMetrics.bonsplitTabBarHeight,
             tabTitleFontSize: tabTitleFontSize,
-            dividerHitExpansion: PortalSplitDividerRegion.dividerHitExpansion,
             splitButtonBackdropEffect: Self.bonsplitSplitButtonBackdropEffect(),
             splitButtonTooltips: Self.currentSplitButtonTooltips(),
-            enableAnimations: false,
             chromeColors: chromeColors,
             usesSharedBackdrop: sharesWindowBackdrop
         )
@@ -3470,9 +3322,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             tabTitleFontSize: initialGhosttyConfig.surfaceTabBarFontSize
         )
         let config = BonsplitConfiguration(
-            allowSplits: false,
             allowCloseTabs: !CloseTabWarningStore(defaults: closeTabWarningDefaults).hidesTabCloseButton,
-            allowCloseLastPane: false,
             allowTabReordering: true,
             allowCrossPaneTabMove: true,
             autoCloseEmptyPanes: true,
@@ -3604,11 +3454,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             case .middleClick:
                 self?.markTabStripMiddleClickClose(surfaceId: tabId)
             }
-        }
-        bonsplitController.onTabZoomToggleRequest = { [weak self] tabId, _ in
-            guard let self,
-                  let panelId = self.panelIdFromSurfaceId(tabId) else { return false }
-            return self.toggleSplitZoom(panelId: panelId)
         }
         bonsplitController.onTabFullWidthToggleRequest = { [weak self] tabId, _ in
             guard let self,
@@ -3916,11 +3761,8 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     private var tabStripCloseButtonByTabId: [TabID: Bool] = [:]
     /// Deterministic tab selection to apply after a tab closes, keyed by closing tab ID.
     private var postCloseSelectTabId: [TabID: TabID] = [:]
-    private var postCloseClearSplitZoomTabIds: Set<TabID> = []
     /// Panel IDs that were in a pane when a pane-close operation was approved.
     /// Bonsplit pane-close does not emit per-tab didClose callbacks.
-    private var pendingPaneClosePanelIds: [UUID: [UUID]] = [:]
-    private var pendingPaneCloseHistoryEntries: [UUID: [ClosedPanelHistoryEntry]] = [:]
     /// Re-entrancy guard for the tab-selection apply loop; stored in the
     /// surface-registry sub-model.
     private var isApplyingTabSelection: Bool {
@@ -5736,276 +5578,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return nil
     }
 
-    /// Create a new split with a terminal panel
-    @discardableResult
-    func newTerminalSplit(
-        from panelId: UUID,
-        orientation: SplitOrientation,
-        insertFirst: Bool = false,
-        focus: Bool = true,
-        workingDirectory: String? = nil,
-        initialCommand: String? = nil, initialInput: String? = nil, tmuxStartCommand: String? = nil,
-        startupEnvironment: [String: String] = [:],
-        initialDividerPosition: CGFloat? = nil,
-        remotePTYSessionID: String? = nil,
-        allowTextBoxFocusDefault: Bool = true,
-        inheritStartupWork: Bool = true
-    ) -> TerminalPanel? {
-        return newTerminalSplitOutcome(
-            from: panelId,
-            orientation: orientation,
-            insertFirst: insertFirst,
-            focus: focus,
-            workingDirectory: workingDirectory,
-            initialCommand: initialCommand, initialInput: initialInput,
-            tmuxStartCommand: tmuxStartCommand,
-            startupEnvironment: startupEnvironment,
-            initialDividerPosition: initialDividerPosition,
-            remotePTYSessionID: remotePTYSessionID,
-            allowTextBoxFocusDefault: allowTextBoxFocusDefault,
-            inheritStartupWork: inheritStartupWork
-        ).panel
-    }
-
-    /// Like ``newTerminalSplit(from:orientation:insertFirst:focus:workingDirectory:initialCommand:initialInput:tmuxStartCommand:startupEnvironment:initialDividerPosition:remotePTYSessionID:)``
-    /// but distinguishes a split routed to the remote tmux mirror from a genuine
-    /// failure, so socket/CLI handlers can report the routed request as accepted.
-    /// (Reporting an error makes automation retry and duplicate remote panes.)
-    func newTerminalSplitOutcome(
-        from panelId: UUID,
-        orientation: SplitOrientation,
-        insertFirst: Bool = false,
-        focus: Bool = true,
-        workingDirectory: String? = nil,
-        initialCommand: String? = nil, initialInput: String? = nil,
-        tmuxStartCommand: String? = nil,
-        startupEnvironment: [String: String] = [:],
-        initialDividerPosition: CGFloat? = nil,
-        remotePTYSessionID: String? = nil,
-        allowTextBoxFocusDefault: Bool = true, autoLayout: Bool = false,
-        honorsGhosttySplitInheritance: Bool = false,
-        inheritStartupWork: Bool = true
-    ) -> TerminalPanelCreationOutcome {
-        guard !isRetiredFromOwningTabManager else { return .failed }
-        // In a remote tmux mirror workspace a split means "split the mirrored
-        // tmux pane": route it to the remote and let the resulting
-        // %layout-change render the new pane (one source of truth). NEVER
-        // create a local split here, even when the route can't be taken
-        // (dead/missing connection) — a local pane would be an orphan the
-        // mirror's rebuild() never reconciles, breaking the 1:1 invariant
-        // (same rule as newTerminalSurfaceOutcome). Routing by the requested
-        // panel — not the pane's selected tab, which is all the bonsplit-level
-        // veto in splitTabBar(_:shouldSplitPane:orientation:) can see — keeps
-        // programmatic splits aimed at a background window-tab precise.
-        // Unsupported launch overrides fail closed instead of spawning a local PTY.
-        // Auto layout re-tiles every pane itself, so only a plain split is
-        // checked against the minimum pane size (#15371).
-        let spaceVerdict: SplitSpaceVerdict = autoLayout || splitSpaceAdmissionBypassDepth > 0
-            ? .fits
-            : splitSpaceVerdict(
-                splittingPanel: panelId,
-                orientation: orientation,
-                dividerPosition: initialDividerPosition
-            )
-        if spaceVerdict == .noSpace { return .noSpace }
-        guard let panel = newTerminalSplitLocal(
-            from: panelId,
-            orientation: orientation,
-            insertFirst: insertFirst,
-            focus: focus,
-            workingDirectory: workingDirectory,
-            initialCommand: initialCommand, initialInput: initialInput,
-            tmuxStartCommand: tmuxStartCommand,
-            startupEnvironment: startupEnvironment,
-            initialDividerPosition: initialDividerPosition,
-            remotePTYSessionID: remotePTYSessionID,
-            allowTextBoxFocusDefault: allowTextBoxFocusDefault, autoLayout: autoLayout,
-            honorsGhosttySplitInheritance: honorsGhosttySplitInheritance,
-            inheritStartupWork: inheritStartupWork
-        ) else { return .failed }
-        return .created(panel)
-    }
-
-    private func newTerminalSplitLocal(
-        from panelId: UUID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        focus: Bool,
-        workingDirectory: String?,
-        initialCommand: String?, initialInput: String?,
-        tmuxStartCommand: String?,
-        startupEnvironment: [String: String],
-        initialDividerPosition: CGFloat?,
-        remotePTYSessionID: String?,
-        allowTextBoxFocusDefault: Bool, autoLayout: Bool,
-        honorsGhosttySplitInheritance: Bool,
-        inheritStartupWork: Bool
-    ) -> TerminalPanel? {
-#if DEBUG
-        let splitTimingStart = ProcessInfo.processInfo.systemUptime
-        let splitTransport = "local"
-        dlog(
-            "split.timing workspace=\(id.uuidString.prefix(5)) panel=\(panelId.uuidString.prefix(5)) " +
-            "transport=\(splitTransport) stage=start elapsedMs=0.00"
-        )
-#endif
-        // Find the pane containing the source panel
-        guard let sourceTabId = surfaceIdFromPanelId(panelId) else { return nil }
-        var sourcePaneId: PaneID?
-        for paneId in bonsplitController.allPaneIds {
-            let tabs = bonsplitController.tabs(inPane: paneId)
-            if tabs.contains(where: { $0.id == sourceTabId }) {
-                sourcePaneId = paneId
-                break
-            }
-        }
-
-        guard let paneId = sourcePaneId else { return nil }
-        var inheritedConfig = inheritedTerminalConfig(preferredPanelId: panelId, inPane: paneId)
-        if !inheritStartupWork {
-            inheritedConfig = inheritedConfig?.withoutStartupWork()
-        }
-        let requestedInitialCommand = initialCommand?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let explicitInitialCommand = (requestedInitialCommand?.isEmpty == false) ? requestedInitialCommand : nil
-        let startupCommand = explicitInitialCommand
-        let newPanelID = UUID()
-        let effectiveRemotePTYSessionID = normalizedRemotePTYSessionID(remotePTYSessionID)
-        var effectiveStartupEnvironment = startupEnvironmentMergingWorkspaceEnvironment(startupEnvironment)
-        if let effectiveRemotePTYSessionID {
-            effectiveStartupEnvironment[Self.remotePTYSessionEnvironmentKey] = effectiveRemotePTYSessionID
-        }
-        if startupCommand != nil {
-            var template = inheritedConfig ?? CmuxSurfaceConfigTemplate()
-            template.waitAfterCommand = true
-            inheritedConfig = template
-        }
-#if DEBUG
-        dlog(
-            "split.timing workspace=\(id.uuidString.prefix(5)) panel=\(panelId.uuidString.prefix(5)) " +
-            "transport=\(splitTransport) stage=command_resolved elapsedMs=\(debugElapsedMs(since: splitTimingStart))"
-        )
-#endif
-
-        // Resolve cwd as explicit request, source reported cwd, source requested
-        // startup cwd, then workspace currentDirectory.
-        // Only user splits follow Ghostty's split key; layout and restore
-        // scaffolds keep inheriting their anchor's directory.
-        let ghosttyDefaultWorkingDirectory = honorsGhosttySplitInheritance
-            ? ghosttyDefaultWorkingDirectoryIfNotInheriting(\.split, requestedWorkingDirectory: workingDirectory)
-            : nil
-        let inheritsWorkingDirectory = ghosttyDefaultWorkingDirectory == nil
-        let cwdResolution = resolveRemoteTerminalWorkingDirectory(requestedWorkingDirectory: ghosttyDefaultWorkingDirectory ?? workingDirectory, sourcePanelId: panelId, startupEnvironment: effectiveStartupEnvironment, resolveLocalFallback: inheritsWorkingDirectory)
-        let splitWorkingDirectory = cwdResolution.resolvedWorkingDirectory
-        let localWorkingDirectory = cwdResolution.localWorkingDirectory
-        effectiveStartupEnvironment = cwdResolution.startupEnvironment
-        let tracksRemoteTerminalSurface = effectiveRemotePTYSessionID != nil
-#if DEBUG
-        cmuxDebugLog(
-            "split.cwd panelId=\(panelId.uuidString.prefix(5)) panelDir=\(panelDirectories[panelId] ?? "nil") requestedDir=\(terminalPanel(for: panelId)?.requestedWorkingDirectory ?? "nil") currentDir=\(currentDirectory) resolved=\(splitWorkingDirectory ?? "nil")"
-        )
-#endif
-
-        // Create the new terminal panel.
-#if DEBUG
-        debugTerminalSplitPanelConstructionProbe?(startupCommand, initialInput)
-#endif
-        let newPanel = TerminalPanel(
-            id: newPanelID,
-            workspaceId: id,
-            context: GHOSTTY_SURFACE_CONTEXT_SPLIT,
-            configTemplate: inheritedConfig,
-            workingDirectory: localWorkingDirectory,
-            portOrdinal: portOrdinal,
-            initialCommand: startupCommand,
-            tmuxStartCommand: tmuxStartCommand, initialInput: initialInput,
-            additionalEnvironment: effectiveStartupEnvironment,
-            isRemoteTerminal: tracksRemoteTerminalSurface
-        )
-        configureNewTerminalPanel(
-            newPanel,
-            allowTextBoxFocusDefault: focus && allowTextBoxFocusDefault
-        )
-        panels[newPanel.id] = newPanel
-        panelTitles[newPanel.id] = newPanel.displayTitle
-#if DEBUG
-        dlog(
-            "split.timing workspace=\(id.uuidString.prefix(5)) panel=\(panelId.uuidString.prefix(5)) " +
-            "transport=\(splitTransport) stage=panel_ready elapsedMs=\(debugElapsedMs(since: splitTimingStart)) " +
-            "newPanel=\(newPanel.id.uuidString.prefix(5))"
-        )
-#endif
-
-        // Pre-generate the bonsplit tab ID so we can install the panel mapping before bonsplit
-        // mutates layout state (avoids transient "Empty Panel" flashes during split).
-        let newTab = Bonsplit.Tab(
-            title: newPanel.displayTitle,
-            icon: newPanel.displayIcon,
-            kind: SurfaceKind.terminal.rawValue,
-            isDirty: newPanel.isDirty,
-            isPinned: false
-        )
-        bindSurface(newTab.id, toPanelId: newPanel.id)
-        let previousFocusedPanelId = focusedPanelId
-
-        // Capture the source terminal's hosted view before bonsplit mutates focusedPaneId,
-        // so we can hand it to focusPanel as the "move focus FROM" view.
-        let previousHostedView = focusedTerminalInputTarget()?.panel.hostedView
-
-        // Create the split with the new tab already present in the new pane.
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = false }
-        let newPaneId = autoLayout
-            ? withSplitSpaceAdmissionBypass {
-                bonsplitController.addPaneWithAutoLayout(from: paneId, withTab: newTab)
-            }
-            : withSplitSpaceDividerPosition(initialDividerPosition) {
-                bonsplitController.splitPane(
-                    paneId,
-                    orientation: orientation,
-                    withTab: newTab,
-                    insertFirst: insertFirst,
-                    initialDividerPosition: initialDividerPosition
-                )
-            }
-        guard let newPaneId else {
-            panels.removeValue(forKey: newPanel.id)
-            panelTitles.removeValue(forKey: newPanel.id)
-            removeSurfaceMapping(forSurfaceId: newTab.id)
-            newPanel.close()
-            return nil
-        }
-        publishCmuxSplitCreated(newPaneId, sourcePaneId: paneId, orientation: orientation, surfaceId: newPanel.id, kind: "terminal", origin: autoLayout ? "terminal_auto_layout" : "terminal_split", focused: focus)
-
-#if DEBUG
-        cmuxDebugLog("split.created pane=\(paneId.id.uuidString.prefix(5)) orientation=\(orientation)")
-        cmuxDebugLog(
-            "split.timing workspace=\(id.uuidString.prefix(5)) panel=\(panelId.uuidString.prefix(5)) " +
-            "transport=\(splitTransport) stage=layout_committed elapsedMs=\(debugElapsedMs(since: splitTimingStart)) " +
-            "newPanel=\(newPanel.id.uuidString.prefix(5))"
-        )
-#endif
-
-        if focus {
-            focusNewSplitPanel(newPanel.id, previousHostedView: previousHostedView, reason: "workspace.terminalSplitReparent")
-        } else {
-            preserveFocusAfterNonFocusSplit(
-                preferredPanelId: previousFocusedPanelId,
-                splitPanelId: newPanel.id,
-                previousHostedView: previousHostedView
-            )
-        }
-        rememberTerminalConfigInheritanceSource(newPanel)
-#if DEBUG
-        dlog(
-            "split.timing workspace=\(id.uuidString.prefix(5)) panel=\(panelId.uuidString.prefix(5)) " +
-            "transport=\(splitTransport) stage=focus_scheduled elapsedMs=\(debugElapsedMs(since: splitTimingStart)) " +
-            "newPanel=\(newPanel.id.uuidString.prefix(5)) focus=\(focus ? 1 : 0)"
-        )
-#endif
-
-        return newPanel
-    }
-
     /// Create a new surface (nested tab) in the specified pane with a terminal panel.
     /// - Parameter focus: nil = focus only if the target pane is already focused (default UI behavior),
     ///                    true = force focus/selection of the new surface,
@@ -6267,118 +5839,13 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return newPanel
     }
 
-    /// Open the markdown viewer for `filePath`, reusing an existing
-    /// `MarkdownPanel` in this workspace that already shows the same file.
-    /// Paths are compared after symlink resolution so `./README.md` and a
-    /// symlink pointing at the same file focus the same viewer.
-    /// Returns `nil` when no existing viewer matches and split creation
-    /// fails, so callers can fall back to the preferred editor / system opener.
-    @discardableResult
-    func openOrFocusMarkdownSplit(
-        from panelId: UUID,
-        filePath: String
-    ) -> MarkdownPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        let canonical = (filePath as NSString).resolvingSymlinksInPath
-        for (existingId, panel) in panels {
-            guard let md = panel as? MarkdownPanel else { continue }
-            if (md.filePath as NSString).resolvingSymlinksInPath == canonical {
-                focusPanel(existingId)
-                return md
-            }
-        }
-
-        if let targetPane = preferredRightSideTargetPane(fromPanelId: panelId) {
-            return newMarkdownSurface(inPane: targetPane, filePath: filePath, focus: true)
-        }
-
-        return newMarkdownSplit(
-            from: panelId,
-            orientation: .horizontal,
-            insertFirst: false,
-            filePath: filePath,
-            focus: true
-        )
-    }
-
-    func newMarkdownSplit(
-        from panelId: UUID,
-        orientation: SplitOrientation,
-        insertFirst: Bool = false,
-        filePath: String,
-        focus: Bool = true,
-        fontSize: Double? = nil
-    ) -> MarkdownPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        guard let sourceTabId = surfaceIdFromPanelId(panelId) else { return nil }
-        var sourcePaneId: PaneID?
-        for paneId in bonsplitController.allPaneIds {
-            let tabs = bonsplitController.tabs(inPane: paneId)
-            if tabs.contains(where: { $0.id == sourceTabId }) {
-                sourcePaneId = paneId
-                break
-            }
-        }
-
-        guard let paneId = sourcePaneId,
-              admitsSplitSpacePreflight(splitting: paneId, orientation: orientation) else { return nil }
-
-        let markdownPanel = MarkdownPanel(
-            workspaceId: id,
-            filePath: filePath,
-            fontSize: fontSize,
-            fileContentChangeCoordinator: fileContentChangeCoordinator
-        )
-        panels[markdownPanel.id] = markdownPanel
-        panelTitles[markdownPanel.id] = markdownPanel.displayTitle
-
-        let newTab = Bonsplit.Tab(
-            title: markdownPanel.displayTitle,
-            icon: markdownPanel.displayIcon,
-            kind: SurfaceKind.markdown.rawValue,
-            isDirty: markdownPanel.isDirty,
-            isLoading: false,
-            isPinned: false
-        )
-        bindSurface(newTab.id, toPanelId: markdownPanel.id)
-        let previousFocusedPanelId = focusedPanelId
-
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = false }
-        guard let newPaneId = bonsplitController.splitPane(paneId, orientation: orientation, withTab: newTab, insertFirst: insertFirst) else {
-            markdownPanel.close()
-            removeSurfaceMapping(forSurfaceId: newTab.id)
-            panels.removeValue(forKey: markdownPanel.id)
-            panelTitles.removeValue(forKey: markdownPanel.id)
-            return nil
-        }
-        publishCmuxSplitCreated(newPaneId, sourcePaneId: paneId, orientation: orientation, surfaceId: markdownPanel.id, kind: "markdown", origin: "markdown_split", focused: focus)
-
-        let previousHostedView = focusedTerminalInputTarget()?.panel.hostedView
-        if focus {
-            suppressReparentFocusUntilLayoutFollowUp(
-                previousHostedView,
-                reason: "workspace.markdownSplitReparent"
-            )
-            focusPanel(markdownPanel.id)
-        } else {
-            preserveFocusAfterNonFocusSplit(
-                preferredPanelId: previousFocusedPanelId,
-                splitPanelId: markdownPanel.id,
-                previousHostedView: previousHostedView
-            )
-        }
-
-        installMarkdownPanelSubscription(markdownPanel)
-        return markdownPanel
-    }
-
     @discardableResult
     func newMarkdownSurface(
         inPane paneId: PaneID,
         filePath: String,
         focus: Bool? = nil,
-        targetIndex: Int? = nil
+        targetIndex: Int? = nil,
+        fontSize: Double? = nil
     ) -> MarkdownPanel? {
         guard !isRetiredFromOwningTabManager else { return nil }
         let shouldFocusNewTab = focus ?? (bonsplitController.focusedPaneId == paneId)
@@ -6388,6 +5855,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         let markdownPanel = MarkdownPanel(
             workspaceId: id,
             filePath: filePath,
+            fontSize: fontSize,
             fileContentChangeCoordinator: fileContentChangeCoordinator
         )
         panels[markdownPanel.id] = markdownPanel
@@ -6520,54 +5988,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
     }
 
     @discardableResult
-    func splitPaneWithMarkdown(
-        targetPane paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        filePath: String
-    ) -> MarkdownPanel? {
-        guard !isRetiredFromOwningTabManager,
-              admitsSplitSpacePreflight(splitting: paneId, orientation: orientation) else { return nil }
-        let markdownPanel = MarkdownPanel(
-            workspaceId: id,
-            filePath: filePath,
-            fileContentChangeCoordinator: fileContentChangeCoordinator
-        )
-        panels[markdownPanel.id] = markdownPanel
-        panelTitles[markdownPanel.id] = markdownPanel.displayTitle
-
-        let newTab = Bonsplit.Tab(
-            title: markdownPanel.displayTitle,
-            icon: markdownPanel.displayIcon,
-            kind: SurfaceKind.markdown.rawValue,
-            isDirty: markdownPanel.isDirty,
-            isLoading: false,
-            isPinned: false
-        )
-        bindSurface(newTab.id, toPanelId: markdownPanel.id)
-
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = false }
-        guard bonsplitController.splitPane(
-            paneId,
-            orientation: orientation,
-            withTab: newTab,
-            insertFirst: insertFirst
-        ) != nil else {
-            markdownPanel.close()
-            panels.removeValue(forKey: markdownPanel.id)
-            panelTitles.removeValue(forKey: markdownPanel.id)
-            removeSurfaceMapping(forSurfaceId: newTab.id)
-            return nil
-        }
-
-        bonsplitController.selectTab(newTab.id)
-        focusPanel(markdownPanel.id)
-        installMarkdownPanelSubscription(markdownPanel)
-        return markdownPanel
-    }
-
-    @discardableResult
     func openOrFocusFilePreviewSurface(
         inPane paneId: PaneID,
         filePath: String,
@@ -6600,34 +6020,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         }
 
         return newFilePreviewSurface(inPane: paneId, filePath: filePath, focus: focus)
-    }
-
-    @discardableResult
-    func openOrFocusFilePreviewSplit(
-        from panelId: UUID,
-        filePath: String
-    ) -> FilePreviewPanel? {
-        guard !isRetiredFromOwningTabManager else { return nil }
-        let canonical = (filePath as NSString).resolvingSymlinksInPath
-        for (existingId, panel) in panels {
-            guard let preview = panel as? FilePreviewPanel else { continue }
-            if (preview.filePath as NSString).resolvingSymlinksInPath == canonical {
-                focusPanel(existingId)
-                return preview
-            }
-        }
-
-        if let targetPane = preferredRightSideTargetPane(fromPanelId: panelId) {
-            return newFilePreviewSurface(inPane: targetPane, filePath: filePath, focus: true)
-        }
-
-        guard let sourcePaneId = paneId(forPanelId: panelId) else { return nil }
-        return splitPaneWithFilePreview(
-            targetPane: sourcePaneId,
-            orientation: .horizontal,
-            insertFirst: false,
-            filePath: filePath
-        )
     }
 
     @discardableResult
@@ -6945,50 +6337,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         ]
     }
 
-    @discardableResult
-    func splitPaneWithFilePreview(
-        targetPane paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        filePath: String
-    ) -> FilePreviewPanel? {
-        guard !isRetiredFromOwningTabManager,
-              admitsSplitSpacePreflight(splitting: paneId, orientation: orientation) else { return nil }
-        let filePreviewPanel = FilePreviewPanel(
-            workspaceId: id,
-            filePath: filePath,
-            fileContentChangeCoordinator: fileContentChangeCoordinator
-        )
-        panels[filePreviewPanel.id] = filePreviewPanel
-        panelTitles[filePreviewPanel.id] = filePreviewPanel.displayTitle
-
-        let newTab = Bonsplit.Tab(
-            title: filePreviewPanel.displayTitle,
-            icon: RenderableSystemSymbol.resolvedSurfaceTabIcon(filePreviewPanel.displayIcon),
-            kind: SurfaceKind.filePreview.rawValue,
-            isDirty: filePreviewPanel.isDirty,
-            isLoading: false,
-            isPinned: false
-        )
-        bindSurface(newTab.id, toPanelId: filePreviewPanel.id)
-
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = false }
-        guard let newPaneId = bonsplitController.splitPane(paneId, orientation: orientation, withTab: newTab, insertFirst: insertFirst) else {
-            filePreviewPanel.close()
-            panels.removeValue(forKey: filePreviewPanel.id)
-            panelTitles.removeValue(forKey: filePreviewPanel.id)
-            removeSurfaceMapping(forSurfaceId: newTab.id)
-            return nil
-        }
-        publishCmuxSplitCreated(newPaneId, sourcePaneId: paneId, orientation: orientation, surfaceId: filePreviewPanel.id, kind: "file_preview", origin: "file_preview_split", focused: true)
-
-        bonsplitController.selectTab(newTab.id)
-        filePreviewPanel.focus()
-        filePreviewPanel.bindTabMetadata(to: self)
-        return filePreviewPanel
-    }
-
     /// Permanently retires this workspace before releasing its runtime resources.
     func retireFromOwningTabManager() {
         guard !isRetiredFromOwningTabManager else { return }
@@ -7132,106 +6480,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return closed
     }
 
-    /// Returns the nearest right-side sibling pane for browser/file-preview placement.
-    /// The search is local to the source pane's ancestry in the split tree:
-    /// use the closest horizontal ancestor where the source is in the first (left) branch.
-    func preferredRightSideTargetPane(fromPanelId panelId: UUID) -> PaneID? {
-        guard let sourcePane = paneId(forPanelId: panelId) else { return nil }
-        return BrowserRightSidePaneResolver().preferredPane(
-            from: sourcePane,
-            in: bonsplitController
-        )
-    }
-
-    private func browserCollectPaneNodes(node: ExternalTreeNode, into output: inout [ExternalPaneNode]) {
-        switch node {
-        case .pane(let paneNode):
-            output.append(paneNode)
-        case .split(let splitNode):
-            browserCollectPaneNodes(node: splitNode.first, into: &output)
-            browserCollectPaneNodes(node: splitNode.second, into: &output)
-        }
-    }
-
-    private struct BrowserCloseFallbackPlan {
-        let orientation: SplitOrientation
-        let insertFirst: Bool
-        let anchorPaneId: UUID?
-    }
-
     private func clearStagedClosedBrowserRestoreSnapshot(for tabId: TabID) {
-    }
-
-    private func browserCloseFallbackPlan(
-        forPaneId targetPaneId: String,
-        in node: ExternalTreeNode
-    ) -> BrowserCloseFallbackPlan? {
-        switch node {
-        case .pane:
-            return nil
-        case .split(let splitNode):
-            if case .pane(let firstPane) = splitNode.first, firstPane.id == targetPaneId {
-                return BrowserCloseFallbackPlan(
-                    orientation: splitNode.orientation.lowercased() == "vertical" ? .vertical : .horizontal,
-                    insertFirst: true,
-                    anchorPaneId: browserNearestPaneId(
-                        in: splitNode.second,
-                        targetCenter: browserPaneCenter(firstPane)
-                    )
-                )
-            }
-
-            if case .pane(let secondPane) = splitNode.second, secondPane.id == targetPaneId {
-                return BrowserCloseFallbackPlan(
-                    orientation: splitNode.orientation.lowercased() == "vertical" ? .vertical : .horizontal,
-                    insertFirst: false,
-                    anchorPaneId: browserNearestPaneId(
-                        in: splitNode.first,
-                        targetCenter: browserPaneCenter(secondPane)
-                    )
-                )
-            }
-
-            if let nested = browserCloseFallbackPlan(forPaneId: targetPaneId, in: splitNode.first) {
-                return nested
-            }
-            return browserCloseFallbackPlan(forPaneId: targetPaneId, in: splitNode.second)
-        }
-    }
-
-    private func browserPaneCenter(_ pane: ExternalPaneNode) -> (x: Double, y: Double) {
-        (
-            x: pane.frame.x + (pane.frame.width * 0.5),
-            y: pane.frame.y + (pane.frame.height * 0.5)
-        )
-    }
-
-    private func browserNearestPaneId(
-        in node: ExternalTreeNode,
-        targetCenter: (x: Double, y: Double)?
-    ) -> UUID? {
-        var panes: [ExternalPaneNode] = []
-        browserCollectPaneNodes(node: node, into: &panes)
-        guard !panes.isEmpty else { return nil }
-
-        let bestPane: ExternalPaneNode?
-        if let targetCenter {
-            bestPane = panes.min { lhs, rhs in
-                let lhsCenter = browserPaneCenter(lhs)
-                let rhsCenter = browserPaneCenter(rhs)
-                let lhsDistance = pow(lhsCenter.x - targetCenter.x, 2) + pow(lhsCenter.y - targetCenter.y, 2)
-                let rhsDistance = pow(rhsCenter.x - targetCenter.x, 2) + pow(rhsCenter.y - targetCenter.y, 2)
-                if lhsDistance != rhsDistance {
-                    return lhsDistance < rhsDistance
-                }
-                return lhs.id < rhs.id
-            }
-        } else {
-            bestPane = panes.first
-        }
-
-        guard let bestPane else { return nil }
-        return UUID(uuidString: bestPane.id)
     }
 
     @discardableResult
@@ -7832,24 +7081,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         return panel
     }
 
-    @discardableResult
-    func clearSplitZoom() -> Bool {
-        bonsplitController.clearPaneZoom()
-    }
-
-    @discardableResult
-    func toggleSplitZoom(panelId: UUID) -> Bool {
-        guard let paneId = paneId(forPanelId: panelId) else { return false }
-        guard bonsplitController.togglePaneZoom(inPane: paneId) else { return false }
-        focusPanel(panelId)
-        reconcileTerminalPortalVisibilityForCurrentRenderedLayout()
-        beginEventDrivenLayoutFollowUp(
-            reason: "workspace.toggleSplitZoom",
-            includeGeometry: true
-        )
-        return true
-    }
-
     // MARK: - Context Menu Shortcuts
 
     static func buildContextMenuShortcuts() -> [TabContextAction: KeyboardShortcut] {
@@ -7857,7 +7088,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         let mappings: [(TabContextAction, KeyboardShortcutSettings.Action)] = [
             (.rename, .renameTab),
             (.close, .closeTab),
-            (.toggleZoom, .toggleSplitZoom),
             (.newTerminalToRight, .newSurface),
             (.sizeToMyWindow, .sizeTerminalToMyWindow),
         ]
@@ -8454,7 +7684,7 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         // the terminal window portal float them at stale frames (chromeless
         // slivers). Offscreen clipping of the selected tabs is the canvas
         // viewport's job.
-        let renderedPaneIds = bonsplitController.zoomedPaneId.map { [$0] } ?? bonsplitController.allPaneIds
+        let renderedPaneIds = bonsplitController.allPaneIds
         var visiblePanelIds: Set<UUID> = []
         let focusedPanelForFallback = focusedPanelId.flatMap { panelId in
             panels[panelId] == nil ? nil : panelId
@@ -8703,27 +7933,18 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         destination: BonsplitController.ExternalTabDropRequest.Destination
     ) -> Bool {
         guard let launch = entry.resumeLaunch else { return false }
+        let paneId: PaneID
         switch destination {
-        case .insert(let paneId, _):
-            let panel = newTerminalSurface(
-                inPane: paneId,
-                focus: true,
-                workingDirectory: launch.workingDirectory,
-                initialInput: launch.initialInput,
-                startupRestoreAgent: launch.startupRestoreAgent
-            )
-            return panel != nil
-        case .split(let paneId, let orientation, let insertFirst):
-            let panel = splitPaneWithNewTerminal(
-                targetPane: paneId,
-                orientation: orientation,
-                insertFirst: insertFirst,
-                workingDirectory: launch.workingDirectory,
-                initialInput: launch.initialInput,
-                startupRestoreAgent: launch.startupRestoreAgent
-            )
-            return panel != nil
+        case .insert(let pane, _): paneId = pane
         }
+        let panel = newTerminalSurface(
+            inPane: paneId,
+            focus: true,
+            workingDirectory: launch.workingDirectory,
+            initialInput: launch.initialInput,
+            startupRestoreAgent: launch.startupRestoreAgent
+        )
+        return panel != nil
     }
 
     func handleExternalFileDrop(_ request: BonsplitController.ExternalFileDropRequest) -> Bool {
@@ -8737,37 +7958,17 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             }
         guard !entries.isEmpty else { return false }
 
+        let paneId: PaneID
+        let index: Int?
         switch request.destination {
-        case .insert(let paneId, let index):
-            // openFileSurfaces(focus: true) performs the sidebar focus
-            // handoff itself.
-            return !openFileSurfaces(
-                inPane: paneId,
-                filePaths: entries.map(\.filePath),
-                focus: true,
-                targetIndex: index
-            ).isEmpty
-
-        case .split(let sourcePaneId, let orientation, let insertFirst):
-            guard let first = entries.first,
-                  let firstPanel = splitPaneWithFileSurface(
-                    targetPane: sourcePaneId,
-                    orientation: orientation,
-                    insertFirst: insertFirst,
-                    filePath: first.filePath
-                  ) else {
-                return false
-            }
-
-            let targetPane = paneId(forPanelId: firstPanel.id) ?? sourcePaneId
-            _ = openFileSurfaces(
-                inPane: targetPane,
-                filePaths: entries.dropFirst().map(\.filePath),
-                focus: true
-            )
-            handKeyboardFocusFromRightSidebarAfterFileOpen(to: firstPanel)
-            return true
+        case .insert(let pane, let targetIndex): (paneId, index) = (pane, targetIndex)
         }
+        return !openFileSurfaces(
+            inPane: paneId,
+            filePaths: entries.map(\.filePath),
+            focus: true,
+            targetIndex: index
+        ).isEmpty
     }
 
     /// A sidebar-initiated open (click on a file row, or a drag whose
@@ -8784,102 +7985,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         _ = AppDelegate.shared?.restoreMainPanelKeyboardFocusFromRightSidebar(
             in: activationWindow(for: panel)
         )
-    }
-
-    @discardableResult
-    private func splitPaneWithFileSurface(
-        targetPane paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        filePath: String
-    ) -> (any Panel)? {
-        if MarkdownPanelFileLinkResolver.isMarkdownPathLike(filePath) {
-            return splitPaneWithMarkdown(
-                targetPane: paneId,
-                orientation: orientation,
-                insertFirst: insertFirst,
-                filePath: filePath
-            )
-        }
-        return splitPaneWithFilePreview(
-            targetPane: paneId,
-            orientation: orientation,
-            insertFirst: insertFirst,
-            filePath: filePath
-        )
-    }
-
-    /// Split `paneId` and place a brand-new terminal in the resulting pane.
-    /// Used by the session-index drop path; mirrors `newTerminalSplit(from:...)` but
-    /// targets a destination pane directly rather than inheriting from a source panel.
-    @discardableResult
-    func splitPaneWithNewTerminal(
-        targetPane paneId: PaneID,
-        orientation: SplitOrientation,
-        insertFirst: Bool,
-        workingDirectory: String?,
-        initialInput: String?,
-        startupRestoreAgent: SessionRestorableAgentSnapshot? = nil
-    ) -> TerminalPanel? {
-        guard !isRetiredFromOwningTabManager,
-              admitsSplitSpacePreflight(splitting: paneId, orientation: orientation) else { return nil }
-        let inheritedConfig = inheritedTerminalConfig(inPane: paneId)
-        let effectiveStartupEnvironment = startupEnvironmentMergingWorkspaceEnvironment([:])
-
-#if DEBUG
-        debugTerminalSplitPanelConstructionProbe?(nil, initialInput)
-#endif
-        let newPanel = TerminalPanel(
-            workspaceId: id,
-            context: GHOSTTY_SURFACE_CONTEXT_SPLIT,
-            configTemplate: inheritedConfig,
-            workingDirectory: workingDirectory,
-            portOrdinal: portOrdinal,
-            initialInput: initialInput,
-            additionalEnvironment: effectiveStartupEnvironment,
-            runtimeSpawnPolicy: terminalStartupRestoreCoordinator.runtimeSpawnPolicy(
-                requestedPolicy: .immediate,
-                willRunStartupInput: startupRestoreAgent != nil && initialInput != nil
-            )
-        )
-        configureNewTerminalPanel(newPanel)
-        panels[newPanel.id] = newPanel
-        panelTitles[newPanel.id] = newPanel.displayTitle
-
-        let newTab = Bonsplit.Tab(
-            title: newPanel.displayTitle,
-            icon: newPanel.displayIcon,
-            kind: SurfaceKind.terminal.rawValue,
-            isDirty: newPanel.isDirty,
-            isPinned: false
-        )
-        bindSurface(newTab.id, toPanelId: newPanel.id)
-
-        isProgrammaticSplit = true
-        defer { isProgrammaticSplit = false }
-        guard let newPaneId = bonsplitController.splitPane(paneId, orientation: orientation, withTab: newTab, insertFirst: insertFirst) else {
-            panels.removeValue(forKey: newPanel.id)
-            panelTitles.removeValue(forKey: newPanel.id)
-            removeSurfaceMapping(forSurfaceId: newTab.id)
-            newPanel.close()
-            return nil
-        }
-        if let startupRestoreAgent {
-            terminalStartupRestoreCoordinator.stage(
-                panel: newPanel,
-                snapshot: startupRestoreAgent,
-                manualResumeAvailable: true,
-                willRunStartupInput: initialInput != nil,
-                resumeWorkingDirectory: startupRestoreAgent.workingDirectory
-            )
-            terminalStartupRestoreCoordinator.commitPendingRestores(panelIDs: [newPanel.id])
-        }
-        publishCmuxSplitCreated(newPaneId, sourcePaneId: paneId, orientation: orientation, surfaceId: newPanel.id, kind: "terminal", origin: "terminal_split", focused: true)
-
-        bonsplitController.selectTab(newTab.id)
-        newPanel.focus()
-        rememberTerminalConfigInheritanceSource(newPanel)
-        return newPanel
     }
 
     struct AgentConversationForkWorkspaceLaunch {
@@ -8913,46 +8018,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
             initialTerminalInput: startupInput,
             startupRestoreAgent: launchSnapshot
         )
-    }
-    @discardableResult
-    func forkAgentConversation(
-        fromPanelId panelId: UUID,
-        snapshot: SessionRestorableAgentSnapshot,
-        direction: SplitDirection,
-        fileManager: FileManager = .default,
-        temporaryDirectory: URL = FileManager.default.temporaryDirectory
-    ) -> TerminalPanel? {
-        let workingDirectory = forkAgentWorkingDirectory(fromPanelId: panelId, snapshot: snapshot)
-        let launchSnapshot = snapshot.retargetingForkWorkingDirectory(workingDirectory)
-        guard panels[panelId] is TerminalPanel,
-              let paneId = paneId(forPanelId: panelId),
-              let startupInput = forkStartupInput(
-                  snapshot: launchSnapshot,
-                  panelId: panelId,
-                  useLocalForkVerb: true,
-                  fileManager: fileManager,
-                  temporaryDirectory: temporaryDirectory,
-                  allowLauncherScript: true,
-                  dialect: .loginShell
-              ) else {
-            return nil
-        }
-        let zoomedPaneId = bonsplitController.zoomedPaneId
-        if zoomedPaneId != nil {
-            clearSplitZoom()
-        }
-        let forkedPanel = splitPaneWithNewTerminal(
-            targetPane: paneId,
-            orientation: direction.orientation,
-            insertFirst: direction.insertFirst,
-            workingDirectory: workingDirectory,
-            initialInput: startupInput,
-            startupRestoreAgent: launchSnapshot
-        )
-        if forkedPanel == nil, let zoomedPaneId {
-            _ = bonsplitController.togglePaneZoom(inPane: zoomedPaneId)
-        }
-        return forkedPanel
     }
 
     func forkAgentWorkingDirectory(
@@ -8993,11 +8058,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
               ) else {
             return nil
         }
-        let zoomedPaneId = bonsplitController.zoomedPaneId
-        if zoomedPaneId != nil {
-            clearSplitZoom()
-        }
-
         let targetIndex = insertionIndexToRight(of: anchorTabId, inPane: paneId)
         let forkedPanel = newTerminalSurface(
             inPane: paneId,
@@ -9008,8 +8068,6 @@ final class Workspace: Identifiable, ObservableObject, FilePreviewTabMetadataHos
         )
         if let forkedPanel {
             _ = reorderSurface(panelId: forkedPanel.id, toIndex: targetIndex)
-        } else if let zoomedPaneId {
-            _ = bonsplitController.togglePaneZoom(inPane: zoomedPaneId)
         }
         return forkedPanel
     }
@@ -9523,17 +8581,6 @@ extension Workspace: BonsplitDelegate {
     func splitTabBar(_ controller: BonsplitController, shouldCloseTab tab: Bonsplit.Tab, inPane pane: PaneID) -> Bool {
         func recordPostCloseState() {
             let tabs = controller.tabs(inPane: pane)
-            // Only a close that takes the zoomed pane with it ends the zoom. While
-            // other tabs remain the pane outlives the close and keeps filling the
-            // window, so the layout must not snap back to the split
-            // (https://github.com/manaflow-ai/cmux/issues/8363).
-            if controller.zoomedPaneId == pane,
-               controller.selectedTab(inPane: pane)?.id == tab.id,
-               tabs.count <= 1 {
-                postCloseClearSplitZoomTabIds.insert(tab.id)
-            } else {
-                postCloseClearSplitZoomTabIds.remove(tab.id)
-            }
 
             guard let idx = tabs.firstIndex(where: { $0.id == tab.id }) else {
                 postCloseSelectTabId.removeValue(forKey: tab.id)
@@ -9679,18 +8726,10 @@ extension Workspace: BonsplitDelegate {
         return true
     }
     func splitTabBar(_ controller: BonsplitController, didCloseTab tabId: TabID, fromPane pane: PaneID) {
-        // bonsplit collapses a pane that lost its last tab inside closeTab
-        // without a didClosePane call; release projections of a split that
-        // just left the model (#13387).
-        releaseProvisionalSplitPaneGeometryForRemovedSplits()
         forceCloseTabIds.remove(tabId)
         tabStripCloseButtonByTabId.removeValue(forKey: tabId)
         let selectTabId = postCloseSelectTabId.removeValue(forKey: tabId)
-        let shouldClearSplitZoom = postCloseClearSplitZoomTabIds.remove(tabId) != nil
         let isDetaching = splitLayout.consumeDetachingMark(tabId)
-        if shouldClearSplitZoom {
-            clearSplitZoom()
-        }
         // Clean up our panel
         guard let panelId = panelIdFromSurfaceId(tabId) else {
             #if DEBUG
@@ -9822,14 +8861,7 @@ extension Workspace: BonsplitDelegate {
     }
 
     func splitTabBar(_ controller: BonsplitController, didSelectTab tab: Bonsplit.Tab, inPane pane: PaneID) {
-        // Mirror bookkeeping restores selection from its transaction snapshot.
-        guard !preservesFocusDuringMovingTabSplit else { return }
         applyTabSelection(tabId: tab.id, inPane: pane)
-    }
-
-    func splitTabBar(_ controller: BonsplitController, shouldSplitPane pane: PaneID, orientation: SplitOrientation) -> Bool {
-        guard !isRetiredFromOwningTabManager else { return false }
-        return admitsBonsplitUISplit(of: pane, orientation: orientation)
     }
 
     func splitTabBar(_ controller: BonsplitController, didReorderTabsInPane pane: PaneID, orderedTabIds: [TabID]) {
@@ -9890,8 +8922,6 @@ extension Workspace: BonsplitDelegate {
     }
 
     func splitTabBar(_ controller: BonsplitController, didFocusPane pane: PaneID) {
-        // Mirror bookkeeping restores pane focus without re-running activation.
-        guard !preservesFocusDuringMovingTabSplit else { return }
         // When a pane is focused, focus its selected tab's panel
         guard let tab = controller.selectedTab(inPane: pane) else { return }
 #if DEBUG
@@ -9905,245 +8935,6 @@ extension Workspace: BonsplitDelegate {
         if let panelId = panelIdFromSurfaceId(tab.id),
            let terminalPanel = panels[panelId] as? TerminalPanel {
             terminalPanel.applyWindowBackgroundIfActive()
-        }
-    }
-
-    func splitTabBar(_ controller: BonsplitController, didClosePane paneId: PaneID) {
-        let closedPanelIds = pendingPaneClosePanelIds.removeValue(forKey: paneId.id) ?? []
-        let closedHistoryEntries = pendingPaneCloseHistoryEntries.removeValue(forKey: paneId.id) ?? []
-        let shouldScheduleFocusReconcile = !isDetachingCloseTransaction
-        releaseProvisionalSplitPaneGeometryForRemovedSplits()
-
-        publishCmuxPaneClosed(paneId, closedPanelIds: closedPanelIds, origin: "pane_close")
-        if !closedPanelIds.isEmpty {
-            if !isDetachingCloseTransaction && !suppressClosedPanelHistory {
-                for entry in closedHistoryEntries {
-                    ClosedItemHistoryStore.shared.push(.panel(entry))
-                }
-            }
-
-            for panelId in closedPanelIds {
-                let panel = panels[panelId]
-                discardClosedPanelLifecycleState(
-                    panelId: panelId,
-                    tabId: surfaceIdFromPanelId(panelId),
-                    paneId: paneId,
-                    panel: panel,
-                    origin: "pane_close",
-                    closePanel: true,
-                    publishSurfaceClosedEvent: true,
-                    clearSurfaceNotifications: true,
-                    discardAgentHibernationTracking: !isDetachingCloseTransaction,
-                    cleanupControllerSurfaceState: !isDetachingCloseTransaction,
-                    preservesTerminalForTransfer: isDetachingCloseTransaction
-                )
-                if !isDetachingCloseTransaction {
-                    owningTabManager?.invalidateFocusHistoryTarget(workspaceId: id, panelId: panelId)
-                }
-            }
-            recomputeListeningPorts()
-
-            if let focusedPane = bonsplitController.focusedPaneId,
-               let focusedTabId = bonsplitController.selectedTab(inPane: focusedPane)?.id {
-                applyTabSelection(tabId: focusedTabId, inPane: focusedPane)
-            } else if shouldScheduleFocusReconcile {
-                scheduleFocusReconcile()
-            }
-        }
-
-        scheduleTerminalGeometryReconcile()
-        if shouldScheduleFocusReconcile {
-            scheduleFocusReconcile()
-        }
-    }
-
-    func splitTabBar(_ controller: BonsplitController, shouldClosePane pane: PaneID) -> Bool {
-        let tabs = controller.tabs(inPane: pane)
-        var promptTitles: [String] = []
-        var needsPrompt = false
-        for tab in tabs {
-            if forceCloseTabIds.contains(tab.id) { continue }
-            guard let panelId = panelIdFromSurfaceId(tab.id) else { continue }
-            promptTitles.append(CloseOtherTabsConfirmationPrompt.displayTitle(panelTitle(panelId: panelId)))
-            if CloseTabWarningStore(defaults: closeTabWarningDefaults).shouldConfirmCloseIncludingSafety(
-                requiresConfirmation: panelNeedsConfirmClose(panelId: panelId),
-                source: .shortcut
-            ) {
-                needsPrompt = true
-            }
-        }
-        if needsPrompt {
-            let manager = owningTabManager
-                ?? AppDelegate.shared?.tabManagerFor(tabId: id)
-                ?? AppDelegate.shared?.tabManager
-            guard let manager,
-                  !manager.isCloseConfirmationInFlight else { return false }
-            let prompt = DockPaneCloseConfirmationPrompt(titles: promptTitles)
-            guard manager.confirmClose(
-                title: prompt.title,
-                message: prompt.message,
-                scrollableDetails: prompt.details,
-                acceptCmdD: false
-            ) else { return false }
-        }
-        let panelIds = tabs.compactMap { panelIdFromSurfaceId($0.id) }
-        pendingPaneClosePanelIds[pane.id] = panelIds
-        if suppressClosedPanelHistory || isDetachingCloseTransaction {
-            pendingPaneCloseHistoryEntries.removeValue(forKey: pane.id)
-        } else {
-            let historyEntries = tabs.compactMap { tab -> ClosedPanelHistoryEntry? in
-                guard let panelId = panelIdFromSurfaceId(tab.id) else { return nil }
-                return closedPanelHistoryEntry(panelId: panelId, tabId: tab.id, pane: pane)
-            }
-            if historyEntries.isEmpty {
-                pendingPaneCloseHistoryEntries.removeValue(forKey: pane.id)
-            } else {
-                pendingPaneCloseHistoryEntries[pane.id] = historyEntries
-            }
-        }
-        return true
-    }
-
-    func splitTabBar(_ controller: BonsplitController, didSplitPane originalPane: PaneID, newPane: PaneID, orientation: SplitOrientation) {
-        guard !isRetiredFromOwningTabManager else { return }
-        let finishWork = beginTerminalGeometryTransition(.split)
-        defer { finishWork() }
-        // Same transaction as the tree update: no commit may show the split
-        // pane's terminal over the new pane (#13387).
-        applyProvisionalSplitPaneGeometry(originalPane: originalPane, newPane: newPane)
-#if DEBUG
-        let originalSelectedKind = controller.selectedTab(inPane: originalPane).map { debugSplitPanelKind(forTabId: $0.id) } ?? "none"
-        let newSelectedKind = controller.selectedTab(inPane: newPane).map { debugSplitPanelKind(forTabId: $0.id) } ?? "none"
-        cmuxDebugLog(
-            "split.didSplit original=\(originalPane.id.uuidString.prefix(5)) new=\(newPane.id.uuidString.prefix(5)) " +
-            "orientation=\(orientation) programmatic=\(isProgrammaticSplit ? 1 : 0) " +
-            "originalTabs=\(controller.tabs(inPane: originalPane).count) newTabs=\(controller.tabs(inPane: newPane).count) " +
-            "originalSelected=\(originalSelectedKind) newSelected=\(newSelectedKind) " +
-            "originalKinds=[\(debugSplitPaneKindSummary(controller, paneId: originalPane))] newKinds=[\(debugSplitPaneKindSummary(controller, paneId: newPane))]"
-        )
-#endif
-
-        // Every admitted split may need to borrow room from its run, including
-        // programmatic helpers and moving-tab splits.
-        if splitSpaceAdmissionBypassDepth == 0 {
-            finishSplitSpaceBorrow(
-                originalPaneId: originalPane,
-                newPaneId: newPane,
-                orientation: orientation
-            )
-        }
-
-        // Only auto-create a terminal if the split came from bonsplit UI.
-        // Programmatic splits via newTerminalSplit() set isProgrammaticSplit and handle their own panels.
-        guard !isProgrammaticSplit else {
-            normalizePinnedTabs(in: originalPane)
-            normalizePinnedTabs(in: newPane)
-            scheduleTerminalGeometryReconcile()
-            return
-        }
-        // A split from the tab bar UI (drag to an edge, split button) is a user split.
-        // If the new pane already has a tab, this split moved an existing tab (drag-to-split).
-        //
-        // In the "drag the only tab to split edge" case, bonsplit inserts a placeholder "Empty"
-        // tab in the source pane to avoid leaving it tabless. In cmux, this is undesirable:
-        // it creates a pane with no real surfaces and leaves an "Empty" tab in the tab bar.
-        //
-        // Replace placeholder-only source panes with a real terminal surface, then drop the
-        // placeholder tabs so the UI stays consistent and pane lists don't contain empties.
-        if !controller.tabs(inPane: newPane).isEmpty {
-            let originalTabs = controller.tabs(inPane: originalPane)
-            let hasRealSurface = originalTabs.contains { panelIdFromSurfaceId($0.id) != nil }
-#if DEBUG
-            cmuxDebugLog(
-                "split.didSplit.drag original=\(originalPane.id.uuidString.prefix(5)) " +
-                "new=\(newPane.id.uuidString.prefix(5)) originalTabs=\(originalTabs.count) " +
-                "newTabs=\(controller.tabs(inPane: newPane).count) hasRealSurface=\(hasRealSurface ? 1 : 0) " +
-                "originalKinds=[\(debugSplitPaneKindSummary(controller, paneId: originalPane))] newKinds=[\(debugSplitPaneKindSummary(controller, paneId: newPane))]"
-            )
-#endif
-            if !hasRealSurface {
-            }
-            normalizePinnedTabs(in: originalPane)
-            normalizePinnedTabs(in: newPane)
-            // Moving a tab into a new split does not emit didMoveTab or didSelectTab.
-            // Interactive moves activate the selected destination through Workspace's
-            // focus owner; explicit non-focus transactions leave activation untouched.
-            if !preservesFocusDuringMovingTabSplit,
-               let movedTab = controller.selectedTab(inPane: newPane) {
-                activateMovedTabAfterSplit(movedTab.id, inPane: newPane)
-            }
-            scheduleTerminalGeometryReconcile()
-            return
-        }
-
-        // Mirror Cmd+D behavior: split buttons should always seed a terminal in the new pane.
-        // When the focused source is a browser, inherit terminal config from nearby terminals
-        // (or fall back to defaults) instead of leaving an empty selector pane.
-        let sourceTabId = controller.selectedTab(inPane: originalPane)?.id
-        let sourcePanelId = sourceTabId.flatMap { panelIdFromSurfaceId($0) }
-
-        if let sourcePanelId {
-            scheduleTerminalGeometryReconcile()
-            return
-        }
-
-#if DEBUG
-        cmuxDebugLog(
-            "split.didSplit.autoCreate pane=\(newPane.id.uuidString.prefix(5)) " +
-            "fromPane=\(originalPane.id.uuidString.prefix(5)) sourcePanel=\(sourcePanelId.map { String($0.uuidString.prefix(5)) } ?? "none")"
-        )
-#endif
-
-        let inheritedConfig = inheritedTerminalConfig(
-            preferredPanelId: sourcePanelId,
-            inPane: originalPane
-        )
-
-        let newPanel = TerminalPanel(
-            workspaceId: id,
-            context: GHOSTTY_SURFACE_CONTEXT_SPLIT,
-            configTemplate: inheritedConfig,
-            portOrdinal: portOrdinal,
-            additionalEnvironment: startupEnvironmentMergingWorkspaceEnvironment([:])
-        )
-        configureNewTerminalPanel(newPanel)
-        panels[newPanel.id] = newPanel
-        panelTitles[newPanel.id] = newPanel.displayTitle
-
-        guard let newTabId = bonsplitController.createTab(
-            title: newPanel.displayTitle,
-            icon: newPanel.displayIcon,
-            kind: SurfaceKind.terminal.rawValue,
-            isDirty: newPanel.isDirty,
-            isPinned: false,
-            inPane: newPane
-        ) else {
-            panels.removeValue(forKey: newPanel.id)
-            panelTitles.removeValue(forKey: newPanel.id)
-            return
-        }
-
-        bindSurface(newTabId, toPanelId: newPanel.id)
-        rememberTerminalConfigInheritanceSource(newPanel)
-        normalizePinnedTabs(in: newPane)
-        equalizeSplitsAfterCreatingSplitIfEnabled(newPaneId: newPane)
-        publishCmuxSplitCreated(newPane, sourcePaneId: originalPane, orientation: orientation, surfaceId: newPanel.id, kind: "terminal", origin: "ui_split", focused: true)
-#if DEBUG
-        cmuxDebugLog(
-            "split.didSplit.autoCreate.done pane=\(newPane.id.uuidString.prefix(5)) " +
-            "panel=\(newPanel.id.uuidString.prefix(5))"
-        )
-#endif
-
-        // `createTab` selects the new tab but does not emit didSelectTab; schedule an explicit
-        // selection so our focus/unfocus logic runs after this delegate callback returns.
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            if self.bonsplitController.focusedPaneId == newPane {
-                self.bonsplitController.selectTab(newTabId)
-            }
-            self.scheduleTerminalGeometryReconcile()
-            self.scheduleFocusReconcile()
         }
     }
 
@@ -10356,12 +9147,6 @@ extension Workspace: BonsplitDelegate {
             }
         case .moveToNewWorkspace:
             _ = AppDelegate.shared?.moveBonsplitTabToNewWorkspace(tabId: tab.id.uuid, focus: true, focusWindow: false)
-        case .moveToLeftPane:
-            guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
-            _ = moveSurface(panelId: panelId, to: .left)
-        case .moveToRightPane:
-            guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
-            _ = moveSurface(panelId: panelId, to: .right)
         case .newTerminalToRight:
             createTerminalToRight(of: tab.id, inPane: pane)
         case .toggleAudioMute:
@@ -10376,19 +9161,12 @@ extension Workspace: BonsplitDelegate {
         case .markAsUnread:
             guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
             markPanelUnread(panelId)
-        case .toggleZoom:
-            guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
-            toggleSplitZoom(panelId: panelId)
         case .toggleFullWidthTab:
             guard let panelId = panelIdFromSurfaceId(tab.id) else { return }
             toggleFullWidthTabMode(panelId: panelId)
         case .disconnectRemote:
             break
         case .forkConversation,
-             .forkConversationRight,
-             .forkConversationLeft,
-             .forkConversationTop,
-             .forkConversationBottom,
              .forkConversationNewTab,
              .forkConversationNewWorkspace:
             handleForkConversationContextAction(action, for: tab, inPane: pane)
@@ -10436,7 +9214,6 @@ extension Workspace: BonsplitDelegate {
             self.tmuxLayoutSnapshot = snapshot
             _ = self.surfaceList.registerGeometryChange()
             let topologyChanged = self.surfaceList.lastGeometryChangeChangedMembership
-            if topologyChanged { self.releaseProvisionalSplitPaneGeometryForRemovedSplits() }
             NotificationCenter.default.post(
                 name: .workspacePaneGeometryDidChange,
                 object: self,

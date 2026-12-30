@@ -47,14 +47,8 @@ public struct BonsplitConfiguration: Sendable {
 
     // MARK: - Behavior
 
-    /// Whether to allow creating splits
-    public var allowSplits: Bool
-
     /// Whether to allow closing tabs
     public var allowCloseTabs: Bool
-
-    /// Whether to allow closing the last pane
-    public var allowCloseLastPane: Bool
 
     /// Whether to allow drag & drop reordering of tabs
     public var allowTabReordering: Bool
@@ -77,13 +71,6 @@ public struct BonsplitConfiguration: Sendable {
     /// Controls when pane tab bars are shown
     public var tabBarVisibility: TabBarVisibility
 
-    /// Normalized range allowed for split divider positions.
-    public var dividerPositionRange: ClosedRange<CGFloat> {
-        didSet {
-            dividerPositionRange = Self.normalizedDividerPositionRange(dividerPositionRange)
-        }
-    }
-
     // MARK: - Appearance
 
     /// Tab bar appearance customization
@@ -93,13 +80,7 @@ public struct BonsplitConfiguration: Sendable {
 
     public static let `default` = BonsplitConfiguration()
 
-    public static let singlePane = BonsplitConfiguration(
-        allowSplits: false,
-        allowCloseLastPane: false
-    )
-
     public static let readOnly = BonsplitConfiguration(
-        allowSplits: false,
         allowCloseTabs: false,
         allowTabReordering: false,
         allowCrossPaneTabMove: false
@@ -108,9 +89,7 @@ public struct BonsplitConfiguration: Sendable {
     // MARK: - Initializer
 
     public init(
-        allowSplits: Bool = false,
         allowCloseTabs: Bool = true,
-        allowCloseLastPane: Bool = false,
         allowTabReordering: Bool = true,
         allowCrossPaneTabMove: Bool = true,
         allowsTabContextMenu: Bool = true,
@@ -118,12 +97,9 @@ public struct BonsplitConfiguration: Sendable {
         contentViewLifecycle: ContentViewLifecycle = .recreateOnSwitch,
         newTabPosition: NewTabPosition = .current,
         tabBarVisibility: TabBarVisibility = .always,
-        dividerPositionRange: ClosedRange<CGFloat> = 0.1...0.9,
         appearance: Appearance = .default
     ) {
-        self.allowSplits = allowSplits
         self.allowCloseTabs = allowCloseTabs
-        self.allowCloseLastPane = allowCloseLastPane
         self.allowTabReordering = allowTabReordering
         self.allowCrossPaneTabMove = allowCrossPaneTabMove
         self.allowsTabContextMenu = allowsTabContextMenu
@@ -131,17 +107,9 @@ public struct BonsplitConfiguration: Sendable {
         self.contentViewLifecycle = contentViewLifecycle
         self.newTabPosition = newTabPosition
         self.tabBarVisibility = tabBarVisibility
-        self.dividerPositionRange = Self.normalizedDividerPositionRange(dividerPositionRange)
         self.appearance = appearance
     }
 
-    private static func normalizedDividerPositionRange(
-        _ range: ClosedRange<CGFloat>
-    ) -> ClosedRange<CGFloat> {
-        let lower = min(max(range.lowerBound, 0), 1)
-        let upper = min(max(range.upperBound, lower), 1)
-        return lower...upper
-    }
 }
 
 // MARK: - Appearance Configuration
@@ -221,8 +189,6 @@ extension BonsplitConfiguration {
 
         public enum Action: Sendable, Codable, Hashable {
             case newTerminal
-            case splitRight
-            case splitDown
             case custom(String)
 
             private enum CodingKeys: String, CodingKey {
@@ -234,10 +200,6 @@ extension BonsplitConfiguration {
                 switch self {
                 case .newTerminal:
                     return "newTerminal"
-                case .splitRight:
-                    return "splitRight"
-                case .splitDown:
-                    return "splitDown"
                 case .custom(let identifier):
                     return identifier
                 }
@@ -275,10 +237,6 @@ extension BonsplitConfiguration {
                 switch value {
                 case "newTerminal":
                     return .newTerminal
-                case "splitRight":
-                    return .splitRight
-                case "splitDown":
-                    return .splitDown
                 default:
                     return .custom(value)
                 }
@@ -361,16 +319,6 @@ extension BonsplitConfiguration {
             systemImage: "terminal",
             action: .newTerminal
         )
-        public static let splitRight = SplitActionButton(
-            id: "splitRight",
-            systemImage: "square.split.2x1",
-            action: .splitRight
-        )
-        public static let splitDown = SplitActionButton(
-            id: "splitDown",
-            systemImage: "square.split.1x2",
-            action: .splitDown
-        )
 
         /// Built-in split actions shown by default. Hosts can replace this list with custom buttons.
         public static let defaults: [SplitActionButton] = [
@@ -380,19 +328,13 @@ extension BonsplitConfiguration {
 
     public struct SplitButtonTooltips: Sendable, Equatable {
         public var newTerminal: String
-        public var splitRight: String
-        public var splitDown: String
 
         public static let `default` = SplitButtonTooltips()
 
         public init(
-            newTerminal: String = "New Terminal",
-            splitRight: String = "Split Right",
-            splitDown: String = "Split Down"
+            newTerminal: String = "New Terminal"
         ) {
             self.newTerminal = newTerminal
-            self.splitRight = splitRight
-            self.splitDown = splitDown
         }
     }
 
@@ -537,29 +479,6 @@ extension BonsplitConfiguration {
         /// Lays tabs out as pills that wrap onto extra rows instead of a scrolling strip.
         public var wrapsTabsIntoRows = false
 
-        // MARK: - Split View
-
-        /// Minimum width of a pane
-        public var minimumPaneWidth: CGFloat
-
-        /// Minimum height of a pane
-        public var minimumPaneHeight: CGFloat
-
-        /// Thickness, in points, of the divider drawn between split panes.
-        ///
-        /// Defaults to `1` to match the historical hairline divider. Hosts can
-        /// raise this to make the separator between adjacent panes easier to see.
-        /// Values are clamped to a sane range when applied to the split view.
-        public var dividerThickness: CGFloat
-
-        /// Extra points on each side of the drawn divider that still count as
-        /// the divider for drag hit-testing (the effective divider rect).
-        ///
-        /// Defaults to `5`, matching the historical hardcoded expansion. Hosts
-        /// that show a resize cursor over a wider band must raise this to the
-        /// same value so every point that shows the cursor can start a drag.
-        public var dividerHitExpansion: CGFloat
-
         /// Whether to show split buttons in the tab bar
         public var showSplitButtons: Bool
 
@@ -590,14 +509,6 @@ extension BonsplitConfiguration {
 
         /// Tooltip text for the tab bar's right-side action buttons
         public var splitButtonTooltips: SplitButtonTooltips
-
-        // MARK: - Animations
-
-        /// Duration of animations
-        public var animationDuration: Double
-
-        /// Whether to enable animations
-        public var enableAnimations: Bool
 
         // MARK: - Theme Overrides
 
@@ -637,19 +548,13 @@ extension BonsplitConfiguration {
             tabTitleFontSize: CGFloat = 11,
             tabSpacing: CGFloat = 0,
             tabWidthMode: TabWidthMode = .fixed,
-            minimumPaneWidth: CGFloat = 100,
-            minimumPaneHeight: CGFloat = 100,
-            dividerThickness: CGFloat = 1,
-            dividerHitExpansion: CGFloat = 5,
-            showSplitButtons: Bool = true,
+            showSplitButtons: Bool = false,
             splitButtons: [SplitActionButton] = SplitActionButton.defaults,
             splitButtonsOnHover: Bool = false,
             splitButtonBackdropStyle: SplitButtonBackdropStyle? = nil,
             splitButtonBackdropEffect: SplitButtonBackdropEffect? = nil,
             tabBarLeadingInset: CGFloat = 0,
             splitButtonTooltips: SplitButtonTooltips = .default,
-            animationDuration: Double = 0.15,
-            enableAnimations: Bool = true,
             chromeColors: ChromeColors = .init(),
             usesSharedBackdrop: Bool = false
         ) {
@@ -659,10 +564,6 @@ extension BonsplitConfiguration {
             self.tabTitleFontSize = tabTitleFontSize
             self.tabSpacing = tabSpacing
             self.tabWidthMode = tabWidthMode
-            self.minimumPaneWidth = minimumPaneWidth
-            self.minimumPaneHeight = minimumPaneHeight
-            self.dividerThickness = dividerThickness
-            self.dividerHitExpansion = dividerHitExpansion
             self.showSplitButtons = showSplitButtons
             self.splitButtons = Self.uniqueSplitButtons(splitButtons)
             self.splitButtonsOnHover = splitButtonsOnHover
@@ -670,8 +571,6 @@ extension BonsplitConfiguration {
             self.splitButtonBackdropEffect = splitButtonBackdropEffect
             self.tabBarLeadingInset = tabBarLeadingInset
             self.splitButtonTooltips = splitButtonTooltips
-            self.animationDuration = animationDuration
-            self.enableAnimations = enableAnimations
             self.chromeColors = chromeColors
             self.usesSharedBackdrop = usesSharedBackdrop
         }

@@ -66,7 +66,7 @@ extension ShortcutAction {
     }
 
     public static let removedFeatureActions: Set<ShortcutAction> = [
-        .focusLeft, .focusRight, .focusUp, .focusDown, .splitRight, .splitDown, .newPaneAutoLayout, .toggleSplitZoom, .equalizeSplits, .resizePaneLeft, .resizePaneRight, .resizePaneUp, .resizePaneDown, .toggleCanvasLayout, .canvasRevealFocusedPane, .canvasOverview, .canvasZoomIn, .canvasZoomOut, .canvasZoomReset, .canvasTidy, .browserZoomIn, .browserZoomOut, .browserZoomReset, .simulatorHome, .simulatorRotateLeft, .simulatorRotateRight, .simulatorToggleAppearance, .simulatorToggleSoftwareKeyboard
+        .toggleCanvasLayout, .canvasRevealFocusedPane, .canvasOverview, .canvasZoomIn, .canvasZoomOut, .canvasZoomReset, .canvasTidy, .browserZoomIn, .browserZoomOut, .browserZoomReset, .simulatorHome, .simulatorRotateLeft, .simulatorRotateRight, .simulatorToggleAppearance, .simulatorToggleSoftwareKeyboard
     ]
 
     private var builtInDefaultStroke: ShortcutStroke? {
@@ -132,28 +132,12 @@ extension ShortcutAction {
         case .toggleFocusedWorkspaceGroupCollapsed: return ShortcutStroke(key: ".", command: true, control: true)
         case .reopenClosedWorkspace: return nil
         case .reopenClosedBrowserPanel: return ShortcutStroke(key: "t", command: true, shift: true)
-        case .focusLeft: return ShortcutStroke(key: "←", command: true, option: true)
-        case .focusRight: return ShortcutStroke(key: "→", command: true, option: true)
-        case .focusUp: return ShortcutStroke(key: "↑", command: true, option: true)
-        case .focusDown: return ShortcutStroke(key: "↓", command: true, option: true)
-        case .focusPreviousPane: return nil
-        case .focusNextPane: return nil
-        case .focusPaneByNumber: return nil
-        case .splitRight: return ShortcutStroke(key: "d", command: true)
-        case .splitDown: return ShortcutStroke(key: "d", command: true, shift: true)
-        case .newPaneAutoLayout: return ShortcutStroke(key: "n", command: true, control: true)
-        case .toggleSplitZoom: return ShortcutStroke(key: "\r", command: true, shift: true)
         case .increaseWorkspaceTerminalFontSize:
             return ShortcutStroke(key: "=", command: true, control: true)
         case .decreaseWorkspaceTerminalFontSize:
             return ShortcutStroke(key: "-", command: true, control: true)
         case .resetWorkspaceTerminalFontSize:
             return ShortcutStroke(key: "0", command: true, control: true)
-        case .equalizeSplits: return ShortcutStroke(key: "=", command: true, shift: true, control: true)
-        case .resizePaneLeft: return ShortcutStroke(key: "h", shift: true, control: true)
-        case .resizePaneRight: return ShortcutStroke(key: "l", shift: true, control: true)
-        case .resizePaneUp: return ShortcutStroke(key: "k", shift: true, control: true)
-        case .resizePaneDown: return ShortcutStroke(key: "j", shift: true, control: true)
         case .toggleCanvasLayout: return ShortcutStroke(key: "c", command: true, control: true)
         case .canvasRevealFocusedPane: return ShortcutStroke(key: "r", command: true, control: true)
         case .canvasOverview: return ShortcutStroke(key: "o", command: true, control: true)
@@ -171,18 +155,6 @@ extension ShortcutAction {
         case .prevSurface: return ShortcutStroke(key: "[", command: true, shift: true)
         case .moveSurfaceLeft: return ShortcutStroke(key: "[", command: true, shift: true, option: true)
         case .moveSurfaceRight: return ShortcutStroke(key: "]", command: true, shift: true, option: true)
-        case .moveSurfaceToPreviousPane:
-            return ShortcutStroke(key: "[", command: true, shift: true, control: true)
-        case .moveSurfaceToNextPane:
-            return ShortcutStroke(key: "]", command: true, shift: true, control: true)
-        case .moveSurfaceToPaneLeft:
-            return ShortcutStroke(key: "←", command: true, shift: true, option: true)
-        case .moveSurfaceToPaneRight:
-            return ShortcutStroke(key: "→", command: true, shift: true, option: true)
-        case .moveSurfaceToPaneUp:
-            return ShortcutStroke(key: "↑", command: true, shift: true, option: true)
-        case .moveSurfaceToPaneDown:
-            return ShortcutStroke(key: "↓", command: true, shift: true, option: true)
         case .selectSurfaceByNumber: return ShortcutStroke(key: "1", control: true)
         case .selectWorkspaceByNumber: return ShortcutStroke(key: "1", command: true)
         case .moveWorkspaceUp: return ShortcutStroke(key: "[", command: true, option: true, control: true)

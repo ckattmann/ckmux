@@ -761,8 +761,8 @@ enum CmuxEmbeddedConfigSchema {
         },
         "forkConversationDefaultDestination": {
           "type": "string",
-          "enum": ["right", "left", "top", "bottom", "newTab", "newWorkspace"],
-          "default": "right",
+          "enum": ["newTab", "newWorkspace"],
+          "default": "newTab",
           "descriptionKey": "schemaDescriptions.app.forkConversationDefaultDestination",
           "description": "Default destination for the tab context menu's primary Fork Conversation action. The submenu still exposes every destination."
         },
@@ -786,29 +786,10 @@ enum CmuxEmbeddedConfigSchema {
           "default": false,
           "description": "When cmux is inactive, the first click can activate and focus the clicked pane."
         },
-        "paneResizeStepPixels": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 200,
-          "default": 20,
-          "description": "Pixels moved per keypress when using pane-resize shortcuts.",
-          "descriptionKey": "schemaDescriptions.app.paneResizeStepPixels"
-        },
         "focusHistoryIncludesPanesAndTabs": {
           "type": "boolean",
           "default": false,
           "description": "When true, Back and Forward include focus changes between panes and tabs. When false, they navigate between workspaces only."
-        },
-        "equalizeSplitsOnCreate": {
-          "type": "boolean",
-          "default": false,
-          "description": "When true, creating a split resizes the panes in that split's row or column to equal sizes. When false, a new split halves the pane it was created from."
-        },
-        "equalizeSplitsOnDividerDoubleClick": {
-          "type": "boolean",
-          "default": true,
-          "description": "When true, double-clicking a split divider makes the panes in its row or column equal in size. Other rows and columns keep their sizes.",
-          "descriptionKey": "schemaDescriptions.app.equalizeSplitsOnDividerDoubleClick"
         },
         "preferredEditor": {
           "type": "string",
@@ -2395,12 +2376,6 @@ enum CmuxEmbeddedConfigSchema {
               "prevSurface",
               "moveSurfaceLeft",
               "moveSurfaceRight",
-              "moveSurfaceToPreviousPane",
-              "moveSurfaceToNextPane",
-              "moveSurfaceToPaneLeft",
-              "moveSurfaceToPaneRight",
-              "moveSurfaceToPaneUp",
-              "moveSurfaceToPaneDown",
               "selectSurfaceByNumber",
               "nextSidebarTab",
               "prevSidebarTab",
@@ -2440,25 +2415,9 @@ enum CmuxEmbeddedConfigSchema {
               "simulatorRotateRight",
               "simulatorToggleAppearance",
               "simulatorToggleSoftwareKeyboard",
-              "focusLeft",
-              "focusRight",
-              "focusUp",
-              "focusDown",
-              "focusPreviousPane",
-              "focusNextPane",
-              "focusPaneByNumber",
-              "splitRight",
-              "splitDown",
-              "newPaneAutoLayout",
-              "toggleSplitZoom",
               "increaseWorkspaceTerminalFontSize",
               "decreaseWorkspaceTerminalFontSize",
               "resetWorkspaceTerminalFontSize",
-              "equalizeSplits",
-              "resize-pane-left",
-              "resize-pane-right",
-              "resize-pane-up",
-              "resize-pane-down",
               "toggleCanvasLayout",
               "canvasRevealFocusedPane",
               "canvasOverview",

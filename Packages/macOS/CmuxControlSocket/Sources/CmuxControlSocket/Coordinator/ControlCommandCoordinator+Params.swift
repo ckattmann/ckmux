@@ -126,7 +126,7 @@ extension ControlCommandCoordinator {
     /// through `NSNumber.intValue` to match the legacy `params[key] as? NSNumber`
     /// path EXACTLY — that truncates toward zero and clamps out-of-range/NaN
     /// rather than trapping (a plain `Int(Double)` traps on overflow/NaN, e.g. a
-    /// caller passing `1e30` to `pane.resize`/`workspace.group.move`).
+    /// caller passing `1e30` to `workspace.group.move`).
     func int(_ params: [String: JSONValue], _ key: String) -> Int? {
         switch params[key] {
         case .int(let value):

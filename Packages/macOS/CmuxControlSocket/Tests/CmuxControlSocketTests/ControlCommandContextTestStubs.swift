@@ -52,7 +52,6 @@ extension ControlFeedContext {
 extension ControlPaneContext {
     func controlPaneList(routing: ControlRoutingSelectors) -> ControlPaneListSnapshot? { nil }
     func controlPaneRoutingResolvesTabManager(routing: ControlRoutingSelectors) -> Bool { false }
-    func controlPaneResizeInvalidParametersMessage() -> String { "Invalid pane resize parameters" }
     func controlPaneSurfaceNotFoundMessage() -> String { "Surface not found" }
     func controlPaneFocus(
         routing: ControlRoutingSelectors,
@@ -62,19 +61,6 @@ extension ControlPaneContext {
         routing: ControlRoutingSelectors,
         paneID: UUID?
     ) -> ControlPaneSurfacesSnapshot? { nil }
-    func controlPaneCreate(
-        routing: ControlRoutingSelectors,
-        inputs: ControlPaneCreateInputs
-    ) -> ControlPaneCreateResolution { .tabManagerUnavailable }
-    func controlPaneResize(
-        routing: ControlRoutingSelectors,
-        inputs: ControlPaneResizeInputs
-    ) -> ControlPaneResizeResolution { .tabManagerUnavailable }
-    func controlPaneSwap(
-        sourcePaneID: UUID,
-        targetPaneID: UUID,
-        requestedFocus: Bool
-    ) -> ControlPaneSwapResolution { .sourcePaneNotFound(sourcePaneID) }
     func controlPaneBreak(
         routing: ControlRoutingSelectors,
         paneID: UUID?,
@@ -88,7 +74,6 @@ extension ControlPaneContext {
         hasFocusParam: Bool,
         focus: Bool
     ) -> ControlPaneJoinResolution { .missingSurface }
-    func controlPaneLast(routing: ControlRoutingSelectors) -> ControlPaneLastResolution { .tabManagerUnavailable }
 }
 
 extension ControlCanvasContext {
@@ -376,11 +361,6 @@ extension ControlWorkspaceContext {
         .tabManagerUnavailable
     }
 
-    func controlEqualizeWorkspaceSplits(
-        routing: ControlRoutingSelectors,
-        orientationFilter: String?
-    ) -> ControlWorkspaceEqualizeResolution { .tabManagerUnavailable }
-
     func controlConfigureWorkspaceRemote(
         params: [String: JSONValue],
         workspaceID: UUID
@@ -474,11 +454,6 @@ extension ControlSurfaceContext {
         )
     }
     func controlSurfaceNotFoundMessage() -> String { "Surface not found" }
-
-    func controlSurfaceSplit(
-        routing: ControlRoutingSelectors,
-        inputs: ControlSurfaceSplitInputs
-    ) -> ControlSurfaceSplitResolution { .tabManagerUnavailable }
 
     func controlSurfaceRespawn(
         routing: ControlRoutingSelectors,

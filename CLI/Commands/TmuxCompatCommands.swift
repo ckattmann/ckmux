@@ -11,19 +11,6 @@ struct CapturePaneCommand: SharedLegacyFacadeCommand {
     static let configuration = CommandConfiguration(commandName: "capture-pane", helpNames: [])
 }
 
-struct ResizePaneCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("pane"), completion: paneCompletion) var paneID: String?
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Flag(name: .customShort("L")) var left = false
-    @Flag(name: .customShort("R")) var right = false
-    @Flag(name: .customShort("U")) var up = false
-    @Flag(name: .customShort("D")) var down = false
-    @Option(name: .customLong("amount")) var amount: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "resize-pane", helpNames: [])
-}
-
 struct PipePaneCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
     @Option(name: .customLong("surface"), completion: surfaceCompletion) var surfaceID: String?
@@ -41,16 +28,6 @@ struct WaitForCommand: SharedLegacyFacadeCommand {
     @Option(name: .customLong("timeout")) var timeout: String?
     @Argument(parsing: .allUnrecognized) var arguments: [String] = []
     static let configuration = CommandConfiguration(commandName: "wait-for", helpNames: [])
-}
-
-struct SwapPaneCommand: SharedLegacyFacadeCommand {
-    @Option(name: .customLong("pane"), completion: paneCompletion) var paneID: String?
-    @Option(name: .customLong("target-pane"), completion: paneCompletion) var targetPaneID: String?
-    @Option(name: .customLong("workspace"), completion: workspaceCompletion) var workspaceID: String?
-    @Option(name: .customLong("window"), completion: windowCompletion) var windowID: String?
-    @Option(name: .customLong("focus")) var focus: String?
-    @Argument(parsing: .allUnrecognized) var arguments: [String] = []
-    static let configuration = CommandConfiguration(commandName: "swap-pane", helpNames: [])
 }
 
 struct BreakPaneCommand: SharedLegacyFacadeCommand {

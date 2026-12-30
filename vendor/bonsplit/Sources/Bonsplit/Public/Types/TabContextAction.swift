@@ -18,21 +18,14 @@ public enum TabContextAction: String, CaseIterable, Sendable {
     case closeOthers
     case move
     case moveToNewWorkspace
-    case moveToLeftPane
-    case moveToRightPane
     case newTerminalToRight
     case toggleAudioMute
     case togglePin
     case markAsRead
     case markAsUnread
-    case toggleZoom
     case toggleFullWidthTab
     case disconnectRemote
     case forkConversation
-    case forkConversationRight
-    case forkConversationLeft
-    case forkConversationTop
-    case forkConversationBottom
     case forkConversationNewTab
     case forkConversationNewWorkspace
     /// Makes this device's window set the shared terminal's size.
@@ -83,11 +76,7 @@ public enum TabContextAction: String, CaseIterable, Sendable {
 
     public var isForkConversationDestination: Bool {
         switch self {
-        case .forkConversationRight,
-             .forkConversationLeft,
-             .forkConversationTop,
-             .forkConversationBottom,
-             .forkConversationNewTab,
+        case .forkConversationNewTab,
              .forkConversationNewWorkspace:
             return true
         default:
